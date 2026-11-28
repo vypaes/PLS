@@ -1135,45 +1135,71 @@ function delAus(id){
     D.ausencias=D.ausencias.filter(function(x){return x.id!==id;});if(a)abrirAus(a.tec);render();
   }).catch(function(e){toast('⚠ '+erro(e),5000);});
 }
-/* ---------- Ponto (bater ponto pelo aplicativo — só para quem o RH liberou) ---------- */
-var PONTO={lib:false,nome:'',bat:[],stream:null,busy:false,stop:function(){try{if(PONTO.stream){PONTO.stream.getTracks().forEach(function(t){t.stop();});}}catch(e){}PONTO.stream=null;}};
+/* ---------- Ponto (bater ponto pelo aplicativo — só para quem o RH liberou; confere o rosto) ---------- */
+var PONTO={lib:false,nome:'',bat:[],face:[],stream:null,busy:false,libP:null,sess:0,stop:function(){PONTO.sess++;try{if(PONTO.stream){PONTO.stream.getTracks().forEach(function(t){t.stop();});}}catch(e){}PONTO.stream=null;}};
+var PONTO_MODELS='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
 function pontoInit(){
   PONTO.lib=false;
   if(ehParc()){return Promise.resolve();}
   return sb.rpc('rh_meu_ponto').then(function(r){
-    if(r.error)throw r.error;var d=r.data||{};PONTO.lib=!!d.liberado;PONTO.nome=d.nome||'';PONTO.bat=d.batidas||[];aplicarSetores();
+    if(r.error)throw r.error;var d=r.data||{};PONTO.lib=!!d.liberado;PONTO.nome=d.nome||'';PONTO.bat=d.batidas||[];PONTO.face=d.face||[];aplicarSetores();
   }).catch(function(e){console.error(e);});
+}
+function pontoLib(){
+  if(window.faceapi&&PONTO.libP)return PONTO.libP;
+  return PONTO.libP=new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js';sc.onload=ok;sc.onerror=function(){PONTO.libP=null;no(new Error('Sem internet para carregar o reconhecimento facial.'));};document.head.appendChild(sc);}).then(function(){
+    return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(PONTO_MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(PONTO_MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(PONTO_MODELS)]);
+  });
 }
 function pHora(iso){var d=new Date(iso);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
 function telaPonto(){
   if(!PONTO.lib)return '<div class="empty">Ponto não liberado para o seu usuário. Fale com o RH.</div>';
+  if(!PONTO.face||!PONTO.face.length)return '<div class="card" style="text-align:center"><div style="font-size:42px">🙂❓</div><b style="font-size:18px">Face não cadastrada</b><div style="color:#64748b;margin-top:6px">Olá, '+esc((PONTO.nome||'').split(' ')[0])+'. Procure o RH para cadastrar o seu rosto no tablet da empresa. Depois disso o ponto é liberado aqui.</div></div>';
   var bs=PONTO.bat,prox=['ENTRADA','SAÍDA PARA O INTERVALO','RETORNO DO INTERVALO','SAÍDA'][bs.length%4];
   var h='<div class="card" style="text-align:center"><div style="font-size:15px;color:var(--mut,#64748b)">Olá, '+esc((PONTO.nome||'').split(' ')[0])+'</div>'+
-    '<div id="p-rel" style="font-size:54px;font-weight:800;margin:6px 0">'+pHora(new Date().toISOString())+'</div>'+
-    '<button type="button" class="btn" id="p-bater" style="width:100%;font-size:19px;padding:16px">📸 Bater ponto — '+prox+'</button>'+
-    '<div style="font-size:12px;color:var(--mut,#64748b);margin-top:8px">Tira uma selfie e registra o horário e o local.</div></div>';
+    '<div style="font-size:54px;font-weight:800;margin:6px 0">'+pHora(new Date().toISOString())+'</div>'+
+    '<button type="button" class="btn" id="p-bater" style="width:100%;font-size:19px;padding:18px">👆 TOQUE AQUI PARA REGISTRAR SEU PONTO</button>'+
+    '<div style="font-size:13px;color:var(--mut,#64748b);margin-top:8px">Próxima batida: <b>'+prox+'</b></div></div>';
   h+='<div class="card"><b>Hoje</b>'+(bs.length?bs.map(function(b){return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #e2e8f0"><span>'+({entrada:'🟢 Entrada',saida_int:'🟠 Saída intervalo',retorno:'🟢 Retorno',saida:'🟠 Saída'}[b.tipo]||b.tipo)+'</span><b>'+pHora(b.hora)+'</b></div>';}).join(''):'<div style="color:#64748b;padding-top:6px">Nenhuma batida hoje.</div>')+'</div>';
   setTimeout(function(){var b=$('p-bater');if(b)b.onclick=pontoAbrir;},0);
   return h;
 }
+function pontoDist(a,b){var s=0;for(var i=0;i<128;i++){var t=a[i]-b[i];s+=t*t;}return Math.sqrt(s);}
 function pontoAbrir(){
   var sh=$('sheet');sh.innerHTML='<h3 style="margin:0 0 8px">Registrar ponto</h3><div style="position:relative;border-radius:14px;overflow:hidden;background:#000"><video id="p-v" autoplay playsinline muted style="width:100%;display:block;transform:scaleX(-1)"></video></div>'+
-    '<div id="p-st" style="margin:8px 0;font-size:14px;color:#64748b">Ligando a câmera…</div>'+
-    '<button type="button" class="btn" id="p-ok" style="width:100%" disabled>Registrar agora</button><button type="button" class="btn sec2" id="p-x" style="width:100%;margin-top:8px">Cancelar</button>';
+    '<div id="p-st" style="margin:10px 0;font-size:16px;font-weight:600;min-height:2.6em">Preparando o reconhecimento…</div>'+
+    '<button type="button" class="btn sec2" id="p-x" style="width:100%">Cancelar</button>';
   sh.setAttribute('data-id','');sh.setAttribute('data-cur','ponto');$('sheet-bg').classList.add('on');
   $('p-x').onclick=function(){fecharSheet();};
-  var pos=null;
+  var my=++PONTO.sess,st=function(t){var e=$('p-st');if(e)e.textContent=t;},pos=null,fim=Date.now()+40000,seq=0,ruim=0;
   try{navigator.geolocation&&navigator.geolocation.getCurrentPosition(function(p){pos={lat:p.coords.latitude,lng:p.coords.longitude};},function(){},{enableHighAccuracy:true,timeout:10000,maximumAge:60000});}catch(e){}
-  navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false}).then(function(s){
-    PONTO.stream=s;var v=$('p-v');v.srcObject=s;$('p-st').textContent='Centralize o rosto e toque em Registrar.';$('p-ok').disabled=false;
-  }).catch(function(){$('p-st').textContent='Autorize o uso da câmera para bater o ponto.';});
-  $('p-ok').onclick=function(){
-    if(PONTO.busy)return;var v=$('p-v');if(!v||!v.videoWidth)return;PONTO.busy=true;$('p-ok').disabled=true;$('p-st').textContent='Registrando…';
-    var c=document.createElement('canvas');c.width=240;c.height=Math.round(240*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);var foto=c.toDataURL('image/jpeg',0.55);
-    sb.rpc('rh_bater_ponto',{p_pessoa:null,p_tp:null,p_origem:'app',p_foto:foto,p_lat:pos?pos.lat:null,p_lng:pos?pos.lng:null}).then(function(r){
-      if(r.error)throw r.error;var x=r.data;PONTO.bat.push({hora:x.hora,tipo:x.tipo,origem:'app'});fecharSheet();toast('✔ '+({entrada:'Entrada',saida_int:'Saída para o intervalo',retorno:'Retorno do intervalo',saida:'Saída'}[x.tipo]||'Ponto')+' registrada às '+pHora(x.hora),4000);if(tab==='ponto')render();
-    }).catch(function(e){PONTO.busy=false;$('p-ok').disabled=false;$('p-st').textContent='⚠ '+erro(e);}).then(function(){PONTO.busy=false;});
-  };
+  var mine=PONTO.face.map(function(a){return new Float32Array(a);});
+  pontoLib().then(function(){
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false});
+  }).then(function(s){
+    if(my!==PONTO.sess){s.getTracks().forEach(function(t){t.stop();});return;}
+    PONTO.stream=s;var v=$('p-v');v.srcObject=s;st('Olhe para a câmera…');
+    (function loop(){
+      if(my!==PONTO.sess||PONTO.busy)return;
+      if(Date.now()>fim){st('Tempo esgotado. Feche e toque de novo.');PONTO.stop();return;}
+      if(!v.videoWidth)return setTimeout(loop,300);
+      faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5})).withFaceLandmarks(true).withFaceDescriptor().then(function(r){
+        if(my!==PONTO.sess)return;
+        if(!r){seq=0;return;}
+        var d=9;mine.forEach(function(m){d=Math.min(d,pontoDist(m,r.descriptor));});
+        if(d<0.5){ruim=0;seq++;if(seq>=2)return registrar(my,v,pos);st('Reconhecendo…');}
+        else{seq=0;ruim++;if(ruim>=5)st('⚠ O rosto não confere com o cadastro de '+(PONTO.nome||'').split(' ')[0]+'. Tente de frente e com boa luz.');}
+      }).catch(function(){}).then(function(){if(my===PONTO.sess&&!PONTO.busy)setTimeout(loop,350);});
+    })();
+  }).catch(function(e){st('⚠ '+((e&&e.name==='NotAllowedError')?'Autorize o uso da câmera para bater o ponto.':(e&&e.message)||'Câmera indisponível.'));});
+}
+function registrar(my,v,pos){
+  PONTO.busy=true;$('p-st').textContent='Registrando…';
+  var c=document.createElement('canvas');c.width=240;c.height=Math.round(240*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);var foto=c.toDataURL('image/jpeg',0.55);
+  return sb.rpc('rh_bater_ponto',{p_pessoa:null,p_tp:null,p_origem:'app',p_foto:foto,p_lat:pos?pos.lat:null,p_lng:pos?pos.lng:null}).then(function(r){
+    if(r.error)throw r.error;var x=r.data;PONTO.bat.push({hora:x.hora,tipo:x.tipo,origem:'app'});PONTO.busy=false;fecharSheet();
+    toast('✔ '+({entrada:'Entrada',saida_int:'Saída para o intervalo',retorno:'Retorno do intervalo',saida:'Saída'}[x.tipo]||'Ponto')+' registrada às '+pHora(x.hora),4500);if(tab==='ponto')render();
+  }).catch(function(e){PONTO.busy=false;var el=$('p-st');if(el)el.textContent='⚠ '+erro(e);PONTO.stop();});
 }
 function fecharSheet(){PONTO.stop();$('sheet-bg').classList.remove('on');if(rhCtx){rhCtx=null;if(tab==='rh')render();}}
 function setStatusDem(id,st){

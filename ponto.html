@@ -81,13 +81,8 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 <button class="btn" id="adm">⚙</button>
 <div id="res"></div>
 
-<div class="ov on" id="ov-login"><div class="box"><h2>Ponto — entrar</h2>
-  <div style="color:#94a3b8;margin-bottom:8px">Entre uma vez com um usuário do sistema que tenha acesso ao RH. O tablet fica conectado.</div>
-  <input id="l-email" type="email" placeholder="E-mail" autocomplete="username"><input id="l-senha" type="password" placeholder="Senha" autocomplete="current-password">
-  <div class="err" id="l-err"></div><button class="btn pri" id="l-ok" style="width:100%">Entrar</button></div></div>
-
-<div class="ov" id="ov-start"><div class="box" style="text-align:center"><h2>Registro de ponto</h2>
-  <p style="color:#94a3b8">Toque para ligar o som e preparar o reconhecimento. A câmera só abre quando alguém toca para bater o ponto.</p><button class="btn pri" id="s-ok" style="width:100%;font-size:24px;padding:20px">Iniciar</button></div></div>
+<div class="ov on" id="ov-start"><div class="box" style="text-align:center"><h2>Registro de ponto</h2>
+  <p style="color:#94a3b8">Toque para ligar o som e preparar o reconhecimento. A câmera só abre quando alguém toca para bater o ponto.</p><div class="err" id="s-err"></div><button class="btn pri" id="s-ok" style="width:100%;font-size:24px;padding:20px">Iniciar</button></div></div>
 
 <div class="ov" id="ov-nome"><div class="box"><h2>Quem é você?</h2><div class="grid" id="g-nomes"></div><br><button class="btn" id="n-cancel">Cancelar</button></div></div>
 
@@ -96,7 +91,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
     <button class="btn pri" id="a-pin-ok">Entrar</button> <button class="btn" id="a-fechar1">Voltar</button></div>
   <div id="a-menu" style="display:none"><div style="color:#94a3b8;margin-bottom:6px">Cadastro de rosto — toque em <b>Cadastrar</b> ao lado de quem vai cadastrar e peça para olhar a câmera.</div>
     <div id="a-lista"></div><div class="err" id="a-msg"></div><br>
-    <button class="btn" id="a-sair">Sair da conta deste tablet</button> <button class="btn" id="a-fechar2">Fechar</button></div></div></div>
+    <button class="btn" id="a-fechar2">Fechar</button></div></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
@@ -104,55 +99,37 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 (function(){
 var SB_URL='https://wboxpzwfirfsakaayzet.supabase.co';
 var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indib3hwendmaXJmc2FrYWF5emV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjQyNTMsImV4cCI6MjEwNzUwMDI1M30.qrgb41gsM2kXj4tou-k_talGUQOwcjNFuVImQF6UK74';
-var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'pls-ponto-auth'}});
+var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 var $=function(i){return document.getElementById(i);};
 var MODELS='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
-var pessoas=[],faces=[],pin='',modo='idle',modeloOk=false,modeloP=null,stream=null,ultimo=null,semFace=0,sessao=0,tmo=null,ocupado=false;
-function chk(p){return p.then(function(r){if(r.error)throw r.error;return r;});}
+var K=(function(){var k=null;try{k=new URLSearchParams(location.search).get('k');if(k)localStorage.setItem('pls-ponto-k',k);else k=localStorage.getItem('pls-ponto-k');}catch(e){}return k;})();
+var pessoas=[],pinOk='',modo='idle',modeloOk=false,stream=null,ultimo=null,semFace=0,sessao=0,tmo=null,ocupado=false,consultando=false;
 function pad(n){return String(n).padStart(2,'0');}
 function primeiro(n){return String(n||'').split(' ')[0];}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-
+function rpc(n,a){return sb.rpc(n,a).then(function(r){if(r.error)throw r.error;return r.data;});}
 function tick(){var d=new Date();$('relogio').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}
 setInterval(tick,1000);tick();
-
 function falar(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';var vs=speechSynthesis.getVoices().filter(function(v){return /pt-BR/i.test(v.lang);});if(vs[0])u.voice=vs[0];speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
 function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
-/* login */
-function iniciar(){sb.auth.getSession().then(function(r){if(r.data&&r.data.session){$('ov-login').classList.remove('on');$('ov-start').classList.add('on');carregar();}else{$('ov-login').classList.add('on');}});}
-$('l-ok').onclick=function(){$('l-err').textContent='';sb.auth.signInWithPassword({email:$('l-email').value.trim(),password:$('l-senha').value}).then(function(r){if(r.error){$('l-err').textContent='E-mail ou senha incorretos.';return;}$('ov-login').classList.remove('on');$('ov-start').classList.add('on');carregar();});};
-
 function carregar(){
-  return Promise.all([
-    chk(sb.from('rh_colaboradores').select('id,nome,demissao').order('nome')),
-    chk(sb.from('rh_prestadores').select('id,nome,fim').order('nome')),
-    chk(sb.from('rh_ponto_pessoa').select('pessoa_id,tipo,face')),
-    chk(sb.from('rh_ponto_cfg').select('pin').eq('id',1).maybeSingle())
-  ]).then(function(r){
-    var hj=new Date().toISOString().slice(0,10);pessoas=[];
-    (r[0].data||[]).forEach(function(c){if(!c.demissao||c.demissao>=hj)pessoas.push({id:c.id,tp:'c',nome:c.nome});});
-    (r[1].data||[]).forEach(function(p){if(!p.fim||p.fim>=hj)pessoas.push({id:p.id,tp:'p',nome:p.nome});});
-    var fm={};(r[2].data||[]).forEach(function(f){fm[f.pessoa_id]=f;});
-    faces=[];pessoas.forEach(function(p){var f=fm[p.id];p.face=!!(f&&f.face&&f.face.length);if(p.face){faces.push({p:p,ds:f.face.map(function(a){return new Float32Array(a);})});}});
-    pin=(r[3].data&&r[3].data.pin)||'';
-  }).catch(function(e){$('idle-msg').textContent='Sem acesso aos dados. Esse usuário precisa ter acesso ao RH. '+(e.message||'');});
+  return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];return true;});
 }
-
-/* início: som + modelos em segundo plano (a câmera NÃO liga) */
 $('s-ok').onclick=function(){
-  $('ov-start').classList.remove('on');falar('Registro de ponto ligado.');
-  try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
-  $('idle-msg').textContent='Preparando reconhecimento facial…';
-  modeloP=carregarModelos().then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
+  $('s-err').textContent='';
+  if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
+  $('s-ok').disabled=true;
+  carregar().then(function(){
+    $('ov-start').classList.remove('on');falar('Registro de ponto ligado.');
+    try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
+    $('idle-msg').textContent='Preparando reconhecimento facial…';
+    Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
+  }).catch(function(e){$('s-ok').disabled=false;$('s-err').textContent=e.message||'Erro de conexão.';});
 };
-function carregarModelos(){return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);}
 
-/* câmera sob demanda */
-function abrirCamera(){
-  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;return new Promise(function(ok){$('video').onloadedmetadata=function(){$('video').play();ok();};});});
-}
+function abrirCamera(){return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;return new Promise(function(ok){$('video').onloadedmetadata=function(){$('video').play();ok();};});});}
 function fecharCamera(){try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
 function irIdle(txt){
   sessao++;modo='idle';clearTimeout(tmo);fecharCamera();ultimo=null;semFace=0;
@@ -176,23 +153,25 @@ $('btn-cancel').onclick=function(){irIdle('');};
 function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5});}
 function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceLandmarks(true).withFaceDescriptor();}
 function foto(){var v=$('video'),c=document.createElement('canvas');c.width=240;c.height=Math.round(240*(v.videoHeight||480)/(v.videoWidth||640));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.55);}
-function melhor(d){var best=null,bd=9;faces.forEach(function(f){f.ds.forEach(function(x){var s=0;for(var i=0;i<128;i++){var t=x[i]-d[i];s+=t*t;}s=Math.sqrt(s);if(s<bd){bd=s;best=f.p;}});});return {p:best,d:bd};}
 
 function loop(my){
   if(my!==sessao||modo!=='cam')return;
-  if(ocupado)return setTimeout(function(){loop(my);},400);
+  if(ocupado||consultando)return setTimeout(function(){loop(my);},300);
   descritor().then(function(r){
     if(my!==sessao||modo!=='cam'||ocupado)return;
     if(!r){ultimo=null;semFace=0;return;}
-    var m=faces.length?melhor(r.descriptor):{p:null,d:9};
-    if(m.p&&m.d<0.5){
-      semFace=0;ultimo=(ultimo&&ultimo.id===m.p.id)?{id:m.p.id,n:ultimo.n+1}:{id:m.p.id,n:1};
-      if(ultimo.n>=2){ultimo=null;bater(m.p,my);}else msg('Reconhecendo…',primeiro(m.p.nome),'busy');
-    }else{
-      ultimo=null;semFace++;
-      if(semFace>=4){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
-    }
-  }).catch(function(){}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},450);});
+    consultando=true;
+    return rpc('ponto_k_reconhecer',{p_k:K,p_desc:Array.prototype.slice.call(r.descriptor)}).then(function(m){
+      consultando=false;if(my!==sessao||modo!=='cam'||ocupado)return;
+      if(m&&m.ok){
+        semFace=0;ultimo=(ultimo&&ultimo.id===m.id)?{id:m.id,n:ultimo.n+1,p:m}:{id:m.id,n:1,p:m};
+        if(ultimo.n>=2){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
+      }else{
+        ultimo=null;semFace++;
+        if(semFace>=4){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
+      }
+    }).catch(function(e){consultando=false;msg('Sem conexão com o sistema',(e.message||''),'bad');});
+  }).catch(function(){}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},350);});
 }
 
 var TIPOS={
@@ -201,9 +180,9 @@ var TIPOS={
   retorno:{t:'RETORNO DO INTERVALO',cor:'verde',fala:function(n){return 'Bem-vindo de volta, '+n+'. Retorno registrado.';}},
   saida:{t:'SAÍDA REGISTRADA',cor:'laranja',fala:function(n){return 'Até logo, '+n+'. Saída registrada.';}}
 };
-function bater(p,my){
+function bater(p){
   ocupado=true;msg('Registrando…',primeiro(p.nome),'busy');var f=foto();
-  sb.rpc('rh_bater_ponto',{p_pessoa:p.id,p_tp:p.tp,p_origem:'tablet',p_foto:f}).then(function(r){if(r.error)throw r.error;mostrar(r.data,f);}).catch(function(e){
+  rpc('ponto_k_bater',{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f}).then(function(x){mostrar(x,f);}).catch(function(e){
     var t=e.message||String(e);msg(t,'','bad');falar(/menos de 1 minuto/.test(t)?primeiro(p.nome)+', seu ponto já foi registrado.':'Não foi possível registrar o ponto.');
     setTimeout(function(){ocupado=false;irIdle('');},3500);
   });
@@ -216,53 +195,67 @@ function mostrar(x,f){
   setTimeout(function(){el.className='';ocupado=false;irIdle('');},4500);
 }
 
-/* escolher nome (sem reconhecer) */
 $('btn-nome').onclick=function(){
   $('g-nomes').innerHTML=pessoas.map(function(p,i){return '<button class="btn" data-i="'+i+'">'+esc(p.nome)+'</button>';}).join('');
   $('ov-nome').classList.add('on');
 };
-$('g-nomes').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=pessoas[+b.getAttribute('data-i')];$('ov-nome').classList.remove('on');bater(p,sessao);};
+$('g-nomes').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=pessoas[+b.getAttribute('data-i')];$('ov-nome').classList.remove('on');bater(p);};
 $('n-cancel').onclick=function(){$('ov-nome').classList.remove('on');};
 
-/* administração: cadastro de rosto */
-function abrirAdm(){clearTimeout(tmo);$('ov-adm').classList.add('on');$('a-pin').style.display='';$('a-menu').style.display='none';$('a-pin-in').value='';$('a-err').textContent='';$('a-msg').textContent='';}
+/* administração */
+function abrirAdm(){clearTimeout(tmo);$('ov-adm').classList.add('on');$('a-pin').style.display='';$('a-menu').style.display='none';$('a-pin-in').value='';$('a-err').textContent='';$('a-msg').textContent='';pinOk='';}
 $('adm').onclick=function(){if(modo==='cam')irIdle('');abrirAdm();};
 $('btn-cad').onclick=function(){irIdle('');abrirAdm();};
-function fecharAdm(){$('ov-adm').classList.remove('on');}
+function fecharAdm(){$('ov-adm').classList.remove('on');pinOk='';}
 $('a-fechar1').onclick=fecharAdm;$('a-fechar2').onclick=fecharAdm;
 function listaAdm(){
   $('a-lista').innerHTML=pessoas.map(function(p,i){return '<div class="li"><div class="n">'+esc(p.nome)+' <span style="font-size:12px;color:#64748b">'+(p.tp==='c'?'CLT':'PJ')+'</span></div><div class="st '+(p.face?'ok':'no')+'">'+(p.face?'✔ cadastrado':'sem rosto')+'</div><button class="btn '+(p.face?'':'pri')+'" data-i="'+i+'">'+(p.face?'Refazer':'Cadastrar')+'</button></div>';}).join('')||'<div class="err">Nenhuma pessoa cadastrada.</div>';
 }
 $('a-pin-ok').onclick=function(){
-  if(!pin){$('a-err').textContent='Defina o PIN no sistema (RH > Ponto) antes.';return;}
-  if($('a-pin-in').value!==pin){$('a-err').textContent='PIN incorreto.';return;}
-  $('a-pin').style.display='none';$('a-menu').style.display='';listaAdm();
+  var v=$('a-pin-in').value;$('a-err').textContent='Conferindo…';
+  rpc('ponto_k_pin',{p_k:K,p_pin:v}).then(function(ok){
+    if(!ok){$('a-err').textContent='PIN incorreto.';return;}
+    pinOk=v;$('a-err').textContent='';$('a-pin').style.display='none';$('a-menu').style.display='';listaAdm();
+  }).catch(function(e){$('a-err').textContent=e.message||'Erro.';});
 };
-$('a-sair').onclick=function(){sb.auth.signOut().then(function(){location.reload();});};
 $('a-lista').onclick=function(e){var b=e.target.closest('button');if(!b)return;cadastrar(pessoas[+b.getAttribute('data-i')]);};
+
+var POSES=[
+  {t:'Olhe de frente',f:'Olhe de frente para a câmera.'},
+  {t:'Vire o rosto devagar para a ESQUERDA',f:'Vire o rosto devagar para a esquerda.'},
+  {t:'Vire o rosto devagar para a DIREITA',f:'Vire o rosto devagar para a direita.'},
+  {t:'Levante um pouco o queixo — olhe para CIMA',f:'Levante um pouco o queixo, olhando para cima.'},
+  {t:'Abaixe um pouco o queixo — olhe para BAIXO',f:'Abaixe um pouco o queixo, olhando para baixo.'}
+];
+function espera(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function cadastrar(p){
   if(!modeloOk){$('a-msg').textContent='Aguarde o reconhecimento carregar e tente de novo.';return;}
-  fecharAdm();modo='cad';var my=++sessao;ocupado=true;$('idle').classList.add('off');$('cam-wrap').classList.add('on');$('btn-nome').style.display='none';$('btn-cad').style.display='none';
+  var pin=pinOk;fecharAdm();modo='cad';var my=++sessao;ocupado=true;$('idle').classList.add('off');$('cam-wrap').classList.add('on');$('btn-nome').style.display='none';$('btn-cad').style.display='none';
   msg('Abrindo a câmera…','','busy');
+  var amostras=[];
+  function amostra(){ // tenta até conseguir uma amostra
+    var t=0;return (function tenta(){return descritor().then(function(r){if(r)return Array.prototype.slice.call(r.descriptor);if(++t>25||my!==sessao)return null;return espera(250).then(tenta);}).catch(function(){return null;});})();
+  }
   abrirCamera().then(function(){
-    var amostras=[],tent=0;msg('Cadastrando '+primeiro(p.nome),'Olhe para a câmera e mexa levemente a cabeça','busy');falar('Olhe para a câmera.');
-    (function colher(){
-      if(my!==sessao)return;
-      if(amostras.length>=5||tent>40){
-        if(amostras.length<3){msg('Não consegui ver o rosto','Tente de novo com mais luz','bad');setTimeout(function(){ocupado=false;irIdle('');},2500);return;}
-        chk(sb.from('rh_ponto_pessoa').upsert({pessoa_id:p.id,tipo:p.tp,face:amostras,face_em:new Date().toISOString()},{onConflict:'pessoa_id'})).then(function(){
-          p.face=true;faces=faces.filter(function(f){return f.p.id!==p.id;});faces.push({p:p,ds:amostras.map(function(a){return new Float32Array(a);})});
-          msg('Rosto de '+primeiro(p.nome)+' cadastrado ✔','','ok');falar('Rosto cadastrado.');
-        }).catch(function(e){msg('Erro ao salvar: '+(e.message||e),'','bad');}).then(function(){setTimeout(function(){ocupado=false;irIdle('');},2500);});
-        return;
-      }
-      tent++;
-      descritor().then(function(r){if(r)amostras.push(Array.prototype.slice.call(r.descriptor));msg('Cadastrando '+primeiro(p.nome)+' ('+amostras.length+'/5)','Olhe para a câmera e mexa levemente a cabeça','busy');}).catch(function(){}).then(function(){setTimeout(colher,600);});
-    })();
-  }).catch(function(){ocupado=false;irIdle('Câmera indisponível.');});
+    var chain=Promise.resolve();
+    POSES.forEach(function(po,i){
+      chain=chain.then(function(){
+        if(my!==sessao)return;
+        msg('Passo '+(i+1)+' de '+POSES.length+' — '+primeiro(p.nome),po.t,'busy');falar(po.f);
+        return espera(2600).then(amostra).then(function(a){if(a)amostras.push(a);return espera(500);}).then(amostra).then(function(a){if(a)amostras.push(a);});
+      });
+    });
+    return chain;
+  }).then(function(){
+    if(my!==sessao)return;
+    if(amostras.length<5){msg('Não consegui ver o rosto direito','Tente de novo com mais luz e o rosto bem à frente da câmera','bad');falar('Não consegui ver seu rosto direito.');return espera(3000);}
+    msg('Salvando…','','busy');
+    return rpc('ponto_k_cadastrar',{p_k:K,p_pin:pin,p_pessoa:p.id,p_tp:p.tp,p_face:amostras}).then(function(){
+      p.face=true;msg('Rosto de '+primeiro(p.nome)+' cadastrado ✔','Agora é só tocar para bater o ponto','ok');falar('Rosto cadastrado.');return espera(3000);
+    }).catch(function(e){var t=e.message||String(e);msg('Não foi possível cadastrar',t,'bad');falar(/já está cadastrado/.test(t)?'Esse rosto já está cadastrado para outra pessoa.':'Não foi possível cadastrar o rosto.');return espera(6000);});
+  }).catch(function(){msg('Câmera indisponível','','bad');return espera(2500);}).then(function(){ocupado=false;return carregar().catch(function(){});}).then(function(){irIdle('');});
 }
 
-iniciar();
 })();
 </script>
 </body>

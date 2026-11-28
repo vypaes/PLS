@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v92 — 28/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v93 — 28/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10152,10 +10152,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('rh_ponto_pessoa').select('pessoa_id,tipo,app,perfil_id,face_em')).catch(function() { return { data: [] }; }),
             chk(sb.from('perfis').select('id,nome,ativo').order('nome')).catch(function() { return { data: [] }; }),
             chk(sb.from('rh_ponto').select('*').eq('dia', PT.dia).order('hora')).catch(function() { return { data: [] }; }),
-            chk(sb.from('rh_ponto_cfg').select('pin').eq('id', 1).maybeSingle()).catch(function() { return { data: null }; })
+            chk(sb.from('rh_ponto_cfg').select('pin,token').eq('id', 1).maybeSingle()).catch(function() { return { data: null }; })
           ]).then(function(r) {
             PT.pp = {}; (r[0].data || []).forEach(function(x) { PT.pp[x.pessoa_id] = x; });
-            PT.perfis = (r[1].data || []).filter(function(u) { return u.ativo !== false; }); PT.bat = r[2].data || []; PT.pin = (r[3].data && r[3].data.pin) || ''; PT.ok = true;
+            PT.perfis = (r[1].data || []).filter(function(u) { return u.ativo !== false; }); PT.bat = r[2].data || []; PT.pin = (r[3].data && r[3].data.pin) || ''; PT.tok = (r[3].data && r[3].data.token) || ''; PT.ok = true;
           });
         }
         function renderPonto() { var el = $('rh-ponto'); if (!el) return; if (!PT.ok) el.innerHTML = '<div class="sx-vazio">Carregando…</div>'; ptCarregar().then(ptDesenhar); }
@@ -10175,27 +10175,101 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<td>' + (b.foto ? '<img src="' + b.foto + '" alt="" style="height:38px;border-radius:6px;cursor:pointer;transform:scaleX(-1)" data-pt="foto" data-id="' + b.id + '">' : '') + '</td><td class="sx-muted">' + esc(b.obs || '') + '</td><td><button type="button" class="btn-pls-secondary sx-del" data-pt="del" data-id="' + b.id + '">✕</button></td></tr>';
           }).join('');
           el.innerHTML = '<div class="sx-dica" style="margin-top:0">O <b>relógio de ponto</b> fica num tablet da empresa: a pessoa toca na tela, olha a câmera e o sistema reconhece e registra, na ordem: <b>1ª entrada · 2ª saída para o intervalo · 3ª retorno · 4ª saída</b> (o que passar da jornada vira <b>hora extra</b>). Ele fala <i>“Bom dia, Fulano. Entrada liberada”</i>. Quem você marcar abaixo também bate ponto <b>pelo aplicativo</b> (com selfie e localização).</div>' +
-            '<div class="sx-sec">1) Tablet da empresa</div><div class="sx-toolbar"><a class="btn-pls-primary" href="ponto.html" target="_blank" rel="noopener" style="text-decoration:none">📟 Abrir tela do relógio de ponto</a>' +
-            '<input id="pt-pin" class="form-control sx-w" inputmode="numeric" placeholder="PIN do administrador" value="' + esc(PT.pin) + '"><button type="button" class="btn-pls-secondary" data-pt="pin">Salvar PIN</button></div>' +
-            '<div class="sx-muted">No tablet: abra o endereço <b>…/ponto.html</b>, entre com um usuário do RH, toque em <b>Iniciar</b> e deixe a tela aberta. O PIN protege o botão ⚙ (canto da tela): lá aparece a lista de todos, com <b>“sem rosto” / “cadastrado”</b> e o botão <b>Cadastrar</b> de cada um. Todos os colaboradores e PJ cadastrados podem bater ponto no tablet.</div>' +
+            '<div class="sx-sec">1) Link do tablet (não precisa de login do sistema)</div>' + (PT.tok ? '<div class="sx-toolbar"><input id="pt-link" class="form-control" style="flex:1;min-width:260px" readonly value="' + esc(ptLink()) + '"><button type="button" class="btn-pls-primary" data-pt="copiar">📋 Copiar link</button><a class="btn-pls-secondary" href="' + esc(ptLink()) + '" target="_blank" rel="noopener" style="text-decoration:none">Abrir</a><button type="button" class="btn-pls-secondary" data-pt="novolink">Gerar novo link</button></div>' : '<div class="sx-vazio">Link ainda não gerado.</div><button type="button" class="btn-pls-primary" data-pt="novolink">Gerar link do tablet</button>') +
+            '<div class="sx-toolbar"><input id="pt-pin" class="form-control sx-w" inputmode="numeric" placeholder="PIN do administrador" value="' + esc(PT.pin) + '"><button type="button" class="btn-pls-secondary" data-pt="pin">Salvar PIN</button></div>' +
+            '<div class="sx-muted">No tablet: abra o <b>link acima</b> no navegador (guarde nos favoritos), toque em <b>Iniciar</b> e deixe a tela aberta — <b>sem entrar no sistema</b>. O link é uma chave secreta: quem tem o link bate ponto; se ele vazar, clique em <b>Gerar novo link</b>. O PIN protege o botão ⚙ (canto da tela): lá aparece a lista de todos com <b>“sem rosto” / “cadastrado”</b> e o botão <b>Cadastrar</b> (5 poses: frente, esquerda, direita, cima e baixo). O mesmo rosto não pode ser cadastrado para duas pessoas.</div>' +
             '<div class="sx-sec">2) Pessoas — rosto e aplicativo</div><div class="table-container"><table class="table-pls"><thead><tr><th>Pessoa</th><th>Rosto no tablet</th><th style="text-align:center">Pode bater ponto no app</th><th>Usuário do sistema (login dela no app)</th></tr></thead><tbody>' + linhas + '</tbody></table></div>' +
             '<div class="sx-muted">Para liberar no aplicativo: marque a caixa e escolha o <b>usuário</b> com que a pessoa entra no app.</div>' +
             '<div class="sx-sec">3) Batidas do dia</div><div class="sx-toolbar"><input id="pt-dia" type="date" class="form-control sx-w" value="' + PT.dia + '"><button type="button" class="btn-pls-secondary" data-pt="manual">✍ Lançar batida manual (esqueceu de bater)</button></div>' +
-            (resumo ? '<div class="table-container"><table class="table-pls"><thead><tr><th>Pessoa</th><th>Batidas</th><th>Trabalhado</th><th>Previsto (jornada)</th><th>Horas extras / a menos</th></tr></thead><tbody>' + resumo + '</tbody></table></div><div class="sx-sec" style="font-size:.8rem">Detalhe</div><div class="table-container"><table class="table-pls"><thead><tr><th>Hora</th><th>Pessoa</th><th>Tipo</th><th>Origem</th><th>Foto</th><th>Obs.</th><th></th></tr></thead><tbody>' + lista + '</tbody></table></div>' : '<div class="sx-vazio">Nenhuma batida neste dia.</div>');
+            (resumo ? '<div class="table-container"><table class="table-pls"><thead><tr><th>Pessoa</th><th>Batidas</th><th>Trabalhado</th><th>Previsto (jornada)</th><th>Horas extras / a menos</th></tr></thead><tbody>' + resumo + '</tbody></table></div><div class="sx-sec" style="font-size:.8rem">Detalhe</div><div class="table-container"><table class="table-pls"><thead><tr><th>Hora</th><th>Pessoa</th><th>Tipo</th><th>Origem</th><th>Foto</th><th>Obs.</th><th></th></tr></thead><tbody>' + lista + '</tbody></table></div>' : '<div class="sx-vazio">Nenhuma batida neste dia.</div>') +
+            '<div class="sx-sec">4) Relatório de ponto</div>' + ptFiltroHtml('rp', PT.rp) + '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-pt="relgerar">Gerar relatório</button><button type="button" class="btn-pls-secondary" data-pt="relprint">🖨 Imprimir / PDF</button><button type="button" class="btn-pls-secondary" data-pt="relcsv">📊 Exportar Excel</button></div><div id="pt-rel-out"></div>' +
+            '<div class="sx-sec">5) Tratativa de ponto — quem não bateu</div><div class="sx-muted">Lista os dias de trabalho (pela jornada) em que a pessoa que usa o ponto <b>não bateu</b> ou deixou a batida incompleta. Feriado, atestado, férias, folga e DSR já entram sozinhos e não aparecem aqui. Escolha o que aconteceu: <b>Falta</b> (desconta no recibo, com o DSR), <b>Abonada</b> (não desconta), <b>Atestado</b>, <b>Folga</b> ou lance a <b>batida</b> que faltou.</div>' + ptFiltroHtml('tr', PT.trf) + '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-pt="trbuscar">Buscar pendências</button></div><div id="pt-tr-out"></div>';
+          ptRelDesenhar(); ptTrDesenhar();
         }
-        function ptManual() {
-          var pes = ptPessoas();
-          abrirModal('Lançar batida manual', '<div class="form-grid"><div class="form-group full-width"><label class="form-label">Pessoa</label><select id="pm-p" class="form-control">' + pes.map(function(x, i) { return '<option value="' + i + '">' + esc(x.nome) + '</option>'; }).join('') + '</select></div>' +
-            '<div class="form-group"><label class="form-label">Data</label><input id="pm-d" type="date" class="form-control" value="' + PT.dia + '"></div><div class="form-group"><label class="form-label">Hora</label><input id="pm-h" type="time" class="form-control"></div>' +
+        function ptManual(pid, dia) {
+          var pes = ptPessoas(), dd = dia || PT.dia, ix = Math.max(0, pes.map(function(x) { return x.id; }).indexOf(pid));
+          abrirModal('Lançar batida manual', '<div class="form-grid"><div class="form-group full-width"><label class="form-label">Pessoa</label><select id="pm-p" class="form-control">' + pes.map(function(x, i) { return '<option value="' + i + '"' + (i === ix ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></div>' +
+            '<div class="form-group"><label class="form-label">Data</label><input id="pm-d" type="date" class="form-control" value="' + dd + '"></div><div class="form-group"><label class="form-label">Hora</label><input id="pm-h" type="time" class="form-control"></div>' +
             '<div class="form-group"><label class="form-label">Tipo</label><select id="pm-t" class="form-control"><option value="entrada">Entrada</option><option value="saida_int">Saída para o intervalo</option><option value="retorno">Retorno do intervalo</option><option value="saida">Saída</option></select></div>' +
             '<div class="form-group full-width"><label class="form-label">Motivo</label><input id="pm-o" class="form-control" placeholder="ex.: esqueceu de bater a saída"></div></div>', 'Lançar', function() {
               var x = pes[+$('pm-p').value], d = $('pm-d').value, h = $('pm-h').value; if (!x || !d || !h) throw new Error('Informe pessoa, data e hora.');
               var row = { dia: d, hora: new Date(d + 'T' + h + ':00').toISOString(), tipo: $('pm-t').value, origem: 'manual', obs: $('pm-o').value.trim() || null, criado_por: (perfilAtual && perfilAtual.nome) || null };
               row[x.tp === 'c' ? 'colaborador_id' : 'prestador_id'] = x.id;
-              return chk(sb.from('rh_ponto').insert(row).select('id')).then(function() { PT.dia = d; FQ.ptKey = ''; showToast('Batida lançada ✔'); renderPonto(); });
+              return chk(sb.from('rh_ponto').insert(row).select('id')).then(function() { PT.dia = d; FQ.ptKey = ''; showToast('Batida lançada ✔'); renderPonto(); PT.trRows = (PT.trRows || []).filter(function(y) { return !(y.c.id === x.id && y.d === d); }); });
             });
         }
         function ptUp(id, tp, campos) { var row = { pessoa_id: id, tipo: tp }; Object.keys(campos).forEach(function(k) { row[k] = campos[k]; }); return chk(sb.from('rh_ponto_pessoa').upsert(row, { onConflict: 'pessoa_id' })).then(function() { var o = PT.pp[id] || { pessoa_id: id, tipo: tp }; Object.keys(campos).forEach(function(k) { o[k] = campos[k]; }); PT.pp[id] = o; }); }
+        function ptLink() { return location.origin.replace(/^null$/, '') + location.pathname.replace(/[^\/]*$/, '') + 'ponto.html?k=' + PT.tok; }
+        function ptFiltroHtml(px, f) {
+          f = f || {}; var mes = hoje().slice(0, 8) + '01', ont = isoAdd(hoje(), -1), pes = ptPessoas();
+          return '<div class="sx-toolbar"><select id="' + px + '-pessoa" class="form-control sx-w"><option value="">Todos</option>' + pes.map(function(x) { return '<option value="' + x.id + '"' + (f.pessoa === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
+            '<label class="sx-muted">de</label><input id="' + px + '-de" type="date" class="form-control sx-w" value="' + (f.de || mes) + '"><label class="sx-muted">até</label><input id="' + px + '-ate" type="date" class="form-control sx-w" value="' + (f.ate || (px === 'tr' ? ont : hoje())) + '"></div>';
+        }
+        function ptQuery(de, ate) { return chk(sb.from('rh_ponto').select('colaborador_id,prestador_id,dia,hora,tipo').gte('dia', de).lte('dia', ate).order('hora')); }
+        function ptRelGerar() {
+          var de = $('rp-de').value, ate = $('rp-ate').value, pid = $('rp-pessoa').value; PT.rp = { de: de, ate: ate, pessoa: pid };
+          if (!de || !ate || de > ate) { showToast('Informe um período válido.', 4000); return; }
+          ptQuery(de, ate).then(function(r) {
+            var por = {}; (r.data || []).forEach(function(b) { var k = b.colaborador_id || b.prestador_id; if (pid && k !== pid) return; por[k] = por[k] || {}; (por[k][b.dia] = por[k][b.dia] || []).push(b); });
+            var linhas = []; Object.keys(por).forEach(function(k) { var cc = colabPorId(k), pp = cc ? null : prestPorId(k), nome = cc ? cc.nome : (pp ? pp.nome : '?');
+              Object.keys(por[k]).sort().forEach(function(d) { var bs = por[k][d], m = ptMin(bs), a = cc ? ptApura(cc, d, bs) : null; linhas.push({ nome: nome, d: d, txt: ptTxt(bs), trab: a ? a.trab : m.min, prev: a ? a.prev : null, extra: a ? a.extra : 0, falta: a ? a.falta : 0, aberto: m.aberto, st: a ? a.st : '' }); }); });
+            linhas.sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)) || a.d.localeCompare(b.d); });
+            PT.rel = linhas; ptRelDesenhar();
+          }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+        }
+        function ptRelTot() { var t = {}; (PT.rel || []).forEach(function(l) { var o = t[l.nome] = t[l.nome] || { dias: 0, trab: 0, extra: 0, falta: 0 }; o.dias++; o.trab += l.trab; o.extra += l.extra; o.falta += l.falta; }); return t; }
+        function ptRelTabela(cls) {
+          var L = PT.rel || [], tot = ptRelTot(), rows = L.map(function(l) { return '<tr><td>' + fd(l.d) + '</td><td>' + esc(l.nome) + '</td><td>' + esc(l.txt) + (l.aberto ? ' (incompleto)' : '') + '</td><td>' + fmtHm(l.trab) + '</td><td>' + (l.prev === null ? '' : (l.prev ? fmtHm(l.prev) : '—')) + '</td><td>' + (l.extra ? '+' + fmtHm(l.extra) : '') + '</td><td>' + (l.falta ? '−' + fmtHm(l.falta) : '') + '</td></tr>'; }).join('');
+          var tt = Object.keys(tot).map(function(n) { var o = tot[n]; return '<tr><td colspan="2"><b>' + esc(n) + '</b></td><td>' + o.dias + ' dia(s)</td><td><b>' + fmtHm(o.trab) + '</b></td><td></td><td><b>' + (o.extra ? '+' + fmtHm(o.extra) : '') + '</b></td><td><b>' + (o.falta ? '−' + fmtHm(o.falta) : '') + '</b></td></tr>'; }).join('');
+          return '<table class="' + cls + '"><thead><tr><th>Data</th><th>Pessoa</th><th>Batidas</th><th>Trabalhado</th><th>Previsto</th><th>Hora extra</th><th>A menos</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="7"><b>Totais do período</b></td></tr>' + tt + '</tfoot></table>';
+        }
+        function ptRelDesenhar() { var el = $('pt-rel-out'); if (!el) return; el.innerHTML = PT.rel ? (PT.rel.length ? '<div class="table-container">' + ptRelTabela('table-pls') + '</div>' : '<div class="sx-vazio">Nenhuma batida no período.</div>') : ''; }
+        function ptRelImprimir() {
+          if (!PT.rel || !PT.rel.length) { showToast('Gere o relatório primeiro.', 4000); return; }
+          var f = PT.rp || {}, nome = f.pessoa ? (ptPessoas().filter(function(x) { return x.id === f.pessoa; })[0] || {}).nome : 'Todos os colaboradores';
+          $('sx-print-area').innerHTML = '<h2 style="margin:0 0 4px">PLS Empilhadeiras — Relatório de ponto</h2><div style="margin-bottom:8px;font-size:12px">' + esc(nome) + ' · período ' + fd(f.de) + ' a ' + fd(f.ate) + ' · emitido em ' + fd(hoje()) + '</div>' + ptRelTabela('sx-pt');
+          imprimirArea('print-sx', 'landscape');
+        }
+        function ptRelCsv() {
+          if (!PT.rel || !PT.rel.length) { showToast('Gere o relatório primeiro.', 4000); return; }
+          var q = function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }, l = [['Data', 'Pessoa', 'Batidas', 'Trabalhado (h)', 'Previsto (h)', 'Hora extra (h)', 'A menos (h)'].map(q).join(';')], h = function(m) { return m == null ? '' : (m / 60).toFixed(2).replace('.', ','); };
+          PT.rel.forEach(function(x) { l.push([fd(x.d), x.nome, x.txt + (x.aberto ? ' (incompleto)' : ''), h(x.trab), h(x.prev), h(x.extra), h(x.falta)].map(q).join(';')); });
+          var tot = ptRelTot(); Object.keys(tot).forEach(function(n) { var o = tot[n]; l.push(['TOTAL', n, o.dias + ' dia(s)', h(o.trab), '', h(o.extra), h(o.falta)].map(q).join(';')); });
+          var blob = new Blob(['﻿' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = 'relatorio-ponto-' + (PT.rp.de || '') + '-a-' + (PT.rp.ate || '') + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        }
+        function ptTrBuscar() {
+          var de = $('tr-de').value, ate = $('tr-ate').value, pid = $('tr-pessoa').value; PT.trf = { de: de, ate: ate, pessoa: pid };
+          var lim = isoAdd(hoje(), -1); if (ate > lim) ate = lim;
+          if (!de || !ate || de > ate) { showToast('Informe um período válido (até ontem).', 4000); return; }
+          var gente = R.colab.filter(function(c) { var pp = PT.pp[c.id]; return ativo(c) && (!pid || c.id === pid) && pp && (pp.face_em || pp.app); });
+          if (!gente.length) { PT.trRows = []; PT.trMsg = 'Ninguém com ponto ativo' + (pid ? ' nesta seleção' : '') + ' (precisa ter rosto cadastrado ou ponto liberado no app).'; ptTrDesenhar(); return; }
+          ptQuery(de, ate).then(function(r) {
+            var map = {}; (r.data || []).forEach(function(b) { if (!b.colaborador_id) return; map[b.colaborador_id] = map[b.colaborador_id] || {}; (map[b.colaborador_id][b.dia] = map[b.colaborador_id][b.dia] || []).push(b); });
+            var rows = [], d;
+            gente.forEach(function(c) { for (d = de; d <= ate; d = isoAdd(d, 1)) {
+              if (c.admissao && d < c.admissao) continue; var e = escEm(c, d); if (statusDia(c, e, ocorDe(c), d).st !== 'trab') continue;
+              var bs = (map[c.id] || {})[d]; if (!bs) rows.push({ c: c, d: d, m: 'Sem batida', sem: true }); else if (ptMin(bs).aberto) rows.push({ c: c, d: d, m: 'Batida incompleta: ' + ptTxt(bs) });
+            } });
+            rows.sort(function(a, b) { return a.d.localeCompare(b.d) || norm(a.c.nome).localeCompare(norm(b.c.nome)); });
+            PT.trRows = rows; PT.trMsg = ''; ptTrDesenhar();
+          }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+        }
+        function ptTrDesenhar() {
+          var el = $('pt-tr-out'); if (!el) return; var R2 = PT.trRows;
+          if (!R2) { el.innerHTML = ''; return; }
+          if (!R2.length) { el.innerHTML = '<div class="sx-vazio">' + esc(PT.trMsg || 'Nenhuma pendência no período 👍') + '</div>'; return; }
+          var nSem = R2.filter(function(x) { return x.sem; }).length;
+          el.innerHTML = '<div class="sx-toolbar"><b>' + R2.length + ' pendência(s)</b>' + (nSem ? '<button type="button" class="btn-pls-secondary" data-pt="trfaltas">Lançar FALTA em todos os “sem batida” (' + nSem + ')</button>' : '') + '</div><div class="table-container"><table class="table-pls"><thead><tr><th>Data</th><th>Pessoa</th><th>Situação</th><th>O que aconteceu?</th></tr></thead><tbody>' + R2.map(function(x) {
+            var a = 'data-id="' + x.c.id + '" data-d="' + x.d + '"';
+            return '<tr><td>' + fd(x.d) + ' <span class="sx-muted">' + DOWN[dowIso(x.d)] + '</span></td><td><b>' + esc(x.c.nome) + '</b></td><td>' + esc(x.m) + '</td><td class="sx-acoes">' +
+              '<button type="button" class="btn-pls-secondary sx-del" data-pt="trat" data-a="falta" ' + a + '>Falta</button> <button type="button" class="btn-pls-secondary" data-pt="trat" data-a="abonada" ' + a + '>Abonada</button> <button type="button" class="btn-pls-secondary" data-pt="trat" data-a="atestado" ' + a + '>Atestado</button> <button type="button" class="btn-pls-secondary" data-pt="trat" data-a="folga" ' + a + '>Folga</button> <button type="button" class="btn-pls-secondary" data-pt="trat" data-a="batida" ' + a + '>✍ Batida</button></td></tr>';
+          }).join('') + '</tbody></table></div>';
+        }
+        function ptOcorIns(rows) {
+          var who = (typeof perfilAtual !== 'undefined' && perfilAtual && perfilAtual.nome) || 'Tratativa de ponto';
+          return chk(sb.from('rh_ocorrencias').insert(rows.map(function(r) { return { colaborador_id: r.c, tipo: r.tipo, inicio: r.d, fim: r.d, obs: 'Tratativa de ponto', criado_por: who }; })).select('*')).then(function(r) { (r.data || []).forEach(function(o) { R.ocor.push(o); }); PT.trRows = (PT.trRows || []).filter(function(x) { return !rows.some(function(y) { return y.c === x.c.id && y.d === x.d; }); }); FQ.ptKey = ''; ptTrDesenhar(); });
+        }
         function fqCarregarPonto(c) {
           var key = c.id + '|' + FQ.mes; if (FQ.ptKey === key) return; FQ.ptKey = key; FQ.pt = {};
           chk(sb.from('rh_ponto').select('dia,hora,tipo').eq('colaborador_id', c.id).gte('dia', FQ.mes + '-01').lte('dia', FQ.mes + '-31').order('hora')).then(function(r) { if (FQ.ptKey !== key) return; (r.data || []).forEach(function(b) { (FQ.pt[b.dia] = FQ.pt[b.dia] || []).push(b); }); renderFreq(); }).catch(function() {});
@@ -10211,6 +10285,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var a = t.getAttribute('data-pt'), id = t.getAttribute('data-id');
           if (a === 'pin') { var v = ($('pt-pin').value || '').trim(); chk(sb.from('rh_ponto_cfg').upsert({ id: 1, pin: v || null })).then(function() { PT.pin = v; showToast('PIN salvo ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'manual') ptManual();
+          else if (a === 'copiar') { var li = $('pt-link'); li.select(); try { navigator.clipboard.writeText(li.value).then(function() { showToast('Link copiado ✔'); }, function() { document.execCommand('copy'); showToast('Link copiado ✔'); }); } catch (e) { document.execCommand('copy'); showToast('Link copiado ✔'); } }
+          else if (a === 'novolink') { if (!PT.tok || confirm('Gerar um novo link? O link antigo deixa de funcionar e o tablet precisará abrir o novo.')) { var nt = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, ''); chk(sb.from('rh_ponto_cfg').upsert({ id: 1, token: nt })).then(function() { PT.tok = nt; ptDesenhar(); showToast('Novo link gerado ✔ — copie e abra no tablet'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); } }
+          else if (a === 'relgerar') ptRelGerar();
+          else if (a === 'relprint') ptRelImprimir();
+          else if (a === 'relcsv') ptRelCsv();
+          else if (a === 'trbuscar') ptTrBuscar();
+          else if (a === 'trat') { var ac = t.getAttribute('data-a'), dd = t.getAttribute('data-d'); if (ac === 'batida') ptManual(id, dd); else ptOcorIns([{ c: id, d: dd, tipo: ac }]).then(function() { showToast({ falta: 'Falta lançada ✔ (já vai para o recibo e para Demandas)', abonada: 'Falta abonada ✔', atestado: 'Atestado lançado ✔', folga: 'Folga lançada ✔' }[ac]); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
+          else if (a === 'trfaltas') { var rs = (PT.trRows || []).filter(function(x) { return x.sem; }).map(function(x) { return { c: x.c.id, d: x.d, tipo: 'falta' }; }); if (rs.length && confirm('Lançar FALTA em ' + rs.length + ' dia(s) sem batida? Isso desconta no recibo (com o DSR).')) ptOcorIns(rs).then(function() { showToast(rs.length + ' falta(s) lançada(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'facedel') { if (confirm('Remover o rosto cadastrado? A pessoa precisará cadastrar de novo no tablet.')) ptUp(id, t.getAttribute('data-tp'), { face: null, face_em: null }).then(function() { ptDesenhar(); showToast('Rosto removido.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'del') { if (confirm('Excluir esta batida?')) chk(sb.from('rh_ponto').delete().eq('id', id).select('id')).then(function() { PT.bat = PT.bat.filter(function(b) { return b.id !== id; }); FQ.ptKey = ''; ptDesenhar(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'foto') { var b = PT.bat.filter(function(x) { return x.id === id; })[0]; if (b) abrirModal('Foto da batida — ' + ptNomeDe(b) + ' ' + ptHora(b.hora), '<img src="' + b.foto + '" alt="" style="width:100%;border-radius:10px;transform:scaleX(-1)">', 'Fechar', function() {}); }
