@@ -138,6 +138,7 @@ var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,au
 var $=function(i){return document.getElementById(i);};
 var MODELS='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
 var K=(function(){var k=null;try{k=new URLSearchParams(location.search).get('k');if(k)localStorage.setItem('pls-ponto-k',k);else k=localStorage.getItem('pls-ponto-k');}catch(e){}return k;})();
+var FORCA_SIMPLES=/[?&]simples=1/.test(location.search),FORCA_FACIAL=/[?&]facial=1/.test(location.search),modoSimples=false;
 var pessoas=[],pinOk='',modo='idle',modeloOk=false,stream=null,ultimo=null,semFace=0,sessao=0,tmo=null,ocupado=false,consultando=false;
 function pad(n){return String(n).padStart(2,'0');}
 function primeiro(n){return String(n||'').split(' ')[0];}
@@ -204,8 +205,14 @@ $('s-ok').onclick=function(){
   carregar().then(function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
+    var pronto=function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';};
+    var falhou=function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');};
+    if(FORCA_SIMPLES&&!FORCA_FACIAL){modoSimples=true;pronto();return;}
     $('idle-msg').textContent='Preparando reconhecimento facial…';
-    prepararTf().then(function(){return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);}).then(function(){$('idle-msg').textContent='Otimizando o reconhecimento…';return aquecer();}).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
+    prepararTf().then(function(){
+      if(!FORCA_FACIAL&&backend()==='cpu'){modoSimples=true;return;}
+      return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]).then(function(){$('idle-msg').textContent='Otimizando o reconhecimento…';return aquecer();});
+    }).then(pronto).catch(falhou);
   }).catch(function(e){$('s-ok').disabled=false;$('s-err').textContent=e.message||'Erro de conexão.';});
 };
 
@@ -235,9 +242,11 @@ function irCamera(){
   liberarVoz();
   if(modo!=='idle'||!modeloOk)return;
   modo='cam';var my=++sessao;ultimo=null;semFace=0;
-  $('idle').classList.add('off');$('cam-wrap').classList.add('on');msg('Olhe para a câmera','Procurando seu rosto…','busy');
+  $('idle').classList.add('off');$('cam-wrap').classList.add('on');msg(modoSimples?'Toque no seu nome':'Olhe para a câmera',modoSimples?'':'Procurando seu rosto…','busy');
+  if(modoSimples)abrirNomes();
   new Promise(function(ok){setTimeout(ok,120);}).then(function(){if(my!==sessao)return;return abrirCamera();}).then(function(){
     if(my!==sessao)return fecharCamera();
+    if(modoSimples){msg('Toque no seu nome','A câmera registra sua foto');tmo=setTimeout(function(){if(my===sessao&&modo==='cam'&&!ocupado){$('ov-nome').classList.remove('on');irIdle('');}},60000);return;}
     msg('Olhe para a câmera','Sem precisar tocar em nada');
     tmo=setTimeout(function(){if(my===sessao&&modo==='cam'&&!ocupado)irIdle('Tempo esgotado. Toque para tentar de novo.');},75000);
     setTimeout(function(){loop(my);},250);
@@ -286,7 +295,7 @@ var TIPOS={
 };
 function bater(p){
   ocupado=true;msg('Registrando…',primeiro(p.nome),'busy');var f=foto();
-  rpc('ponto_k_bater',{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f}).then(function(x){mostrar(x,f);}).catch(function(e){
+  rpc('ponto_k_bater',modoSimples?{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f,p_obs:'Sem reconhecimento facial (escolheu o nome no tablet)'}:{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f}).then(function(x){mostrar(x,f);}).catch(function(e){
     var t=e.message||String(e);msg(t,'','bad');falar(/menos de 1 minuto/.test(t)?primeiro(p.nome)+', seu ponto já foi registrado.':'Não foi possível registrar o ponto.');
     setTimeout(function(){ocupado=false;irIdle('');},3500);
   });
@@ -299,12 +308,14 @@ function mostrar(x,f){
   setTimeout(function(){el.className='';ocupado=false;irIdle('');},4500);
 }
 
-$('btn-nome').onclick=function(){
-  $('g-nomes').innerHTML=pessoas.map(function(p,i){return '<button class="btn" data-i="'+i+'">'+esc(p.nome)+'</button>';}).join('');
+function abrirNomes(){
+  var ord=pessoas.map(function(p,i){return {p:p,i:i};}).sort(function(a,b){return String(a.p.nome).localeCompare(String(b.p.nome),'pt-BR');});
+  $('g-nomes').innerHTML=ord.map(function(o){return '<button class="btn" data-i="'+o.i+'">'+esc(o.p.nome)+'</button>';}).join('');
   $('ov-nome').classList.add('on');
-};
+}
+$('btn-nome').onclick=abrirNomes;
 $('g-nomes').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=pessoas[+b.getAttribute('data-i')];$('ov-nome').classList.remove('on');bater(p);};
-$('n-cancel').onclick=function(){$('ov-nome').classList.remove('on');};
+$('n-cancel').onclick=function(){$('ov-nome').classList.remove('on');if(modoSimples)irIdle('');};
 
 /* administração */
 function abrirAdm(){clearTimeout(tmo);$('ov-adm').classList.add('on');$('a-pin').style.display='';$('a-menu').style.display='none';$('a-pin-in').value='';$('a-err').textContent='';$('a-msg').textContent='';pinOk='';}
@@ -333,6 +344,7 @@ var POSES=[
 ];
 function espera(ms){return new Promise(function(r){setTimeout(r,ms);});}
 function cadastrar(p){
+  if(modoSimples){$('a-msg').textContent='Cadastro de rosto indisponível neste aparelho (modo simples). Use um aparelho mais novo.';return;}
   if(!modeloOk){$('a-msg').textContent='Aguarde o reconhecimento carregar e tente de novo.';return;}
   var pin=pinOk;fecharAdm();modo='cad';var my=++sessao;ocupado=true;$('idle').classList.add('off');$('cam-wrap').classList.add('on');$('btn-nome').style.display='none';$('btn-cad').style.display='none';
   msg('Abrindo a câmera…','','busy');
