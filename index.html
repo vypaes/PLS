@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v96 — 29/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v97 — 29/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10852,7 +10852,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '</section>';
           var header = '<div class="pp-head"><img src="' + logoDoc + '" alt="PLS"><b>' + esc(titulo) + '</b></div>';
           var footerGrupo = '<div class="pp-foot pp-foot-fixed"><div><b>' + EMP.nome + '</b> · CNPJ ' + EMP.cnpj + ' · (22) 2006-0763 · ' + esc(EMP.email) + ' · Macaé/RJ<br>' + (function() {
-            var PD = /big\s*maq/i.test(parc) ? { n: 'BIG MAQ EQUIPAMENTOS', c: '21.007.848/0001-12', t: '(11) 2746-3025', l: 'Itaquaquecetuba/SP' } : null;
+            var PD = (!parc || /big\s*maq/i.test(parc)) ? { n: 'BIG MAQ EQUIPAMENTOS', c: '21.007.848/0001-12', t: '(11) 2746-3025', l: 'Itaquaquecetuba/SP' } : null;
             return PD ? '<b>' + PD.n + '</b> · CNPJ ' + PD.c + ' · ' + PD.t + ' · ' + PD.l : (parc ? '<b>' + esc(parc) + '</b>' : '');
           })() + '</div></div>';
           var footer = grupo ? footerGrupo : '<div class="pp-foot pp-foot-fixed"><div><b>' + EMP.nome + '</b> · CNPJ: ' + EMP.cnpj + ' | Avenida Lacerda Agostinho, 110 | Linha Azul km 03 · Virgem Santa · Macaé/RJ<br>' +
