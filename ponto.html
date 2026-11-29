@@ -12,7 +12,7 @@
 html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
 #bg{position:fixed;inset:0;z-index:0;background:radial-gradient(1200px 700px at 80% 100%,#7c2d12 0%,#1e293b 45%,#0b1220 100%)}
 #bg svg{position:absolute}
-#fork{right:-40px;bottom:34px;width:min(78vw,820px);opacity:.2;color:#f59e0b}
+#fork{right:-30px;bottom:30px;width:min(52vw,640px);opacity:.2;color:#f59e0b}
 #wr{left:-30px;top:10%;width:min(34vw,360px);opacity:.09;color:#e2e8f0}
 #hz{position:absolute;left:0;right:0;bottom:0;height:26px;background:repeating-linear-gradient(-45deg,#f59e0b 0 22px,#111827 22px 44px);opacity:.9}
 #app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px 40px;gap:12px;text-align:center}
@@ -21,13 +21,15 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
 #brand .t{font-weight:900;letter-spacing:3px;font-size:min(5.5vw,30px);line-height:1;text-align:left}
 #brand .t small{display:block;color:#f59e0b;font-size:.55em;letter-spacing:6px;margin-top:4px;font-weight:700}
 #relogio{font-size:min(18vw,120px);font-weight:900;letter-spacing:2px;line-height:1;text-shadow:0 4px 30px #0008}
-#data{font-size:min(4.2vw,26px);color:#cbd5e1;text-transform:capitalize}
-#btn-bater{margin-top:8px;width:min(66vw,40vh,340px);aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 35%,#2f4f9a,#1b2f66);color:#fff;border:7px solid #fff;border-radius:50%;padding:20px;font-size:min(5vw,26px);font-weight:900;cursor:pointer;box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a;animation:pulse 2.2s infinite}
+#data{font-size:min(4.2vw,26px);color:#cbd5e1;text-transform:capitalize;margin-top:6px}
+#frase{margin:0 auto;max-width:min(88vw,620px);font-size:min(5vw,26px);font-weight:700;font-style:italic;color:#fbbf24;line-height:1.3;text-shadow:0 2px 12px #000a}
+#btn-bater{margin:30px 0 34px;width:min(60vw,34vh,320px);aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 35%,#2f4f9a,#1b2f66);color:#fff;border:7px solid #fff;border-radius:50%;padding:20px;font-size:min(5vw,26px);font-weight:900;cursor:pointer;box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a;animation:pulse 2.2s infinite}
 #btn-bater .ic{width:min(22vw,92px);height:min(22vw,92px);border-radius:50%;background:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:min(11vw,46px)}
 #btn-bater:active{transform:translateY(3px)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a}50%{box-shadow:0 0 0 16px #f59e0b99,0 14px 60px #f59e0b66}}
 #cam-wrap{display:none;flex-direction:column;align-items:center;gap:10px}
 #cam-wrap.on{display:flex}
+#idle{width:100%;display:flex;flex-direction:column;align-items:center}
 #idle.off{display:none}
 #cam{position:relative;width:min(74vw,40vh,400px);aspect-ratio:4/5;border-radius:50%;overflow:hidden;background:#000;border:7px solid #fff;box-shadow:0 0 0 10px #475569,0 14px 60px #000a;transition:box-shadow .2s}
 #cam.ok{box-shadow:0 0 0 10px #22c55e,0 14px 60px #000a}#cam.bad{box-shadow:0 0 0 10px #ef4444,0 14px 60px #000a}#cam.busy{box-shadow:0 0 0 10px #f59e0b,0 14px 60px #000a}
@@ -66,6 +68,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
     <div id="relogio">--:--</div>
     <div id="data"></div>
     <button class="btn" id="btn-bater" style="display:none"><span class="ic">📷</span><span>Toque aqui para bater o ponto</span></button>
+    <div id="frase"></div>
     <div id="idle-msg" style="margin-top:10px;color:#cbd5e1;font-size:20px"></div>
   </div>
   <div id="cam-wrap">
@@ -109,7 +112,11 @@ function pad(n){return String(n).padStart(2,'0');}
 function primeiro(n){return String(n||'').split(' ')[0];}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function rpc(n,a){return sb.rpc(n,a).then(function(r){if(r.error)throw r.error;return r.data;});}
-function tick(){var d=new Date();$('relogio').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}
+
+var FRASES=['Faça valer a pena!','Cada dia é uma nova chance de fazer bem feito.','Quem faz o seu melhor hoje constrói o amanhã.','Equipe unida, resultado garantido.','Capricho no pequeno detalhe faz a grande diferença.','Hoje é dia de superar o ontem.','Segurança em primeiro lugar: volte inteiro para casa.','Trabalho bem feito é o melhor cartão de visita.','Um passo de cada vez, sempre pra frente.','O sucesso é a soma de pequenos esforços repetidos todo dia.','Faça hoje o que o seu eu do futuro vai agradecer.','Com dedicação, nenhuma máquina para.','Respeito, compromisso e boa vontade: a nossa marca.','Quem cuida do equipamento cuida do próprio futuro.','Comece o dia com foco e termine com orgulho.','Juntos a gente vai mais longe.','Disciplina vence o talento quando o talento não se esforça.','Seu trabalho move a empresa — e a empresa move você.','Sorria: o dia rende mais quando começa leve.','Cada serviço entregue é uma promessa cumprida.','Pontualidade é respeito com o time.','Não existe tarefa pequena quando é feita com orgulho.','Persistência transforma dificuldade em conquista.','Foque no que dá pra fazer bem agora.','Atitude positiva abre portas.','Quem sabe o que quer, encontra o caminho.','Trabalhe com alegria e o dia passa mais bonito.','Errar faz parte; aprender e melhorar é a escolha.','Gratidão por mais um dia de trabalho e de vitórias.','Faça o simples bem feito, todos os dias.','A confiança do cliente se constrói com cada entrega.','Energia boa contagia o time inteiro.','Hoje você é parte da solução.','Dê o seu melhor, o resto o tempo traz.','Resultado vem de quem não desiste no meio do caminho.','Prevenir é melhor que consertar: olhe com atenção.','Seja a razão do bom dia de alguém.','O que você faz hoje faz diferença amanhã.','Orgulho de vestir a camisa da PLS!','Tenha calma, foco e vá com tudo.'];
+function fraseDoDia(){var d=new Date(),n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);return FRASES[n%FRASES.length];}
+function tickFrase(){var f=fraseDoDia();if($('frase').textContent!==f)$('frase').textContent=f;}
+function tick(){tickFrase();var d=new Date();$('relogio').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}
 setInterval(tick,1000);tick();
 var _u=null;
 function falar(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1;u.volume=1;var vs=speechSynthesis.getVoices().filter(function(v){return /pt-BR/i.test(v.lang);});if(vs[0])u.voice=vs[0];_u=u;if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){}}
