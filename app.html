@@ -1145,7 +1145,16 @@ function pontoInit(){
     if(r.error)throw r.error;var d=r.data||{};PONTO.lib=!!d.liberado;PONTO.nome=d.nome||'';PONTO.bat=d.batidas||[];PONTO.face=d.face||[];aplicarSetores();
   }).catch(function(e){console.error(e);});
 }
-function prepararTf(){var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();var lista=['webgl','cpu'],i=0;return (function t(){if(i>=lista.length)return tf.ready();var b=lista[i++];return Promise.resolve().then(function(){return tf.setBackend(b);}).then(function(ok){if(!ok)return t();return tf.ready();}).catch(t);})();}
+function prepararTf(){
+  var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();
+  function tentar(b){
+    return Promise.resolve().then(function(){
+      if(b==='wasm'){try{var v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'4.22.0';if(tf.wasm&&tf.wasm.setWasmPaths)tf.wasm.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/');}catch(e){}}
+      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},12000);})]);
+    }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
+  }
+  return tentar('webgl').then(function(o){return o||tentar('wasm');}).then(function(o){return o||tentar('cpu');}).then(function(){return tf.ready();});
+}
 function pontoLib(){
   if(window.faceapi&&PONTO.libP)return PONTO.libP;
   return PONTO.libP=new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js';sc.onload=ok;sc.onerror=function(){PONTO.libP=null;no(new Error('Sem internet para carregar o reconhecimento facial.'));};document.head.appendChild(sc);}).then(function(){

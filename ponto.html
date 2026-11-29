@@ -34,7 +34,10 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a}50%{box-shadow:0 0 0 16px #f59e0b99,0 14px 60px #f59e0b66}}
 #cam-wrap{display:none;flex-direction:column;align-items:center;gap:10px}
 #cam-side{display:flex;flex-direction:column;align-items:center;gap:8px}
-#dbg{font-size:13px;color:#94a3b8;min-height:1.2em}
+#dbg{font-size:13px;color:#94a3b8;min-height:1.2em;display:none}
+#cam-load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,#1e293b,#0b1220)}
+.spin{width:22%;aspect-ratio:1;border:7px solid #ffffff22;border-top-color:#f59e0b;border-radius:50%;animation:rot .9s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
 #idle-msg{margin-top:10px;color:#cbd5e1;font-size:20px}
 #idle-l{display:contents}
 #relogio{order:1}#data{order:2}#btn-bater{order:3}#frase{order:4}#idle-msg{order:5}
@@ -47,9 +50,10 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
   #idle{flex-direction:row;gap:6vw;justify-content:center;align-items:center}
   #idle-l{display:flex;flex-direction:column;align-items:center;max-width:48vw}
   #relogio{order:0;font-size:min(14vw,25vh)}#data{order:0;font-size:min(2.6vw,3.8vh)}#frase{order:0;margin-top:2vh;font-size:min(2.4vw,3.8vh)}#idle-msg{order:0}
-  #btn-bater{order:0;margin:4px 0 8px;width:min(30vw,56vh,320px);font-size:min(2.4vw,3.6vh)}
-  #cam-wrap{flex-direction:row;gap:5vw;justify-content:center}
-  #cam{width:min(30vw,60vh,380px)}
+  #btn-bater{order:0;margin:8px 0 12px;width:min(28vw,50vh,300px);font-size:min(2.4vw,3.6vh)}
+  #brand{margin-bottom:2vh}
+  #cam-wrap{flex-direction:row-reverse;gap:5vw;justify-content:center}
+  #cam{width:min(28vw,50vh,360px)}
   #cam-side{max-width:46vw}
   #msg{font-size:min(3.4vw,5.4vh)}#sub{font-size:min(2.2vw,3.4vh)}
 }
@@ -96,7 +100,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
     <button class="btn" id="btn-bater" style="display:none"><span class="ic">📷</span><span>Toque aqui para bater o ponto</span></button>
   </div>
   <div id="cam-wrap">
-    <div id="cam"><video id="video" autoplay playsinline muted></video></div>
+    <div id="cam"><video id="video" autoplay playsinline muted></video><div id="cam-load"><div class="spin"></div></div></div>
     <div id="cam-side">
       <div id="msg">Abrindo a câmera…</div>
       <div id="sub"></div>
@@ -152,7 +156,24 @@ function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa 
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
 
-function prepararTf(){var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();var lista=['webgl','cpu'],i=0;return (function t(){if(i>=lista.length)return tf.ready();var b=lista[i++];return Promise.resolve().then(function(){return tf.setBackend(b);}).then(function(ok){if(!ok)return t();return tf.ready();}).catch(t);})();}
+function prepararTf(){
+  var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();
+  function tentar(b){
+    return Promise.resolve().then(function(){
+      if(b==='wasm'){try{var v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'4.22.0';if(tf.wasm&&tf.wasm.setWasmPaths)tf.wasm.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/');}catch(e){}}
+      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},12000);})]);
+    }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
+  }
+  return tentar('webgl').then(function(o){return o||tentar('wasm');}).then(function(o){return o||tentar('cpu');}).then(function(){return tf.ready();});
+}
+function aquecer(){
+  try{
+    var c=document.createElement('canvas');c.width=c.height=160;var g=c.getContext('2d');g.fillStyle='#777';g.fillRect(0,0,160,160);
+    var ign=function(){};
+    var p1=Promise.resolve(faceapi.detectSingleFace(c,opt())).then(ign,ign);
+    return p1.then(function(){try{return Promise.resolve(faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c)).then(ign,ign);}catch(e){}}).catch(ign);
+  }catch(e){return Promise.resolve();}
+}
 function carregar(){
   return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];return true;});
 }
@@ -166,12 +187,13 @@ $('s-ok').onclick=function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
     $('idle-msg').textContent='Preparando reconhecimento facial…';
-    prepararTf().then(function(){return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);}).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
+    prepararTf().then(function(){return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);}).then(function(){$('idle-msg').textContent='Otimizando o reconhecimento…';return aquecer();}).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
   }).catch(function(e){$('s-ok').disabled=false;$('s-err').textContent=e.message||'Erro de conexão.';});
 };
 
-function abrirCamera(){return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;return new Promise(function(ok){$('video').onloadedmetadata=function(){$('video').play();ok();};});});}
-function fecharCamera(){try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
+function camCarga(on){var e=$('cam-load');if(e)e.style.display=on?'flex':'none';}
+function abrirCamera(){camCarga(true);return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;return new Promise(function(ok){var v=$('video');v.onloadedmetadata=function(){v.play();};v.onplaying=function(){camCarga(false);ok();};setTimeout(function(){camCarga(false);ok();},6000);});}).catch(function(e){camCarga(false);throw e;});}
+function fecharCamera(){camCarga(false);try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
 function irIdle(txt){
   sessao++;modo='idle';clearTimeout(tmo);fecharCamera();ultimo=null;semFace=0;
   $('cam-wrap').classList.remove('on');$('idle').classList.remove('off');$('btn-nome').style.display='none';$('btn-cad').style.display='none';
@@ -192,11 +214,12 @@ function irCamera(){
 $('btn-bater').onclick=irCamera;
 $('btn-cancel').onclick=function(){irIdle('');};
 
-function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.4});}
+function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:0.4});}
 function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceLandmarks(true).withFaceDescriptor();}
 function foto(){var v=$('video'),c=document.createElement('canvas');c.width=240;c.height=Math.round(240*(v.videoHeight||480)/(v.videoWidth||640));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.55);}
 
-function dbg(t){var e=$('dbg');if(e)e.textContent=t;}
+var DEBUG=/[?&]debug=1/.test(location.search);if(DEBUG){var _d=document.getElementById('dbg');if(_d)_d.style.display='block';}
+function dbg(t){var e=$('dbg');if(e&&DEBUG)e.textContent=t;}
 function backend(){try{return faceapi.tf.getBackend();}catch(e){return '?';}}
 function loop(my){
   if(my!==sessao||modo!=='cam')return;
