@@ -190,7 +190,7 @@ function aquecer(){
     var c=document.createElement('canvas');c.width=c.height=160;var g=c.getContext('2d');g.fillStyle='#777';g.fillRect(0,0,160,160);
     var ign=function(){};
     var p1=Promise.resolve(faceapi.detectSingleFace(c,opt())).then(ign,ign);
-    return p1.then(function(){try{return Promise.resolve(faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c)).then(ign,ign);}catch(e){}}).catch(ign);
+    return p1.then(function(){if(modoSimples)return;try{return Promise.resolve(faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c)).then(ign,ign);}catch(e){}}).catch(ign);
   }catch(e){return Promise.resolve();}
 }
 function carregar(){
@@ -212,7 +212,8 @@ $('s-ok').onclick=function(){
     prepararTf().then(function(){
       if(!FORCA_FACIAL&&(FORCA_SIMPLES||backend()==='cpu'))modoSimples=true;
       if(modoSimples&&SEMCONF)return;
-      return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]).then(function(){$('idle-msg').textContent='Otimizando o reconhecimento…';return aquecer();});
+      var nets=modoSimples?[faceapi.nets.tinyFaceDetector.loadFromUri(MODELS)]:[faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)];
+      return Promise.all(nets).then(function(){$('idle-msg').textContent='Otimizando…';return aquecer();});
     }).then(pronto).catch(falhou);
   }).catch(function(e){$('s-ok').disabled=false;$('s-err').textContent=e.message||'Erro de conexão.';});
 };
@@ -315,27 +316,40 @@ function abrirNomes(){
   $('ov-nome').classList.add('on');
 }
 $('btn-nome').onclick=abrirNomes;
-function conferirNome(p){
-  var my=sessao;ocupado=true;var f=foto();
-  if(!p.face||!modeloOk||SEMCONF){return bater(p,f,p.face?'Sem conferência de rosto (modo sem confirmação)':'Sem rosto cadastrado: não conferido (escolheu o nome no tablet)');}
-  msg('Conferindo seu rosto…','Olhe para a câmera e aguarde','busy');camCarga(true);
-  var t0=Date.now();
-  function tenta(n){
-    return new Promise(function(ok){setTimeout(ok,80);}).then(descritor).then(function(r){
-      if(my!==sessao||modo!=='cam')return null;
-      if(!r){if(n<6&&Date.now()-t0<40000)return tenta(n+1);return false;}
-      return rpc('ponto_k_conferir',{p_k:K,p_pessoa:p.id,p_desc:Array.prototype.slice.call(r.descriptor)});
-    });
-  }
-  tenta(0).then(function(c){
-    camCarga(false);if(my!==sessao||modo!=='cam')return;
-    if(c&&c.ok){return bater(p,f,'Rosto conferido com o cadastro'+(c.dist!=null?' (distância '+c.dist+')':'')+'; escolheu o nome no tablet');}
-    var m=c===false?'Não achei seu rosto. Olhe de frente e tente de novo.':'Rosto não confere com o cadastro de '+primeiro(p.nome)+'.';
-    msg(m,'Procure o RH se precisar','bad');falar(c===false?'Não achei seu rosto. Tente de novo.':'O rosto não confere com o cadastro. Ponto não registrado.');
-    setTimeout(function(){ocupado=false;irIdle('');},4500);
-  }).catch(function(e){camCarga(false);msg('Erro na conferência',(e&&e.message)||'','bad');setTimeout(function(){ocupado=false;irIdle('');},4000);});
+function escuro(){
+  try{var v=$('video'),c=document.createElement('canvas');c.width=32;c.height=24;var g=c.getContext('2d');g.drawImage(v,0,0,32,24);var d=g.getImageData(0,0,32,24).data,t=0;for(var i=0;i<d.length;i+=4)t+=d[i]*0.3+d[i+1]*0.59+d[i+2]*0.11;return t/(d.length/4)<35;}catch(e){return false;}
 }
-$('g-nomes').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=pessoas[+b.getAttribute('data-i')];$('ov-nome').classList.remove('on');if(modoSimples)conferirNome(p);else bater(p);};
+function fotoRosto(p){
+  var my=sessao;ocupado=true;
+  if(SEMCONF)return bater(p,foto(),'Sem verificação de rosto (escolheu o nome no tablet)');
+  msg('Centralize seu rosto no círculo','Olhe para a câmera','busy');
+  var ok=0,t0=Date.now();
+  function fim(m){ocupado=false;irIdle(m);}
+  function ciclo(){
+    if(my!==sessao||modo!=='cam')return;
+    if(Date.now()-t0>50000)return fim('Não consegui ver seu rosto. Toque para tentar de novo.');
+    var v=$('video');
+    if(!v.videoWidth||v.readyState<2)return setTimeout(ciclo,300);
+    Promise.resolve(faceapi.detectSingleFace(v,opt())).then(function(d){
+      if(my!==sessao||modo!=='cam')return;
+      var vw=v.videoWidth,vh=v.videoHeight,bom=false;
+      if(d&&d.box){
+        var b=d.box,cx=(b.x+b.width/2)/vw,cy=(b.y+b.height/2)/vh;
+        bom=(d.score==null||d.score>=0.5)&&b.width>=0.26*vw&&Math.abs(cx-0.5)<=0.2&&Math.abs(cy-0.5)<=0.24;
+        if(!bom)msg(b.width<0.26*vw?'Aproxime-se da câmera':'Centralize seu rosto no círculo','Olhe para a câmera','busy');
+      }else msg('Centralize seu rosto no círculo','Não estou vendo seu rosto','busy');
+      ok=bom?ok+1:0;
+      if(ok===1&&bom)msg('Fique parado…','Registrando sua foto','busy');
+      if(ok>=2){
+        if(escuro()){ok=0;msg('Está muito escuro','Procure um lugar com mais luz','bad');return setTimeout(ciclo,600);}
+        return bater(p,foto(),'Sem reconhecimento facial (escolheu o nome; foto com rosto)');
+      }
+      setTimeout(ciclo,150);
+    }).catch(function(e){msg('Erro ao ler a câmera',(e&&e.message)||'','bad');setTimeout(function(){fim('');},3000);});
+  }
+  ciclo();
+}
+$('g-nomes').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=pessoas[+b.getAttribute('data-i')];$('ov-nome').classList.remove('on');if(modoSimples)fotoRosto(p);else bater(p);};
 $('n-cancel').onclick=function(){$('ov-nome').classList.remove('on');if(modoSimples)irIdle('');};
 
 /* administração */
