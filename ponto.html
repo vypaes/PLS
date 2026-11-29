@@ -158,13 +158,15 @@ function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam')
 
 function prepararTf(){
   var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();
+  var salvo='';try{salvo=localStorage.getItem('pls-tf-b')||'';}catch(e){}
   function tentar(b){
     return Promise.resolve().then(function(){
       if(b==='wasm'){try{var v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'4.22.0';if(tf.wasm&&tf.wasm.setWasmPaths)tf.wasm.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/');}catch(e){}}
-      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},12000);})]);
+      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},5000);})]);
     }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
   }
-  return tentar('webgl').then(function(o){return o||tentar('wasm');}).then(function(o){return o||tentar('cpu');}).then(function(){return tf.ready();});
+  var ordem=['webgl','wasm','cpu'];if(salvo&&ordem.indexOf(salvo)>=0)ordem=[salvo].concat(ordem.filter(function(x){return x!==salvo;}));
+  return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok){try{localStorage.setItem('pls-tf-b',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
 }
 function aquecer(){
   try{
@@ -183,6 +185,7 @@ $('s-ok').onclick=function(){
   $('s-err').textContent='';
   if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
   $('s-ok').disabled=true;
+  try{pedirStream().then(function(){var v=$('video');v.srcObject=stream;var q=v.play();if(q&&q.catch)q.catch(function(){});},function(){});}catch(e){}
   carregar().then(function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
@@ -192,8 +195,22 @@ $('s-ok').onclick=function(){
 };
 
 function camCarga(on){var e=$('cam-load');if(e)e.style.display=on?'flex':'none';}
-function abrirCamera(){camCarga(true);return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;return new Promise(function(ok){var v=$('video');v.onloadedmetadata=function(){v.play();};v.onplaying=function(){camCarga(false);ok();};setTimeout(function(){camCarga(false);ok();},6000);});}).catch(function(e){camCarga(false);throw e;});}
-function fecharCamera(){camCarga(false);try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
+function streamVivo(){return stream&&stream.getTracks().some(function(t){return t.readyState==='live';});}
+function pedirStream(){
+  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;return s;});
+}
+function abrirCamera(){
+  var v=$('video');
+  if(streamVivo()){
+    if(v.srcObject!==stream)v.srcObject=stream;
+    var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
+    if(v.readyState>=2&&!v.paused){camCarga(false);return Promise.resolve();}
+  }
+  camCarga(true);
+  return (streamVivo()?Promise.resolve(stream):pedirStream()).then(function(s){v.srcObject=s;return new Promise(function(ok){v.onloadedmetadata=function(){var q=v.play();if(q&&q.catch)q.catch(function(){});};v.onplaying=function(){camCarga(false);ok();};var q=v.play();if(q&&q.catch)q.catch(function(){});setTimeout(function(){camCarga(false);ok();},6000);});}).catch(function(e){camCarga(false);throw e;});
+}
+function fecharCamera(){camCarga(false);}
+function soltarCamera(){try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
 function irIdle(txt){
   sessao++;modo='idle';clearTimeout(tmo);fecharCamera();ultimo=null;semFace=0;
   $('cam-wrap').classList.remove('on');$('idle').classList.remove('off');$('btn-nome').style.display='none';$('btn-cad').style.display='none';
