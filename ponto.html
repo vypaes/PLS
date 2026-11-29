@@ -214,7 +214,7 @@ function irCamera(){
 $('btn-bater').onclick=irCamera;
 $('btn-cancel').onclick=function(){irIdle('');};
 
-function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:0.4});}
+function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.3});}
 function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceLandmarks(true).withFaceDescriptor();}
 function foto(){var v=$('video'),c=document.createElement('canvas');c.width=240;c.height=Math.round(240*(v.videoHeight||480)/(v.videoWidth||640));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.55);}
 
@@ -235,7 +235,7 @@ function loop(my){
       dbg('modo '+backend()+' · '+ms+' ms · '+(m&&m.dist!=null?'distância '+m.dist+' (precisa < 0,55)':'sem comparação')+(m&&m.motivo?' · '+m.motivo:''));
       if(m&&m.ok){
         semFace=0;ultimo=(ultimo&&ultimo.id===m.id)?{id:m.id,n:ultimo.n+1,p:m}:{id:m.id,n:1,p:m};
-        if(ultimo.n>=2||m.dist<0.42){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
+        if(ultimo.n>=2||m.dist<0.5){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
       }else{
         ultimo=null;semFace++;
         if(semFace>=3){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
