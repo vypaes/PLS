@@ -33,9 +33,26 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
 #btn-bater:active{transform:translateY(3px)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a}50%{box-shadow:0 0 0 16px #f59e0b99,0 14px 60px #f59e0b66}}
 #cam-wrap{display:none;flex-direction:column;align-items:center;gap:10px}
+#cam-side{display:flex;flex-direction:column;align-items:center;gap:8px}
+#dbg{font-size:13px;color:#94a3b8;min-height:1.2em}
+#idle-msg{margin-top:10px;color:#cbd5e1;font-size:20px}
+#idle-l{display:contents}
+#relogio{order:1}#data{order:2}#btn-bater{order:3}#frase{order:4}#idle-msg{order:5}
 #cam-wrap.on{display:flex}
 #idle{width:100%;display:flex;flex-direction:column;align-items:center}
 #idle.off{display:none}
+@media (orientation:landscape){
+  #app{padding:8px 16px 36px;gap:4px}
+  #brand img{height:min(9vh,60px)}#brand .t{font-size:min(4.6vh,28px)}
+  #idle{flex-direction:row;gap:6vw;justify-content:center;align-items:center}
+  #idle-l{display:flex;flex-direction:column;align-items:center;max-width:48vw}
+  #relogio{order:0;font-size:min(14vw,25vh)}#data{order:0;font-size:min(2.6vw,3.8vh)}#frase{order:0;margin-top:2vh;font-size:min(2.4vw,3.8vh)}#idle-msg{order:0}
+  #btn-bater{order:0;margin:4px 0 8px;width:min(30vw,56vh,320px);font-size:min(2.4vw,3.6vh)}
+  #cam-wrap{flex-direction:row;gap:5vw;justify-content:center}
+  #cam{width:min(30vw,60vh,380px)}
+  #cam-side{max-width:46vw}
+  #msg{font-size:min(3.4vw,5.4vh)}#sub{font-size:min(2.2vw,3.4vh)}
+}
 #cam{position:relative;width:min(74vw,40vh,400px);aspect-ratio:4/5;border-radius:50%;overflow:hidden;background:#000;border:7px solid #fff;box-shadow:0 0 0 10px #475569,0 14px 60px #000a;transition:box-shadow .2s}
 #cam.ok{box-shadow:0 0 0 10px #22c55e,0 14px 60px #000a}#cam.bad{box-shadow:0 0 0 10px #ef4444,0 14px 60px #000a}#cam.busy{box-shadow:0 0 0 10px #f59e0b,0 14px 60px #000a}
 video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
@@ -70,20 +87,25 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 <div id="app">
   <div id="brand"><img src="Logotipo_PLS.png" alt="PLS" onerror="this.style.display='none'"><div class="t">PLS<small>EMPILHADEIRAS</small></div></div>
   <div id="idle">
-    <div id="relogio">--:--</div>
-    <div id="data"></div>
+    <div id="idle-l">
+      <div id="relogio">--:--</div>
+      <div id="data"></div>
+      <div id="frase"></div>
+      <div id="idle-msg"></div>
+    </div>
     <button class="btn" id="btn-bater" style="display:none"><span class="ic">📷</span><span>Toque aqui para bater o ponto</span></button>
-    <div id="frase"></div>
-    <div id="idle-msg" style="margin-top:10px;color:#cbd5e1;font-size:20px"></div>
   </div>
   <div id="cam-wrap">
     <div id="cam"><video id="video" autoplay playsinline muted></video></div>
-    <div id="msg">Abrindo a câmera…</div>
-    <div id="sub"></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
-      <button class="btn" id="btn-nome" style="display:none">Escolher meu nome</button>
-      <button class="btn" id="btn-cad" style="display:none">Rosto não cadastrado? Cadastrar</button>
-      <button class="btn" id="btn-cancel">Cancelar</button>
+    <div id="cam-side">
+      <div id="msg">Abrindo a câmera…</div>
+      <div id="sub"></div>
+      <div id="dbg"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="btn" id="btn-nome" style="display:none">Escolher meu nome</button>
+        <button class="btn" id="btn-cad" style="display:none">Rosto não cadastrado? Cadastrar</button>
+        <button class="btn" id="btn-cancel">Cancelar</button>
+      </div>
     </div>
   </div>
 </div>
@@ -163,35 +185,40 @@ function irCamera(){
   abrirCamera().then(function(){
     if(my!==sessao)return fecharCamera();
     msg('Olhe para a câmera','Sem precisar tocar em nada');
-    tmo=setTimeout(function(){if(my===sessao&&modo==='cam'&&!ocupado)irIdle('Tempo esgotado. Toque para tentar de novo.');},30000);
+    tmo=setTimeout(function(){if(my===sessao&&modo==='cam'&&!ocupado)irIdle('Tempo esgotado. Toque para tentar de novo.');},75000);
     loop(my);
   }).catch(function(){irIdle('Câmera indisponível. Autorize o uso da câmera no navegador.');});
 }
 $('btn-bater').onclick=irCamera;
 $('btn-cancel').onclick=function(){irIdle('');};
 
-function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5});}
+function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.4});}
 function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceLandmarks(true).withFaceDescriptor();}
 function foto(){var v=$('video'),c=document.createElement('canvas');c.width=240;c.height=Math.round(240*(v.videoHeight||480)/(v.videoWidth||640));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.55);}
 
+function dbg(t){var e=$('dbg');if(e)e.textContent=t;}
+function backend(){try{return faceapi.tf.getBackend();}catch(e){return '?';}}
 function loop(my){
   if(my!==sessao||modo!=='cam')return;
   if(ocupado||consultando)return setTimeout(function(){loop(my);},300);
+  var t0=Date.now();
   descritor().then(function(r){
     if(my!==sessao||modo!=='cam'||ocupado)return;
-    if(!r){ultimo=null;semFace=0;return;}
-    consultando=true;
+    var ms=Date.now()-t0;
+    if(!r){ultimo=null;semFace=0;msg('Procurando seu rosto…','Aproxime-se e olhe de frente para a câmera');dbg('modo '+backend()+' · '+ms+' ms por leitura · rosto: não detectado');return;}
+    consultando=true;msg('Rosto detectado…','Conferindo quem é','busy');
     return rpc('ponto_k_reconhecer',{p_k:K,p_desc:Array.prototype.slice.call(r.descriptor)}).then(function(m){
       consultando=false;if(my!==sessao||modo!=='cam'||ocupado)return;
+      dbg('modo '+backend()+' · '+ms+' ms · '+(m&&m.dist!=null?'distância '+m.dist+' (precisa < 0,55)':'sem comparação')+(m&&m.motivo?' · '+m.motivo:''));
       if(m&&m.ok){
         semFace=0;ultimo=(ultimo&&ultimo.id===m.id)?{id:m.id,n:ultimo.n+1,p:m}:{id:m.id,n:1,p:m};
-        if(ultimo.n>=2){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
+        if(ultimo.n>=2||m.dist<0.42){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
       }else{
         ultimo=null;semFace++;
-        if(semFace>=4){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
+        if(semFace>=3){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
       }
     }).catch(function(e){consultando=false;msg('Sem conexão com o sistema',(e.message||''),'bad');});
-  }).catch(function(){}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},350);});
+  }).catch(function(e){msg('Erro no reconhecimento',(e&&e.message)||String(e),'bad');dbg('modo '+backend());}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},250);});
 }
 
 var TIPOS={
