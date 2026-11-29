@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v97 — 29/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v98 — 29/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10042,13 +10042,30 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="sx-sec">2) Colocar uma jornada em vigor (muda os dias a partir da data — o passado não muda)</div><div class="form-grid">' +
             '<div class="form-group full-width"><label class="form-label">Jornada</label><select id="jv-j" class="form-control">' + opts(js.map(function(j) { return { v: j.id, t: j.nome }; }), '', '— escolher —') + '</select></div>' +
             '<div class="form-group"><label class="form-label">A partir de</label><input id="jv-ini" type="date" class="form-control" value="' + hj + '"></div>' +
-            '<div class="form-group"><label class="form-label">Para quem</label><select id="jv-quem" class="form-control"><option value="todos">Todos os colaboradores ativos</option><option value="um">Só ' + esc(c.nome) + '</option></select></div>' +
-            '<div class="form-group"><label class="form-label">Se a jornada tem sábado alternado: primeiro sábado trabalhado</label><input id="jv-ref" type="date" class="form-control" value="' + prox + '"></div>' +
-            '<div class="form-group"><label class="form-label">Sábado alternado</label><select id="jv-div" class="form-control"><option value="0">Todos trabalham nos mesmos sábados</option><option value="1">Dividir em 2 grupos (metade em cada sábado)</option></select></div></div>' +
+            '</div><div class="form-group" style="margin-top:.6rem"><label class="form-label">Para quem <span class="sx-muted">(marque os colaboradores)</span></label>' +
+            '<div style="display:flex;gap:.4rem;margin-bottom:.35rem"><button type="button" class="btn-pls-secondary" data-fq="jtodos" data-v="1">Marcar todos</button><button type="button" class="btn-pls-secondary" data-fq="jtodos" data-v="0">Limpar</button><span class="sx-muted" id="jv-cont" style="align-self:center"></span></div>' +
+            '<div id="jv-lista" style="max-height:230px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;padding:.3rem .5rem">' + R.colab.filter(ativo).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); }).map(function(x) {
+              var ej = escEm(x, hj);
+              return '<div class="jv-lin" style="display:flex;align-items:center;gap:.5rem;padding:.2rem 0;border-bottom:1px solid #f1f5f9"><label class="sx-chkl" style="flex:1;margin:0"><input type="checkbox" class="jv-chk" data-id="' + x.id + '"' + (x.id === c.id ? ' checked' : '') + '> <b>' + esc(x.nome) + '</b> <span class="sx-muted">· hoje: ' + esc(jornNomeHoje(x)) + '</span></label>' +
+                '<select class="form-control jv-grp" data-id="' + x.id + '" style="display:none;max-width:270px;min-width:250px"><option value="A">Sábado do Grupo A</option><option value="B">Sábado do Grupo B</option></select></div>'; }).join('') + '</div></div>' +
+            '<div class="form-grid" id="jv-alt" style="display:none;margin-top:.6rem"><div class="form-group full-width"><div class="sx-dica">Esta jornada tem <b>sábado alternado</b>: um grupo trabalha num sábado e folga no seguinte. Ao lado de cada nome marcado, escolha em qual sábado a pessoa trabalha: quem está no mesmo sábado folga junto.</div></div>' +
+            '<div class="form-group"><label class="form-label">Grupo A trabalha o sábado de</label><input id="jv-ref" type="date" class="form-control" value="' + prox + '"></div>' +
+            '<div class="form-group"><label class="form-label">Grupo B trabalha o sábado de</label><input id="jv-refb" type="text" class="form-control" readonly></div></div>' +
             '<button type="button" class="btn-pls-primary" data-fq="japl">Aplicar jornada</button>' +
             '<div class="sx-sec">3) Histórico de ' + esc(c.nome) + '</div>' +
             (vigs.length ? '<table class="table-pls"><tbody>' + vigs.map(function(v) { var j = jornDe(v.jornada_id); return '<tr><td>' + fd(v.inicio) + (v.inicio > hj ? ' <span class="sx-pill sx-espera">futuro</span>' : '') + '</td><td>' + esc(j ? j.nome : '?') + (v.alt_ref ? '<br><span class="sx-muted">1º sábado trabalhado: ' + fd(v.alt_ref) + '</span>' : '') + '</td><td><button type="button" class="btn-pls-secondary sx-del" data-fq="jvigdel" data-id="' + v.id + '">✕</button></td></tr>'; }).join('') + '</tbody></table>' : '<div class="sx-vazio">Sem jornada definida (usa a padrão).</div>'),
             'Fechar', function() {});
+          setTimeout(jvAtualiza, 0);
+        }
+        function jvAtualiza() {
+          var js = $('jv-j'); if (!js) return;
+          var j = jornDe(js.value), alt = !!(j && j.alt_dow != null), ref = $('jv-ref') ? $('jv-ref').value : '';
+          if ($('jv-alt')) $('jv-alt').style.display = alt ? '' : 'none';
+          if (alt && ref) { for (var g = 0; g < 7 && dowIso(ref) !== j.alt_dow; g++) ref = isoAdd(ref, 1); if ($('jv-refb')) $('jv-refb').value = fd(isoAdd(ref, 7)) + ' (o Grupo A folga nesse dia)'; }
+          var n = 0;
+          document.querySelectorAll('#jv-lista .jv-chk').forEach(function(k) { var on = k.checked; if (on) n++; var sl = document.querySelector('#jv-lista .jv-grp[data-id="' + k.getAttribute('data-id') + '"]'); if (sl) sl.style.display = (alt && on) ? '' : 'none'; });
+          if ($('jv-cont')) $('jv-cont').textContent = n + ' marcado(s)';
+          if (alt && ref) { var A = fd(ref), B = fd(isoAdd(ref, 7)); document.querySelectorAll('#jv-lista .jv-grp').forEach(function(sl) { sl.options[0].text = 'Trabalha sáb ' + A + ' (Grupo A)'; sl.options[1].text = 'Trabalha sáb ' + B + ' (Grupo B)'; }); }
         }
         function jornInputs(j) {
           j = j || { nome: '', dsr_dow: 0, alt_dow: null, semana: { 0: { t: 0, e: '08:00', s: '17:00', i: 0 }, 1: { t: 1, e: '08:00', s: '18:00', i: 90 }, 2: { t: 1, e: '08:00', s: '18:00', i: 90 }, 3: { t: 1, e: '08:00', s: '18:00', i: 90 }, 4: { t: 1, e: '08:00', s: '18:00', i: 90 }, 5: { t: 1, e: '08:00', s: '18:00', i: 90 }, 6: { t: 0, e: '08:00', s: '15:00', i: 90 } } };
@@ -10080,15 +10097,21 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           chk(sb.from('rh_escala_vig').delete().eq('id', id).select('id')).then(function() { R.vig = R.vig.filter(function(v) { return v.id !== id; }); renderFreq(); fecharModal(); setTimeout(function() { fqJornadas(c); }, 60); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
         function jAplicar(c) {
-          var jid = $('jv-j').value, ini = $('jv-ini').value, quem = $('jv-quem').value, ref = $('jv-ref').value, div = $('jv-div').value === '1';
+          var jid = $('jv-j').value, ini = $('jv-ini').value, ref = $('jv-ref') ? $('jv-ref').value : '';
           if (!jid || !ini) { showToast('Escolha a jornada e a data de início.', 4000); return; }
-          var j = jornDe(jid), alvo = quem === 'um' ? [c] : R.colab.filter(ativo).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); });
+          var j = jornDe(jid), ids = [];
+          document.querySelectorAll('#jv-lista .jv-chk').forEach(function(k) { if (k.checked) ids.push(k.getAttribute('data-id')); });
+          if (!ids.length) { showToast('Marque pelo menos um colaborador.', 4000); return; }
+          var alvo = R.colab.filter(function(x) { return ids.indexOf(x.id) >= 0; }).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); });
           if (j.alt_dow != null) {
-            if (!ref) { showToast('Informe o primeiro sábado trabalhado.', 4000); return; }
+            if (!ref) { showToast('Informe o sábado em que o Grupo A trabalha.', 4000); return; }
             for (var g = 0; g < 7 && dowIso(ref) !== j.alt_dow; g++) ref = isoAdd(ref, 1);
           }
-          if (!confirm('Colocar “' + jornCurto(j) + '” em vigor a partir de ' + fd(ini) + ' para ' + (quem === 'um' ? c.nome : alvo.length + ' colaboradores') + '?')) return;
-          var rows = alvo.map(function(x, i) { return { pessoa_id: x.id, jornada_id: jid, inicio: ini, alt_ref: j.alt_dow != null ? (div && i % 2 === 1 ? isoAdd(ref, 7) : ref) : null }; });
+          var grp = function(x) { var sl = document.querySelector('#jv-lista .jv-grp[data-id="' + x.id + '"]'); return sl && sl.value === 'B' ? 'B' : 'A'; };
+          var nA = alvo.filter(function(x) { return grp(x) === 'A'; }).length;
+          var det = j.alt_dow != null ? ' (Grupo A: ' + nA + ', Grupo B: ' + (alvo.length - nA) + ')' : '';
+          if (!confirm('Colocar “' + jornCurto(j) + '” em vigor a partir de ' + fd(ini) + ' para ' + (alvo.length === 1 ? alvo[0].nome : alvo.length + ' colaboradores') + det + '?')) return;
+          var rows = alvo.map(function(x) { return { pessoa_id: x.id, jornada_id: jid, inicio: ini, alt_ref: j.alt_dow != null ? (grp(x) === 'B' ? isoAdd(ref, 7) : ref) : null }; });
           chk(sb.from('rh_escala_vig').upsert(rows, { onConflict: 'pessoa_id,inicio' }).select('*')).then(function(r) {
             var novos = r.data || rows; R.vig = (R.vig || []).filter(function(v) { return !novos.some(function(n) { return n.pessoa_id === v.pessoa_id && n.inicio === v.inicio; }); }).concat(novos);
             showToast('Jornada aplicada a ' + rows.length + ' colaborador(es) ✔'); renderFreq(); fecharModal(); setTimeout(function() { fqJornadas(c); }, 60);
@@ -10115,6 +10138,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           else if (a === 'jedit' && c) fqJornForm(jornDe(t.getAttribute('data-id')), c);
           else if (a === 'jdel' && c) jDel(t.getAttribute('data-id'), c);
           else if (a === 'japl' && c) jAplicar(c);
+          else if (a === 'jtodos') { document.querySelectorAll('#jv-lista .jv-chk').forEach(function(k) { k.checked = t.getAttribute('data-v') === '1'; }); jvAtualiza(); }
           else if (a === 'jvigdel' && c) jVigDel(t.getAttribute('data-id'), c);
           else if (a === 'fer') fqFeriados();
           else if (a === 'del') { if (!confirm('Remover esta ocorrência?')) return; var id = t.getAttribute('data-id'); chk(sb.from('rh_ocorrencias').delete().eq('id', id).select('id')).then(function() { R.ocor = R.ocor.filter(function(o) { return o.id !== id; }); renderFreq(); showToast('Ocorrência removida.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
@@ -10122,7 +10146,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         });
         document.addEventListener('change', function(ev) {
           var t = ev.target; if (!t) return;
-          if (t.id === 'fq-col') { FQ.col = t.value; renderFreq(); }
+          if (t.id === 'jv-j' || t.id === 'jv-ref' || (t.classList && t.classList.contains('jv-chk'))) jvAtualiza();
+          else if (t.id === 'fq-col') { FQ.col = t.value; renderFreq(); }
           else if (t.id === 'fq-mes' && t.value) { FQ.mes = t.value; renderFreq(); }
           else if (t.id === 'arq-cat') { var p = $('arq-per'); if (p) p.style.display = (t.value === 'atestado' && pastaCtx && pastaCtx.ent === 'colaborador') ? '' : 'none'; }
         });
