@@ -20,16 +20,17 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
 #brand img{height:min(10vw,64px);background:#fff;border-radius:12px;padding:6px 10px}
 #brand .t{font-weight:900;letter-spacing:3px;font-size:min(5.5vw,30px);line-height:1;text-align:left}
 #brand .t small{display:block;color:#f59e0b;font-size:.55em;letter-spacing:6px;margin-top:4px;font-weight:700}
-#relogio{font-size:min(20vw,150px);font-weight:900;letter-spacing:2px;line-height:1;text-shadow:0 4px 30px #0008}
+#relogio{font-size:min(18vw,120px);font-weight:900;letter-spacing:2px;line-height:1;text-shadow:0 4px 30px #0008}
 #data{font-size:min(4.2vw,26px);color:#cbd5e1;text-transform:capitalize}
-#btn-bater{margin-top:10px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#111;border:0;border-radius:26px;padding:min(5vw,28px) min(8vw,60px);font-size:min(6vw,38px);font-weight:900;cursor:pointer;box-shadow:0 10px 40px #f59e0b55,inset 0 -6px 0 #b45309;animation:pulse 2.2s infinite}
+#btn-bater{margin-top:8px;width:min(66vw,40vh,340px);aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 35%,#2f4f9a,#1b2f66);color:#fff;border:7px solid #fff;border-radius:50%;padding:20px;font-size:min(5vw,26px);font-weight:900;cursor:pointer;box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a;animation:pulse 2.2s infinite}
+#btn-bater .ic{width:min(22vw,92px);height:min(22vw,92px);border-radius:50%;background:#f59e0b;display:flex;align-items:center;justify-content:center;font-size:min(11vw,46px)}
 #btn-bater:active{transform:translateY(3px)}
-@keyframes pulse{0%,100%{box-shadow:0 10px 40px #f59e0b55,inset 0 -6px 0 #b45309}50%{box-shadow:0 10px 60px #f59e0bbb,inset 0 -6px 0 #b45309}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 10px #f59e0b,0 14px 50px #000a}50%{box-shadow:0 0 0 16px #f59e0b99,0 14px 60px #f59e0b66}}
 #cam-wrap{display:none;flex-direction:column;align-items:center;gap:10px}
 #cam-wrap.on{display:flex}
 #idle.off{display:none}
-#cam{position:relative;width:min(88vw,520px);aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:#000;border:5px solid #475569;transition:border-color .2s;box-shadow:0 10px 50px #000a}
-#cam.ok{border-color:#22c55e}#cam.bad{border-color:#ef4444}#cam.busy{border-color:#f59e0b}
+#cam{position:relative;width:min(74vw,40vh,400px);aspect-ratio:4/5;border-radius:50%;overflow:hidden;background:#000;border:7px solid #fff;box-shadow:0 0 0 10px #475569,0 14px 60px #000a;transition:box-shadow .2s}
+#cam.ok{box-shadow:0 0 0 10px #22c55e,0 14px 60px #000a}#cam.bad{box-shadow:0 0 0 10px #ef4444,0 14px 60px #000a}#cam.busy{box-shadow:0 0 0 10px #f59e0b,0 14px 60px #000a}
 video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 #msg{font-size:min(6vw,34px);font-weight:800;min-height:1.3em}
 #sub{font-size:min(4vw,21px);color:#cbd5e1;min-height:1.3em}
@@ -64,7 +65,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
   <div id="idle">
     <div id="relogio">--:--</div>
     <div id="data"></div>
-    <button class="btn" id="btn-bater" style="display:none">👆 TOQUE PARA BATER O PONTO</button>
+    <button class="btn" id="btn-bater" style="display:none"><span class="ic">📷</span><span>Toque aqui para bater o ponto</span></button>
     <div id="idle-msg" style="margin-top:10px;color:#cbd5e1;font-size:20px"></div>
   </div>
   <div id="cam-wrap">
@@ -110,7 +111,9 @@ function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&am
 function rpc(n,a){return sb.rpc(n,a).then(function(r){if(r.error)throw r.error;return r.data;});}
 function tick(){var d=new Date();$('relogio').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}
 setInterval(tick,1000);tick();
-function falar(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';var vs=speechSynthesis.getVoices().filter(function(v){return /pt-BR/i.test(v.lang);});if(vs[0])u.voice=vs[0];speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+var _u=null;
+function falar(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1;u.volume=1;var vs=speechSynthesis.getVoices().filter(function(v){return /pt-BR/i.test(v.lang);});if(vs[0])u.voice=vs[0];_u=u;if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(u);}catch(e){}}
+function liberarVoz(){try{var u=new SpeechSynthesisUtterance('.');u.volume=0;u.lang='pt-BR';speechSynthesis.speak(u);}catch(e){}}
 function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
@@ -118,11 +121,12 @@ function carregar(){
   return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];return true;});
 }
 $('s-ok').onclick=function(){
+  liberarVoz();falar('Registro de ponto ligado.');
   $('s-err').textContent='';
   if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
   $('s-ok').disabled=true;
   carregar().then(function(){
-    $('ov-start').classList.remove('on');falar('Registro de ponto ligado.');
+    $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
     $('idle-msg').textContent='Preparando reconhecimento facial…';
     Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
@@ -137,6 +141,7 @@ function irIdle(txt){
   $('idle-msg').textContent=txt||'';if(txt)setTimeout(function(){if(modo==='idle')$('idle-msg').textContent='';},5000);
 }
 function irCamera(){
+  liberarVoz();
   if(modo!=='idle'||!modeloOk)return;
   modo='cam';var my=++sessao;ultimo=null;semFace=0;
   $('idle').classList.add('off');$('cam-wrap').classList.add('on');msg('Abrindo a câmera…','','busy');
