@@ -185,7 +185,6 @@ $('s-ok').onclick=function(){
   $('s-err').textContent='';
   if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
   $('s-ok').disabled=true;
-  try{pedirStream().then(function(){var v=$('video');v.srcObject=stream;var q=v.play();if(q&&q.catch)q.catch(function(){});},function(){});}catch(e){}
   carregar().then(function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
@@ -197,7 +196,7 @@ $('s-ok').onclick=function(){
 function camCarga(on){var e=$('cam-load');if(e)e.style.display=on?'flex':'none';}
 function streamVivo(){return stream&&stream.getTracks().some(function(t){return t.readyState==='live';});}
 function pedirStream(){
-  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;return s;});
+  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360}},audio:false}).then(function(s){stream=s;return s;});
 }
 function abrirCamera(){
   var v=$('video');
@@ -209,7 +208,7 @@ function abrirCamera(){
   camCarga(true);
   return (streamVivo()?Promise.resolve(stream):pedirStream()).then(function(s){v.srcObject=s;return new Promise(function(ok){v.onloadedmetadata=function(){var q=v.play();if(q&&q.catch)q.catch(function(){});};v.onplaying=function(){camCarga(false);ok();};var q=v.play();if(q&&q.catch)q.catch(function(){});setTimeout(function(){camCarga(false);ok();},6000);});}).catch(function(e){camCarga(false);throw e;});
 }
-function fecharCamera(){camCarga(false);}
+function fecharCamera(){camCarga(false);soltarCamera();}
 function soltarCamera(){try{if(stream)stream.getTracks().forEach(function(t){t.stop();});}catch(e){}stream=null;$('video').srcObject=null;}
 function irIdle(txt){
   sessao++;modo='idle';clearTimeout(tmo);fecharCamera();ultimo=null;semFace=0;
@@ -237,6 +236,7 @@ function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceL
 function foto(){var v=$('video'),c=document.createElement('canvas');c.width=240;c.height=Math.round(240*(v.videoHeight||480)/(v.videoWidth||640));c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.55);}
 
 var DEBUG=/[?&]debug=1/.test(location.search);if(DEBUG){var _d=document.getElementById('dbg');if(_d)_d.style.display='block';}
+var _rt=0,_rn=0;$('relogio').addEventListener('click',function(){var n=Date.now();_rn=(n-_rt<1500)?_rn+1:1;_rt=n;if(_rn>=5){DEBUG=true;var d=$('dbg');if(d)d.style.display='block';}});
 function dbg(t){var e=$('dbg');if(e&&DEBUG)e.textContent=t;}
 function backend(){try{return faceapi.tf.getBackend();}catch(e){return '?';}}
 function loop(my){
