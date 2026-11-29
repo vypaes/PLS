@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v98 — 29/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v99 — 29/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10304,7 +10304,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function fqCarregarPonto(c) {
           var key = c.id + '|' + FQ.mes; if (FQ.ptKey === key) return; FQ.ptKey = key; FQ.pt = {};
-          chk(sb.from('rh_ponto').select('dia,hora,tipo').eq('colaborador_id', c.id).gte('dia', FQ.mes + '-01').lte('dia', FQ.mes + '-31').order('hora')).then(function(r) { if (FQ.ptKey !== key) return; (r.data || []).forEach(function(b) { (FQ.pt[b.dia] = FQ.pt[b.dia] || []).push(b); }); renderFreq(); }).catch(function() {});
+          chk(sb.from('rh_ponto').select('dia,hora,tipo').eq('colaborador_id', c.id).gte('dia', FQ.mes + '-01').lte('dia', FQ.mes + '-' + String(diasNoMes(FQ.mes)).padStart(2, '0')).order('hora')).then(function(r) { if (FQ.ptKey !== key) return; (r.data || []).forEach(function(b) { (FQ.pt[b.dia] = FQ.pt[b.dia] || []).push(b); }); renderFreq(); }).catch(function() {});
         }
         function pontoDia(iso) { var bs = (FQ.pt || {})[iso]; if (!bs || !bs.length) return ''; var c = R.colab.filter(function(x) { return x.id === FQ.col; })[0], a = c ? ptApura(c, iso, bs) : null; return ptTxt(bs) + ' <span class="sx-muted">(' + fmtHm(a ? a.trab : ptMin(bs).min) + ')</span>' + (a ? ptTags(a) : ''); }
         function pontoMes(c) {
