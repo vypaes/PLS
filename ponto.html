@@ -158,15 +158,17 @@ function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam')
 
 function prepararTf(){
   var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();
-  var salvo='';try{salvo=localStorage.getItem('pls-tf-b2')||'';}catch(e){}
-  function tentar(b){
+  var salvo='';try{salvo=localStorage.getItem('pls-tf-b3')||'';}catch(e){}
+  function tentar(b0){
+    var b=b0==='webgl16'?'webgl':b0;
     return Promise.resolve().then(function(){
+      if(b0==='webgl16'){try{tf.env().set('WEBGL_FORCE_F16_TEXTURES',true);tf.env().set('WEBGL_RENDER_FLOAT32_ENABLED',false);}catch(e){}}
       if(b==='wasm'){try{var v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'4.22.0';if(tf.wasm&&tf.wasm.setWasmPaths)tf.wasm.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/');}catch(e){}}
-      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},15000);})]);
+      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},b0==='webgl16'?8000:15000);})]);
     }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
   }
-  var ordem=['webgl','wasm','cpu'];if(salvo&&ordem.indexOf(salvo)>=0)ordem=[salvo].concat(ordem.filter(function(x){return x!==salvo;}));
-  return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok){try{localStorage.setItem('pls-tf-b2',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
+  var ordem=['webgl','webgl16','wasm','cpu'];if(salvo&&ordem.indexOf(salvo)>=0)ordem=[salvo].concat(ordem.filter(function(x){return x!==salvo;}));
+  return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok&&b!=='cpu'){try{localStorage.setItem('pls-tf-b3',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
 }
 function aquecer(){
   try{
