@@ -158,15 +158,15 @@ function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam')
 
 function prepararTf(){
   var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();
-  var salvo='';try{salvo=localStorage.getItem('pls-tf-b')||'';}catch(e){}
+  var salvo='';try{salvo=localStorage.getItem('pls-tf-b2')||'';}catch(e){}
   function tentar(b){
     return Promise.resolve().then(function(){
       if(b==='wasm'){try{var v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'4.22.0';if(tf.wasm&&tf.wasm.setWasmPaths)tf.wasm.setWasmPaths('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/');}catch(e){}}
-      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},5000);})]);
+      return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},15000);})]);
     }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
   }
   var ordem=['webgl','wasm','cpu'];if(salvo&&ordem.indexOf(salvo)>=0)ordem=[salvo].concat(ordem.filter(function(x){return x!==salvo;}));
-  return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok){try{localStorage.setItem('pls-tf-b',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
+  return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok){try{localStorage.setItem('pls-tf-b2',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
 }
 function aquecer(){
   try{
@@ -196,7 +196,7 @@ $('s-ok').onclick=function(){
 function camCarga(on){var e=$('cam-load');if(e)e.style.display=on?'flex':'none';}
 function streamVivo(){return stream&&stream.getTracks().some(function(t){return t.readyState==='live';});}
 function pedirStream(){
-  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360}},audio:false}).then(function(s){stream=s;return s;});
+  return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;return s;});
 }
 function abrirCamera(){
   var v=$('video');
