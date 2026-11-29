@@ -220,16 +220,17 @@ function irCamera(){
   liberarVoz();
   if(modo!=='idle'||!modeloOk)return;
   modo='cam';var my=++sessao;ultimo=null;semFace=0;
-  $('idle').classList.add('off');$('cam-wrap').classList.add('on');msg('Abrindo a câmera…','','busy');
-  abrirCamera().then(function(){
+  $('idle').classList.add('off');$('cam-wrap').classList.add('on');msg('Olhe para a câmera','Procurando seu rosto…','busy');
+  new Promise(function(ok){setTimeout(ok,120);}).then(function(){if(my!==sessao)return;return abrirCamera();}).then(function(){
     if(my!==sessao)return fecharCamera();
     msg('Olhe para a câmera','Sem precisar tocar em nada');
     tmo=setTimeout(function(){if(my===sessao&&modo==='cam'&&!ocupado)irIdle('Tempo esgotado. Toque para tentar de novo.');},75000);
-    loop(my);
+    setTimeout(function(){loop(my);},250);
   }).catch(function(){irIdle('Câmera indisponível. Autorize o uso da câmera no navegador.');});
 }
 $('btn-bater').onclick=irCamera;
 $('btn-cancel').onclick=function(){irIdle('');};
+$('btn-cancel').addEventListener('touchstart',function(){irIdle('');},{passive:true});
 
 function opt(){return new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.3});}
 function descritor(){return faceapi.detectSingleFace($('video'),opt()).withFaceLandmarks(true).withFaceDescriptor();}
@@ -258,7 +259,7 @@ function loop(my){
         if(semFace>=3){msg('Rosto não reconhecido','Tente de frente, com boa luz — ou escolha seu nome / cadastre seu rosto','bad');$('btn-nome').style.display='';$('btn-cad').style.display='';}
       }
     }).catch(function(e){consultando=false;msg('Sem conexão com o sistema',(e.message||''),'bad');});
-  }).catch(function(e){msg('Erro no reconhecimento',(e&&e.message)||String(e),'bad');dbg('modo '+backend());}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},250);});
+  }).catch(function(e){msg('Erro no reconhecimento',(e&&e.message)||String(e),'bad');dbg('modo '+backend());}).then(function(){if(my===sessao)setTimeout(function(){loop(my);},400);});
 }
 
 var TIPOS={
