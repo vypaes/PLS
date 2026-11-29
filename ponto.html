@@ -7,6 +7,11 @@
 <meta name="theme-color" content="#0b1220">
 <title>Ponto — PLS Empilhadeiras</title>
 <link rel="icon" href="favicon-32.png">
+<link rel="manifest" href="manifest-ponto.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto PLS">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
@@ -124,11 +129,14 @@ function liberarVoz(){try{var u=new SpeechSynthesisUtterance('.');u.volume=0;u.l
 function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
+
+function prepararTf(){var tf=window.faceapi&&faceapi.tf;if(!tf||!tf.setBackend)return Promise.resolve();var lista=['webgl','cpu'],i=0;return (function t(){if(i>=lista.length)return tf.ready();var b=lista[i++];return Promise.resolve().then(function(){return tf.setBackend(b);}).then(function(ok){if(!ok)return t();return tf.ready();}).catch(t);})();}
 function carregar(){
   return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];return true;});
 }
 $('s-ok').onclick=function(){
   liberarVoz();falar('Registro de ponto ligado.');
+  try{var de=document.documentElement;(de.requestFullscreen||de.webkitRequestFullscreen||function(){}).call(de);}catch(e){}
   $('s-err').textContent='';
   if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
   $('s-ok').disabled=true;
@@ -136,7 +144,7 @@ $('s-ok').onclick=function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
     $('idle-msg').textContent='Preparando reconhecimento facial…';
-    Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
+    prepararTf().then(function(){return Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);}).then(function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';}).catch(function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');});
   }).catch(function(e){$('s-ok').disabled=false;$('s-err').textContent=e.message||'Erro de conexão.';});
 };
 
