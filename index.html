@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v94 — 29/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v95 — 29/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10590,9 +10590,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
         // ---------- cálculos ----------
         function ehDiaria(p) { return !!(p && p.tipo === 'locacao' && p.dados && p.dados.modalidade === 'diaria'); }
+        function qtdI(i) { var q = parseInt(i && i.qtd, 10); return q > 0 ? q : 1; }
         function totaisDe(p) {
           var d = p.dados || {}, bruto = 0, mob = 0, des = 0, porDia = 0, diaria = p.tipo === 'locacao' && d.modalidade === 'diaria', dias = diaria ? (Number(d.dias) || 0) : 0;
-          if (p.tipo === 'locacao') (d.itens || []).forEach(function(i) { bruto += Number(i.valor || 0); mob += Number(i.mob || 0); des += Number(i.desmob || 0); });
+          if (p.tipo === 'locacao') (d.itens || []).forEach(function(i) { var q = qtdI(i); bruto += Number(i.valor || 0) * q; mob += Number(i.mob || 0) * q; des += Number(i.desmob || 0) * q; });
           else bruto = Number(d.valorBase || 0);
           porDia = bruto; if (diaria) bruto = r2(bruto * dias);
           var desc = d.descTipo === 'pct' ? r2(bruto * Number(d.desc || 0) / 100) : r2(Number(d.desc || 0));
@@ -10602,7 +10603,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function liqPorItem(p) {
           var t = totaisDe(p), itens = (p.dados && p.dados.itens) || [], out = [], soma = 0;
           itens.forEach(function(i, k) {
-            var v = t.bruto > 0 ? r2(Number(i.valor || 0) * (t.diaria ? t.dias : 1) * t.liq / t.bruto) : 0;
+            var v = t.bruto > 0 ? r2(Number(i.valor || 0) * qtdI(i) * (t.diaria ? t.dias : 1) * t.liq / t.bruto) : 0;
             if (k === itens.length - 1) v = r2(t.liq - soma);
             soma = r2(soma + v); out.push(v);
           });
@@ -10723,6 +10724,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var mod = modeloDe(tipo), textos = Object.assign({}, mod.textos, d.textos || {}), intro = introAtual(d, mod);
           var resum = loc && d.formato !== 'completa', ehContrato = !!d._contrato;
           var tot = totaisDe(p), cliente = p.cliente_nome || '', validade = p.validade_dias || 10;
+          var detPz = loc && d.tabela === 'detalhada' && (d.itens || []).length > 0 && (d.itens || []).every(function(i) { return String(i.prazo == null ? '' : i.prazo).trim(); });
           var rows = [], pend = '', num = 0;
           function row(h, split) { rows.push('<tr' + (split ? ' class="pp-split"' : '') + '><td>' + pend + h + '</td></tr>'); pend = ''; }
           function head(t) { num++; pend = '<h2 class="pp-h2"><i>' + num + '</i><span>' + esc(t) + '</span></h2>'; }
@@ -10733,7 +10735,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var ident = [{ k: 'Proposta nº', v: p.codigo || '000-00' }, { k: 'Data de emissão', v: fd(p.emissao) }];
           if (loc) ident.push({ k: 'Validade da proposta', v: validade + ' (' + extInt(validade) + ') dias corridos' });
           if (loc && d.modalidade === 'diaria' && d.dias) ident.push({ k: 'Modalidade / período', v: 'Locação por diária — ' + d.dias + ' (' + extInt(d.dias) + ') diária' + (Number(d.dias) === 1 ? '' : 's') });
-          else if (loc && d.periodoMin) ident.push({ k: 'Período mínimo de locação', v: d.periodoMin + ' (' + extInt(d.periodoMin) + ') dias' });
+          else if (loc && d.periodoMin && !detPz) ident.push({ k: 'Período mínimo de locação', v: d.periodoMin + ' (' + extInt(d.periodoMin) + ') dias' });
           ident.push({ k: 'Cliente', v: cliente });
           if (p.cliente_cnpj) ident.push({ k: 'CNPJ do cliente', v: p.cliente_cnpj });
           if (p.destinatario) ident.push({ k: 'A/C', v: p.destinatario });
@@ -10745,6 +10747,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (!resum) paras(intro, cliente, validade, tipo, d.periodoMin).forEach(row);
 
           BLOCOS[tipo].filter(function(b) { return !resum || ['escopo', 'espec', 'cond', 'valor'].indexOf(b.id) >= 0; }).forEach(function(b) {
+            if (b.k === 'espec' && loc && d.tabela === 'detalhada' && !(d.itens || []).some(function(i) { return i.ficha || i.foto_path; })) return;
             if (!b.nohead) head(b.t);
             if (b.k === 'texto') { paras(textos[b.id], cliente, validade, tipo, d.periodoMin).forEach(row); }
             else if (b.k === 'escopo') { paras(d.escopo, cliente, validade, tipo, d.periodoMin).forEach(row); }
@@ -10765,12 +10768,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 (d.man || []).map(function(m) { return '<tr><td class="c">' + esc(m.qtd) + '</td><td>' + esc(m.equip) + '</td><td>' + esc(m.marca) + '</td><td>' + esc(m.tipo) + '</td></tr>'; }).join('') + '</tbody></table></div>');
             }
             else if (b.k === 'cond') {
-              var n = (d.itens || []).length;
+              var n = (d.itens || []).reduce(function(s2, i) { return s2 + qtdI(i); }, 0);
               row('<div class="pp-li">Quantidade: ' + String(n).padStart(2, '0') + ' (' + esc(extInt(n, true)) + ') unidade' + (n === 1 ? '' : 's') + '.</div>');
               var pm = Number(d.periodoMin) || 30;
               if (tot.diaria) row('<div class="pp-li">Locação por diária: ' + tot.dias + ' (' + esc(extInt(tot.dias)) + ') diária' + (tot.dias === 1 ? '' : 's') + ', contadas a partir da entrega do equipamento. Diárias adicionais, se houver prorrogação, serão cobradas pelo mesmo valor unitário, mediante aviso prévio da LOCATÁRIA.</div>');
+              else if (detPz) row('<div class="pp-li">Prazo de locação: conforme indicado para cada equipamento no quadro de valores, prorrogável por períodos iguais e sucessivos mediante manifestação de qualquer das partes.</div>');
               else row('<div class="pp-li">Prazo mínimo de locação: ' + pm + ' (' + esc(extInt(pm)) + ') dias, prorrogável por períodos iguais e sucessivos mediante manifestação de qualquer das partes.</div>');
-              row('<div class="pp-li">Local de entrega e retirada: ' + esc(d.local || '[endereço completo]') + '.</div>');
+              if (d.tabela === 'detalhada' && !d.local) row('<div class="pp-li">Local de operação, entrega e retirada: conforme indicado para cada equipamento no quadro de valores.</div>');
+              else row('<div class="pp-li">Local de entrega e retirada: ' + esc(d.local || '[endereço completo]') + '.</div>');
               if (resum) {
                 row('<div class="pp-li">Manutenção do equipamento: por conta da <b>' + esc(d.manutPor || 'LOCADORA') + '</b>' + ((d.manutPor || 'LOCADORA') === 'LOCADORA' ? ' (exceto danos por mau uso).' : '.') + '</div>');
                 row('<div class="pp-li">Transporte (entrega e retirada): ' + (d.transPor === 'A COMBINAR' ? 'a combinar.' : 'por conta da <b>' + esc(d.transPor || 'LOCADORA') + '</b>.') + '</div>');
@@ -10781,8 +10786,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             else if (b.k === 'valor') {
               var forma = d.forma || 'Boleto', venc = d.pagtoTxt || '', L2 = [];
               if (loc) {
-                var its2 = d.itens || [];
-                if (its2.length > 1) {
+                var its2 = d.itens || [], det = d.tabela === 'detalhada';
+                if (det) {
+                  var prazoTxt = function(i) { var z = String(i.prazo == null ? '' : i.prazo).trim(); if (tot.diaria) return tot.dias + (tot.dias === 1 ? ' diária' : ' diárias'); if (!z) return d.periodoMin ? d.periodoMin + ' dias' : '—'; return /^\d+$/.test(z) ? z + (z === '1' ? ' mês' : ' meses') : esc(z); };
+                  row('<div class="pp-keep"><table class="pp-tb"><thead><tr><th>Locação</th><th style="width:46mm">Operação / local</th><th style="width:13mm">Qtde</th><th style="width:27mm">' + (tot.diaria ? 'Diária unitária' : 'Valor unitário') + '</th><th style="width:28mm">' + (tot.diaria ? 'Total' : 'Total mês') + '</th><th style="width:20mm">Prazo</th></tr></thead><tbody>' +
+                    its2.map(function(i) { var q = qtdI(i); return '<tr><td>' + esc(i.equipamento) + '</td><td class="c">' + esc(i.local || d.local || '—') + '</td><td class="c">' + q + '</td><td class="r">' + moedaPP(i.valor) + '</td><td class="r">' + moedaPP(Number(i.valor || 0) * q * (tot.diaria ? tot.dias : 1)) + '</td><td class="c">' + prazoTxt(i) + '</td></tr>'; }).join('') +
+                    '<tr><td colspan="4" class="r"><b>' + (tot.diaria ? 'Total da locação' : 'Total mensal') + '</b></td><td class="r"><b>' + moedaPP(tot.bruto) + '</b></td><td></td></tr></tbody></table></div>');
+                } else if (its2.length > 1) {
                   row('<div class="pp-keep"><table class="pp-tb"><thead><tr><th>Equipamento</th><th style="width:32mm">' + (tot.diaria ? 'Valor da diária' : 'Valor mensal') + '</th><th style="width:30mm">Mobilização</th><th style="width:34mm">Desmobilização</th></tr></thead><tbody>' +
                     its2.map(function(i) { return '<tr><td>' + esc(i.equipamento) + '</td><td class="r">' + moedaPP(i.valor) + '</td><td class="r">' + (Number(i.mob) ? moedaPP(i.mob) : '—') + '</td><td class="r">' + (Number(i.desmob) ? moedaPP(i.desmob) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>');
                 }
@@ -10793,10 +10803,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   if (tot.desc > 0) { L2.push({ k: rotDesc, v: '− ' + moedaPP(tot.desc) }); L2.push({ k: 'Total com desconto', v: moedaPP(tot.liq), b: 1 }); }
                 } else {
                 if (d.periodoMin) L2.push({ k: 'Período mínimo de locação', v: d.periodoMin + ' dias' });
-                L2.push({ k: its2.length > 1 ? 'Valor mensal da locação (soma)' : 'Valor mensal da locação', v: moedaPP(tot.bruto) });
+                if (!det || tot.desc > 0) L2.push({ k: its2.length > 1 ? 'Valor mensal da locação (soma)' : 'Valor mensal da locação', v: moedaPP(tot.bruto) });
                 if (tot.desc > 0) { L2.push({ k: rotDesc, v: '− ' + moedaPP(tot.desc) }); L2.push({ k: 'Valor mensal com desconto', v: moedaPP(tot.liq), b: 1 }); }
                 }
-                if (its2.length <= 1) { L2.push({ k: 'Mobilização', v: tot.mob ? moedaPP(tot.mob) : '—' }); L2.push({ k: 'Desmobilização', v: tot.des ? moedaPP(tot.des) : '—' }); }
+                if (det) { if (tot.mob) L2.push({ k: 'Mobilização', v: moedaPP(tot.mob) }); if (tot.des) L2.push({ k: 'Desmobilização', v: moedaPP(tot.des) }); }
+                else if (its2.length <= 1) { L2.push({ k: 'Mobilização', v: tot.mob ? moedaPP(tot.mob) : '—' }); L2.push({ k: 'Desmobilização', v: tot.des ? moedaPP(tot.des) : '—' }); }
               } else {
                 if (tot.desc > 0) { L2.push({ k: 'Valor mensal', v: moedaPP(tot.bruto) }); L2.push({ k: rotDesc, v: '− ' + moedaPP(tot.desc) }); }
                 L2.push({ k: tot.desc > 0 ? 'Valor mensal com desconto' : 'Valor mensal', v: moedaPP(tot.liq) + ' (' + extMoeda(tot.liq) + ')', b: tot.desc > 0 });
@@ -11056,7 +11067,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return {
             id: null, tipo: tipo, codigo: '', status: 'RASCUNHO', cliente: '', cnpj: '', end: '', dest: '', abrev: '', emissao: hoje(), validade: 10,
             itens: [], man: [{ qtd: 1, equip: '', marca: '', tipo: '' }], inicio: '', termino: '', valorBase: 0, diaVenc: 15,
-            descTipo: 'pct', desc: 0, entrega: '', local: ultimoLocal, periodoMin: 30, modalidade: 'mensal', dias: 5, diasPagto: 30, pagtoTxt: '', escopo: '', compl: '', assin: true, forma: 'Boleto', capa: false, modelo: 'PLS', comTipo: 'pct', comValor: 0, formato: 'resumida', manutPor: 'LOCADORA', transPor: 'LOCADORA',
+            descTipo: 'pct', desc: 0, entrega: '', local: ultimoLocal, periodoMin: 30, modalidade: 'mensal', dias: 5, diasPagto: 30, pagtoTxt: '', escopo: '', compl: '', assin: true, forma: 'Boleto', capa: false, modelo: 'PLS', tabela: 'simples', comTipo: 'pct', comValor: 0, formato: 'resumida', manutPor: 'LOCADORA', transPor: 'LOCADORA',
             textos: Object.assign({}, mod.textos), intro: mod.intro, auto: { escopo: true, pagto: true, compl: true, termino: true }
           };
         }
@@ -11064,7 +11075,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var d = p.dados || {}, e = novoEstado(p.tipo);
           e.id = p.id; e.codigo = p.codigo; e.status = p.status; e.cliente = p.cliente_nome; e.cnpj = p.cliente_cnpj || ''; e.end = (p.dados && p.dados.endereco) || ''; e.dest = p.destinatario || '';
           e.emissao = p.emissao; e.validade = p.validade_dias || 10;
-          ['abrev', 'inicio', 'termino', 'valorBase', 'diaVenc', 'descTipo', 'desc', 'entrega', 'local', 'periodoMin', 'modalidade', 'dias', 'diasPagto', 'pagtoTxt', 'escopo', 'compl', 'assin', 'forma', 'capa', 'intro', 'auto', 'modelo', 'comTipo', 'comValor', 'formato', 'manutPor', 'transPor'].forEach(function(k) { if (d[k] != null) e[k] = d[k]; });
+          ['abrev', 'inicio', 'termino', 'valorBase', 'diaVenc', 'descTipo', 'desc', 'entrega', 'local', 'periodoMin', 'modalidade', 'dias', 'diasPagto', 'pagtoTxt', 'escopo', 'compl', 'assin', 'forma', 'capa', 'intro', 'auto', 'modelo', 'comTipo', 'comValor', 'formato', 'manutPor', 'transPor', 'tabela'].forEach(function(k) { if (d[k] != null) e[k] = d[k]; });
           if (d.itens) e.itens = JSON.parse(JSON.stringify(d.itens));
           if (d.man) e.man = JSON.parse(JSON.stringify(d.man));
           if (d.textos) e.textos = Object.assign({}, e.textos, d.textos);
@@ -11073,7 +11084,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function objDe(E) {
           var dados = { endereco: (E.end || '').trim() || null, abrev: E.abrev, intro: E.intro, textos: E.textos, escopo: E.escopo, pagtoTxt: E.pagtoTxt, compl: E.compl, assin: E.assin, forma: E.forma, capa: E.capa, descTipo: E.descTipo, desc: E.desc, auto: E.auto, modelo: E.modelo || 'PLS', formato: E.formato || 'resumida', manutPor: E.manutPor || 'LOCADORA', transPor: E.transPor || 'LOCADORA', comTipo: E.comTipo || 'pct', comValor: Number(E.comValor) || 0 };
           if (E.itens) { var ps = {}; E.itens.forEach(function(i) { var li = L.itens.filter(function(x) { return x.id === i.item_id; })[0]; if (li && li.dono) i.dono = li.dono; if (i.dono && !/^pls/i.test(i.dono)) ps[i.dono] = 1; }); dados.parceiro = Object.keys(ps).join(' / '); }
-          if (E.tipo === 'locacao') { dados.itens = E.itens; dados.entrega = E.entrega; dados.local = E.local; dados.periodoMin = E.periodoMin; dados.modalidade = E.modalidade === 'diaria' ? 'diaria' : 'mensal'; dados.dias = Number(E.dias) || 0; dados.diasPagto = E.diasPagto; }
+          if (E.tipo === 'locacao') { dados.itens = E.itens; dados.entrega = E.entrega; dados.local = E.local; dados.periodoMin = E.periodoMin; dados.tabela = E.tabela === 'detalhada' ? 'detalhada' : 'simples'; dados.modalidade = E.modalidade === 'diaria' ? 'diaria' : 'mensal'; dados.dias = Number(E.dias) || 0; dados.diasPagto = E.diasPagto; }
           else { dados.man = E.man; dados.inicio = E.inicio; dados.termino = E.termino; dados.valorBase = E.valorBase; dados.diaVenc = E.diaVenc; }
           var p = { id: E.id, codigo: E.codigo, tipo: E.tipo, status: E.status, cliente_nome: E.cliente.trim(), cliente_cnpj: E.cnpj.trim() || null, destinatario: E.dest.trim() || null, emissao: E.emissao, validade_dias: E.validade, dados: dados };
           p.valor_mensal = totaisDe(p).liq; dados.liq = p.valor_mensal;
@@ -11095,6 +11106,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if ($('cm-capa')) E.capa = $('cm-capa').checked;
           if (v('cm-modelo') != null) E.modelo = v('cm-modelo');
           if (v('cm-formato') != null) E.formato = v('cm-formato');
+          if (v('cm-tabval') != null) E.tabela = v('cm-tabval');
           if (v('cm-manutpor') != null) E.manutPor = v('cm-manutpor');
           if (v('cm-transpor') != null) E.transPor = v('cm-transpor');
           if (v('cm-comtipo') != null) E.comTipo = v('cm-comtipo');
@@ -11112,6 +11124,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             document.querySelectorAll('#cm-editor .cm-it').forEach(function(tr) {
               var i = E.itens[parseInt(tr.getAttribute('data-i'), 10)]; if (!i) return;
               i.valor = r2(parseValor(tr.querySelector('.cm-it-v').value)); i.mob = r2(parseValor(tr.querySelector('.cm-it-m').value)); i.desmob = r2(parseValor(tr.querySelector('.cm-it-d').value));
+              var lc = tr.querySelector('.cm-it-loc'), pz = tr.querySelector('.cm-it-pz'), ds = tr.querySelector('.cm-it-desc'), qq = tr.querySelector('.cm-it-q');
+              if (lc) i.local = lc.value.trim(); if (pz) i.prazo = pz.value.trim();
+              if (i.livre) { if (ds) i.equipamento = ds.value.trim(); if (qq) i.qtd = Math.max(1, parseInt(qq.value, 10) || 1); }
             });
           } else {
             if (v('cm-inicio') != null) E.inicio = v('cm-inicio');
@@ -11132,7 +11147,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var E = C.ed; if (!E) return;
           if (E.auto.escopo) {
             if (E.tipo === 'locacao') {
-              var nm = E.itens.map(function(i) { return i.equipamento; });
+              var nm = E.itens.filter(function(i) { return i.equipamento; }).map(function(i) { return (qtdI(i) > 1 ? qtdI(i) + 'x ' : '') + i.equipamento; });
               E.escopo = nm.length === 0 ? '' : nm.length === 1 ? 'Locação de empilhadeira sem operador (' + nm[0] + '), conforme especificação abaixo, nas condições aqui estabelecidas.' : 'Locação de ' + nm.length + ' empilhadeiras sem operador (' + nm.join('; ') + '), conforme especificação abaixo, nas condições aqui estabelecidas.';
             } else {
               var q = qtdMan(E);
@@ -11161,12 +11176,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function linhasItens() {
           var E = C.ed;
-          if (!E.itens.length) return '<div class="sx-vazio" style="padding:1rem">Nenhum equipamento escolhido. Use a lista acima para adicionar um equipamento disponível.</div>';
-          return '<table class="table-pls"><thead><tr><th>Equipamento</th><th>Dono</th><th style="width:130px">' + (E.modalidade === 'diaria' ? 'Valor da diária (R$)' : 'Valor mensal (R$)') + '</th><th style="width:120px">Mobilização (R$)</th><th style="width:130px">Desmobilização (R$)</th><th></th></tr></thead><tbody>' +
+          if (!E.itens.length) return '<div class="sx-vazio" style="padding:1rem">Nenhum equipamento. Escolha um da frota na lista acima ou use “Digitar equipamento”.</div>';
+          return '<table class="table-pls"><thead><tr><th>Equipamento</th><th style="width:190px">Base de operação / local</th><th style="width:64px">Qtd</th><th style="width:120px">' + (E.modalidade === 'diaria' ? 'Diária unit. (R$)' : 'Valor unit. mensal (R$)') + '</th><th style="width:105px">Mobiliz. (R$)</th><th style="width:105px">Desmobiliz. (R$)</th><th style="width:90px">Prazo (meses)</th><th></th></tr></thead><tbody>' +
             E.itens.map(function(i, k) {
-              var cad = L.itens.filter(function(x) { return x.id === i.item_id; })[0] || {};
-              return '<tr class="cm-it" data-i="' + k + '"><td><b>' + esc(i.equipamento) + '</b>' + (i.foto_path ? ' <span title="Com foto">📷</span>' : ' <span class="sx-muted" title="Cadastre uma foto em Locações → Locações e frota">sem foto</span>') + '</td><td>' + esc(cad.dono || '—') + '</td>' +
+              var cad = L.itens.filter(function(x) { return x.id === i.item_id; })[0] || {}, liv = !!i.livre;
+              return '<tr class="cm-it" data-i="' + k + '"><td>' + (liv ? '<textarea class="form-control cm-it-desc" rows="3" placeholder="ex.: Empilhadeira diesel, capacidade de 10 t., com célula de carga. Elevação máxima dos garfos de 3 m, torre duplex">' + esc(i.equipamento) + '</textarea><span class="sx-pill" style="background:#fef3c7;color:#92400e" title="Será cadastrado na frota ao aprovar">✍ digitado — cadastrar na aprovação</span>' : '<b>' + esc(i.equipamento) + '</b>' + (i.foto_path ? ' <span title="Com foto">📷</span>' : ' <span class="sx-muted" title="Cadastre uma foto em Locações → Locações e frota">sem foto</span>') + '<div class="sx-muted" style="font-size:.75rem">Dono: ' + esc(cad.dono || '—') + '</div>') + '</td>' +
+                '<td><textarea class="form-control cm-it-loc" rows="2" placeholder="ex.: MODEC-CAJU — Rua Gen. Gurjão, 105, Rio de Janeiro-RJ">' + esc(i.local || '') + '</textarea></td>' +
+                '<td><input class="form-control cm-it-q" type="number" min="1" value="' + qtdI(i) + '"' + (liv ? '' : ' readonly title="Máquina da frota: 1 unidade"') + '></td>' +
                 '<td><input class="form-control cm-it-v" inputmode="decimal" value="' + numStr(i.valor) + '"></td><td><input class="form-control cm-it-m" inputmode="decimal" value="' + numStr(i.mob) + '"></td><td><input class="form-control cm-it-d" inputmode="decimal" value="' + numStr(i.desmob) + '"></td>' +
+                '<td><input class="form-control cm-it-pz" inputmode="numeric" value="' + esc(i.prazo || '') + '" placeholder="ex.: 33"></td>' +
                 '<td><button type="button" class="btn-pls-secondary sx-del" data-cm="ed-rm-eq" data-i="' + k + '">Remover</button></td></tr>';
             }).join('') + '</tbody></table>';
         }
@@ -11212,7 +11230,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               (loc ? '<div class="form-group"><label class="form-label">Validade da proposta (dias)</label><input id="cm-validade" type="number" min="1" max="365" class="form-control" value="' + E.validade + '"></div>' : '') +
             '</div>';
           if (loc) {
-            h += '<div class="sx-sec">Equipamentos (só os DISPONÍVEIS da frota)</div><div id="cm-seletor">' + seletorEquip() + '</div><div class="table-container" id="cm-itens" style="margin-top:0.5rem">' + linhasItens() + '</div>' +
+            h += '<div class="sx-sec">Equipamentos (da frota ou digitados)</div><div id="cm-seletor">' + seletorEquip() + '</div><div class="sx-toolbar" style="margin-top:0.4rem"><button type="button" class="btn-pls-secondary" data-cm="ed-add-livre">✍ Digitar equipamento (sem cadastro na frota)</button><label class="sx-muted">Tabela de valores na proposta:</label><select id="cm-tabval" class="form-control sx-w" style="max-width:380px">' + opts([{ v: 'simples', t: 'Simples (como era)' }, { v: 'detalhada', t: 'Detalhada: equipamento · operação/local · qtd · valor unitário · total · prazo' }], E.tabela || 'simples') + '</select></div><div class="sx-muted" style="font-size:.78rem">Equipamento digitado não precisa existir na frota: ao <b>aprovar</b> a proposta o sistema pede para vincular a uma máquina da frota ou cadastrá-la.</div><div class="table-container" id="cm-itens" style="margin-top:0.5rem">' + linhasItens() + '</div>' +
               '<div class="sx-sec">Entrega e pagamento</div><div class="form-grid">' +
                 '<div class="form-group"><label class="form-label">Prazo de entrega / início da locação <span class="req-star">*</span></label><input id="cm-entrega" type="date" class="form-control" value="' + esc(E.entrega) + '"></div>' +
                 '<div class="form-group"><label class="form-label">Modalidade da locação</label><select id="cm-modalidade" class="form-control">' + opts([{ v: 'mensal', t: 'Mensal' }, { v: 'diaria', t: 'Por diária' }], E.modalidade || 'mensal') + '</select></div>' +
@@ -11257,7 +11275,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var p = objDe(E), d = p.dados;
           if (!p.cliente_nome) { alert('Informe o cliente.'); return; }
           if (E.tipo === 'locacao') {
-            if (!d.itens.length) { alert('Escolha pelo menos um equipamento disponível.'); return; }
+            if (!d.itens.length) { alert('Escolha pelo menos um equipamento.'); return; }
+            if (d.itens.some(function(i) { return i.livre && !i.equipamento; })) { alert('Preencha a descrição do equipamento digitado (ou remova a linha).'); return; }
             if (!d.entrega) { alert('Informe o prazo de entrega / início da locação.'); return; }
             if (d.modalidade === 'diaria') { if (!(Number(d.dias) > 0)) { alert('Informe a quantidade de diárias.'); return; } }
             else if (!(Number(d.periodoMin) > 0)) { alert('Informe o período mínimo de locação (em dias).'); return; }
@@ -11311,8 +11330,54 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return mudarStatus(id, 'RECUSADA', { recusada_em: hoje(), motivo: $('cm-motivo').value.trim() || null });
           });
         }
+        function abrirVinculo(p) {
+          var d = p.dados || {}, usados = {}, un = [];
+          (d.itens || []).forEach(function(i, k) { if (i.item_id) usados[i.item_id] = 1; });
+          (d.itens || []).forEach(function(i, k) { if (!i.livre && i.item_id) return; for (var n = 0; n < qtdI(i); n++) un.push({ k: k, n: n, tot: qtdI(i), i: i }); });
+          var livres = equipLivres().filter(function(x) { return !usados[x.id]; }), donos = {}; L.itens.forEach(function(x) { if (x.dono) donos[x.dono] = 1; });
+          var corpo = '<div class="sx-dica">Esta proposta tem equipamento <b>digitado</b>. Antes de virar contrato, cada um precisa estar na <b>frota</b>: escolha uma máquina disponível ou deixe “Cadastrar novo” para criar agora. A proposta enviada ao cliente <b>não muda</b>.</div>' +
+            un.map(function(u, x) {
+              var nomeSug = String(u.i.equipamento || '').split(/[\n.]/)[0].trim().slice(0, 120);
+              return '<div class="form-group full-width vn-un" data-x="' + x + '" style="border:1px solid #e2e8f0;border-radius:8px;padding:.6rem;margin-bottom:.5rem"><label class="form-label"><b>' + esc(u.i.equipamento.slice(0, 110)) + (u.i.equipamento.length > 110 ? '…' : '') + '</b>' + (u.tot > 1 ? ' — unidade ' + (u.n + 1) + ' de ' + u.tot : '') + (u.i.local ? '<br><span class="sx-muted">' + esc(u.i.local.slice(0, 90)) + '</span>' : '') + '</label>' +
+                '<select class="form-control vn-sel" onchange="this.parentNode.querySelector(\'.vn-novo\').style.display=this.value?\'none\':\'\'"><option value="">➕ Cadastrar como novo equipamento da frota</option>' + livres.map(function(f) { return '<option value="' + f.id + '">' + esc(f.equipamento) + (f.dono ? ' — ' + esc(f.dono) : '') + '</option>'; }).join('') + '</select>' +
+                '<div class="vn-novo form-grid" style="margin-top:.4rem"><div class="form-group"><label class="form-label">Nome na frota</label><input class="form-control vn-nome" value="' + esc(nomeSug) + '"></div><div class="form-group"><label class="form-label">Dono da máquina</label><input class="form-control vn-dono" list="vn-dl-dono" value="PLS EMPILHADEIRAS"></div></div></div>';
+            }).join('') + '<datalist id="vn-dl-dono">' + Object.keys(donos).sort().map(function(n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+          abrirModal('Vincular equipamentos à frota — ' + p.codigo, corpo, 'Vincular e continuar', function() {
+            var esc2 = {}, sel = [];
+            document.querySelectorAll('#modal-generico-corpo .vn-un').forEach(function(box, x) {
+              var v = box.querySelector('.vn-sel').value, nome = box.querySelector('.vn-nome').value.trim(), dono = box.querySelector('.vn-dono').value.trim();
+              if (v) { if (esc2[v]) throw new Error('A mesma máquina da frota foi escolhida duas vezes.'); esc2[v] = 1; }
+              else if (!nome) throw new Error('Informe o nome do equipamento a cadastrar na frota.');
+              sel.push({ v: v, nome: nome, dono: dono || 'PLS EMPILHADEIRAS' });
+            });
+            var novos = [], seq = Promise.resolve();
+            un.forEach(function(u, x) {
+              var s1 = sel[x];
+              seq = seq.then(function() {
+                if (s1.v) { novos[x] = s1.v; return; }
+                return chk(sb.from('loc_itens').insert({ tipo: 'locacao', equipamento: s1.nome, dono: s1.dono, valor: 0, status: 'DISPONÍVEL', ficha: u.i.ficha || null, mobilizacao: Number(u.i.mob) || null, desmobilizacao: Number(u.i.desmob) || null, ativo: true }).select()).then(function(r) {
+                  if (!r.data || !r.data.length) throw new Error('Sem permissão para cadastrar na frota.'); novos[x] = r.data[0].id;
+                });
+              });
+            });
+            return seq.then(function() {
+              var d2 = JSON.parse(JSON.stringify(p.dados || {})), out = [], cont = 0;
+              (d2.itens || []).forEach(function(i) {
+                if (!i.livre && i.item_id) { out.push(i); return; }
+                var q = qtdI(i);
+                for (var n = 0; n < q; n++) { var c = JSON.parse(JSON.stringify(i)); delete c.livre; delete c.qtd; c.item_id = novos[cont++]; out.push(c); }
+              });
+              d2.itens = out;
+              return chk(sb.from('com_propostas').update({ dados: d2 }).eq('id', p.id).select());
+            }).then(function() { return Promise.all([carregarCom(), carregarLoc()]); }).then(function() {
+              showToast('Equipamentos vinculados à frota ✔ — continue a aprovação.', 4500);
+              setTimeout(function() { abrirAprovacao(p.id); }, 350);
+            });
+          });
+        }
         function abrirAprovacao(id) {
           var p = propPorId(id); if (!p) return;
+          if (p.tipo === 'locacao' && ((p.dados && p.dados.itens) || []).some(function(i) { return i.livre || !i.item_id; })) { abrirVinculo(p); return; }
           var d = p.dados || {}, loc = p.tipo === 'locacao', liq = liqPorItem(p);
           var diaSug = 15;
           if (loc && d.entrega) diaSug = parseInt(addDias(d.entrega, Number(d.diasPagto || 0)).slice(8, 10), 10);
@@ -11458,6 +11523,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             case 'ed-prev': coletar(); abrirPrevia(objDe(C.ed)); break;
             case 'ed-salvar': salvarEditor(false); break;
             case 'ed-salvar-pdf': salvarEditor(true); break;
+            case 'ed-add-livre': coletar(); E.itens.push({ livre: true, equipamento: '', qtd: 1, valor: 0, mob: 0, desmob: 0, local: '', prazo: '' }); E.tabela = 'detalhada'; if ($('cm-tabval')) $('cm-tabval').value = 'detalhada'; $('cm-itens').innerHTML = linhasItens(); aplicarAuto(); resumoValores(); break;
             case 'ed-rm-eq': coletar(); E.itens.splice(parseInt(a.getAttribute('data-i'), 10), 1); $('cm-itens').innerHTML = linhasItens(); $('cm-seletor').innerHTML = seletorEquip(); aplicarAuto(); resumoValores(); break;
             case 'ed-add-mr': coletar(); E.man.push({ qtd: 1, equip: '', marca: '', tipo: '' }); $('cm-mans').innerHTML = linhasMan(); aplicarAuto(); break;
             case 'ed-rm-mr': coletar(); if (E.man.length > 1) E.man.splice(parseInt(a.getAttribute('data-i'), 10), 1); $('cm-mans').innerHTML = linhasMan(); aplicarAuto(); resumoValores(); break;
@@ -11496,7 +11562,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (t.id === 'cm-cnpj') { t.value = fmtCnpj(t.value); return; }
           var autoDe = { 'cm-escopo': 'escopo', 'cm-pagto': 'pagto', 'cm-compl': 'compl', 'cm-termino': 'termino' };
           if (autoDe[t.id]) { E.auto[autoDe[t.id]] = false; return; }
-          if (['cm-diaspagto', 'cm-diavenc', 'cm-inicio'].indexOf(t.id) >= 0 || t.classList.contains('cm-mr-q')) { coletar(); aplicarAuto(); }
+          if (['cm-diaspagto', 'cm-diavenc', 'cm-inicio'].indexOf(t.id) >= 0 || t.classList.contains('cm-mr-q') || t.classList.contains('cm-it-desc') || t.classList.contains('cm-it-q')) { coletar(); aplicarAuto(); }
           resumoValores();
         });
 
