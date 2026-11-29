@@ -156,15 +156,16 @@ function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa 
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
 
+var TFLOG=[];
 function carregarWasm(tf){
   return new Promise(function(ok){
     if(tf.wasm||(tf.findBackendFactory&&tf.findBackendFactory('wasm')))return ok(true);
     var v='';try{v=tf.version_core||(tf.version&&(tf.version['tfjs-core']||tf.version.tfjs))||'';}catch(e){}
-    if(!v)return ok(false);
+    if(!v){TFLOG.push('wasm:sem versão');return ok(false);}
     var antes=window.tf;window.tf=tf;
     var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@'+v+'/dist/tf-backend-wasm.min.js';
     var fim=function(r){if(antes===undefined){try{delete window.tf;}catch(e){window.tf=undefined;}}else window.tf=antes;ok(r);};
-    sc.onload=function(){fim(true);};sc.onerror=function(){fim(false);};
+    sc.onload=function(){TFLOG.push('wasm:script ok v'+v);fim(true);};sc.onerror=function(){TFLOG.push('wasm:script não baixou v'+v);fim(false);};
     document.head.appendChild(sc);setTimeout(function(){fim(false);},20000);
   });
 }
@@ -178,7 +179,7 @@ function prepararTf(){
       if(b==='wasm')return carregarWasm(tf);
     }).then(function(){
       return Promise.race([tf.setBackend(b),new Promise(function(r){setTimeout(function(){r(false);},b0==='webgl16'?8000:15000);})]);
-    }).then(function(ok){return ok?tf.ready().then(function(){return tf.getBackend()===b;}):false;}).catch(function(){return false;});
+    }).then(function(ok){return ok?tf.ready().then(function(){var r=tf.getBackend()===b;TFLOG.push(b0+':'+(r?'ok':'não ativou'));return r;}):(TFLOG.push(b0+':'+(ok===false?'tempo/recusou':'falhou')),false);}).catch(function(e){TFLOG.push(b0+':erro '+((e&&e.message)||e).toString().slice(0,60));return false;});
   }
   var ordem=['webgl','wasm','webgl16','cpu'];if(salvo&&ordem.indexOf(salvo)>=0)ordem=[salvo].concat(ordem.filter(function(x){return x!==salvo;}));
   return ordem.reduce(function(pr,b){return pr.then(function(o){return o||tentar(b).then(function(ok){if(ok&&b!=='cpu'){try{localStorage.setItem('pls-tf-b4',b);}catch(e){}}return ok;});});},Promise.resolve(false)).then(function(){return tf.ready();});
@@ -261,11 +262,11 @@ function loop(my){
   descritor().then(function(r){
     if(my!==sessao||modo!=='cam'||ocupado)return;
     var ms=Date.now()-t0;
-    if(!r){ultimo=null;semFace=0;msg('Procurando seu rosto…','Aproxime-se e olhe de frente para a câmera');dbg('modo '+backend()+' · '+ms+' ms por leitura · rosto: não detectado');return;}
+    if(!r){ultimo=null;semFace=0;msg('Procurando seu rosto…','Aproxime-se e olhe de frente para a câmera');dbg('modo '+backend()+' · '+ms+' ms por leitura · rosto: não detectado · '+TFLOG.join(' | '));return;}
     consultando=true;msg('Rosto detectado…','Conferindo quem é','busy');
     return rpc('ponto_k_reconhecer',{p_k:K,p_desc:Array.prototype.slice.call(r.descriptor)}).then(function(m){
       consultando=false;if(my!==sessao||modo!=='cam'||ocupado)return;
-      dbg('modo '+backend()+' · '+ms+' ms · '+(m&&m.dist!=null?'distância '+m.dist+' (precisa < 0,55)':'sem comparação')+(m&&m.motivo?' · '+m.motivo:''));
+      dbg('modo '+backend()+' · '+ms+' ms · '+TFLOG.join(' | ')+' · '+(m&&m.dist!=null?'distância '+m.dist+' (precisa < 0,55)':'sem comparação')+(m&&m.motivo?' · '+m.motivo:''));
       if(m&&m.ok){
         semFace=0;ultimo=(ultimo&&ultimo.id===m.id)?{id:m.id,n:ultimo.n+1,p:m}:{id:m.id,n:1,p:m};
         if(ultimo.n>=2||m.dist<0.5){var p=ultimo.p;ultimo=null;bater({id:p.id,tp:p.tp,nome:p.nome});}else msg('Reconhecendo…',primeiro(m.nome),'busy');
