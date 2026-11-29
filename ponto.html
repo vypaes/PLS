@@ -38,6 +38,7 @@ html,body{margin:0;height:100%;background:#0b1220;color:#f1f5f9;font-family:syst
 #cam-load{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,#1e293b,#0b1220)}
 .spin{width:22%;aspect-ratio:1;border:7px solid #ffffff22;border-top-color:#f59e0b;border-radius:50%;animation:rot .9s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
+#fila{position:fixed;left:12px;bottom:12px;z-index:50;background:#b45309;color:#fff;font:700 15px system-ui;padding:8px 14px;border-radius:20px;display:none}
 #idle-msg{margin-top:10px;color:#cbd5e1;font-size:20px}
 #idle-l{display:contents}
 #relogio{order:1}#data{order:2}#btn-bater{order:3}#frase{order:4}#idle-msg{order:5}
@@ -82,6 +83,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 </style>
 </head>
 <body>
+<div id="fila"></div>
 <div id="bg">
   <svg id="wr" viewBox="0 0 400 400" fill="currentColor"><g transform="translate(200 200) rotate(-40)"><rect x="-190" y="-14" width="380" height="28" rx="14"/><circle cx="-180" cy="0" r="46"/><rect x="-232" y="-16" width="60" height="32" fill="#0b1220"/><circle cx="180" cy="0" r="46"/><rect x="172" y="-16" width="60" height="32" fill="#0b1220"/></g><g transform="translate(200 200) rotate(40)"><rect x="-190" y="-14" width="380" height="28" rx="14"/><circle cx="-180" cy="0" r="46"/><rect x="-232" y="-16" width="60" height="32" fill="#0b1220"/><circle cx="180" cy="0" r="46"/><rect x="172" y="-16" width="60" height="32" fill="#0b1220"/></g></svg>
   <svg id="fork" viewBox="0 0 620 400" fill="currentColor"><rect x="412" y="40" width="16" height="290" rx="4"/><rect x="446" y="40" width="16" height="290" rx="4"/><rect x="408" y="70" width="60" height="10"/><rect x="408" y="200" width="60" height="10"/><rect x="436" y="230" width="16" height="96" rx="3"/><rect x="452" y="312" width="150" height="14" rx="4"/><path d="M120 214h292v96H92a30 30 0 0 1-30-30v-24a42 42 0 0 1 42-42z"/><path d="M196 214 232 112h12l-30 102zM336 214V112h12v102z"/><rect x="214" y="100" width="150" height="14" rx="6"/><rect x="236" y="176" width="60" height="38" rx="8"/><rect x="330" y="150" width="8" height="64"/><circle cx="130" cy="328" r="36"/><circle cx="360" cy="334" r="42"/><circle cx="130" cy="328" r="14" fill="#0b1220"/><circle cx="360" cy="334" r="16" fill="#0b1220"/></svg>
@@ -134,7 +136,7 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 (function(){
 var SB_URL='https://wboxpzwfirfsakaayzet.supabase.co';
 var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indib3hwendmaXJmc2FrYWF5emV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjQyNTMsImV4cCI6MjEwNzUwMDI1M30.qrgb41gsM2kXj4tou-k_talGUQOwcjNFuVImQF6UK74';
-var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+var sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}}):{rpc:function(){return Promise.reject({message:'Failed to fetch'});}};
 var $=function(i){return document.getElementById(i);};
 var MODELS='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
 var K=(function(){var k=null;try{k=new URLSearchParams(location.search).get('k');if(k)localStorage.setItem('pls-ponto-k',k);else k=localStorage.getItem('pls-ponto-k');}catch(e){}return k;})();
@@ -144,6 +146,32 @@ function pad(n){return String(n).padStart(2,'0');}
 function primeiro(n){return String(n||'').split(' ')[0];}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function rpc(n,a){return sb.rpc(n,a).then(function(r){if(r.error)throw r.error;return r.data;});}
+function ehRede(e){return !navigator.onLine||!e||(!e.code&&!e.hint&&!e.details)||/fetch|network|load failed|timeout/i.test(String(e.message||e));}
+// ---- fila de batidas sem internet (fica guardada no aparelho até enviar) ----
+var FILA_K='pls-ponto-fila',enviando=false;
+function filaLer(){try{return JSON.parse(localStorage.getItem(FILA_K)||'[]');}catch(e){return [];}}
+function filaSalvar(l){try{localStorage.setItem(FILA_K,JSON.stringify(l));}catch(e){l.forEach(function(i){i.foto=null;});try{localStorage.setItem(FILA_K,JSON.stringify(l));}catch(e2){}}filaBadge();}
+function filaBadge(){var n=filaLer().length,el=$('fila');if(!el)return;if(n){el.style.display='block';el.textContent='⏳ '+n+' ponto(s) aguardando envio'+(navigator.onLine?'':' · sem internet');}else if(!navigator.onLine){el.style.display='block';el.style.background='#334155';el.textContent='Sem internet — os pontos ficam guardados';}else{el.style.display='none';el.style.background='';}}
+function cid(){return 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function filaAdd(p,f,obs){var l=filaLer(),it={cid:cid(),pessoa:p.id,tp:p.tp,nome:p.nome,foto:f,obs:obs||'',quando:new Date().toISOString()};l.push(it);filaSalvar(l);return it;}
+function filaEnviar(){
+  if(enviando)return;var l=filaLer();if(!l.length||!navigator.onLine){filaBadge();return;}
+  enviando=true;
+  (function prox(){
+    l=filaLer();if(!l.length){enviando=false;filaBadge();return;}
+    var it=l[0];
+    rpc('ponto_k_bater_off',{p_k:K,p_pessoa:it.pessoa,p_tp:it.tp,p_foto:it.foto,p_obs:it.obs,p_quando:it.quando,p_cid:it.cid}).then(function(x){
+      var rest=filaLer().filter(function(i){return i.cid!==it.cid;});
+      if(x&&x.ok===false){try{var fl=JSON.parse(localStorage.getItem('pls-ponto-falhas')||'[]');fl.push({nome:it.nome,quando:it.quando,erro:x.erro});localStorage.setItem('pls-ponto-falhas',JSON.stringify(fl.slice(-30)));}catch(e){}}
+      filaSalvar(rest);prox();
+    }).catch(function(e){enviando=false;filaBadge();});
+  })();
+}
+window.addEventListener('online',function(){filaBadge();setTimeout(filaEnviar,1500);});
+window.addEventListener('offline',filaBadge);
+setInterval(filaEnviar,30000);
+if('serviceWorker' in navigator)window.addEventListener('load',function(){try{navigator.serviceWorker.register('sw-ponto.js').catch(function(){});}catch(e){}});
+document.addEventListener('DOMContentLoaded',function(){filaBadge();setTimeout(filaEnviar,2500);});
 
 var FRASES=['Faça valer a pena!','Cada dia é uma nova chance de fazer bem feito.','Quem faz o seu melhor hoje constrói o amanhã.','Equipe unida, resultado garantido.','Capricho no pequeno detalhe faz a grande diferença.','Hoje é dia de superar o ontem.','Segurança em primeiro lugar: volte inteiro para casa.','Trabalho bem feito é o melhor cartão de visita.','Um passo de cada vez, sempre pra frente.','O sucesso é a soma de pequenos esforços repetidos todo dia.','Faça hoje o que o seu eu do futuro vai agradecer.','Com dedicação, nenhuma máquina para.','Respeito, compromisso e boa vontade: a nossa marca.','Quem cuida do equipamento cuida do próprio futuro.','Comece o dia com foco e termine com orgulho.','Juntos a gente vai mais longe.','Disciplina vence o talento quando o talento não se esforça.','Seu trabalho move a empresa — e a empresa move você.','Sorria: o dia rende mais quando começa leve.','Cada serviço entregue é uma promessa cumprida.','Pontualidade é respeito com o time.','Não existe tarefa pequena quando é feita com orgulho.','Persistência transforma dificuldade em conquista.','Foque no que dá pra fazer bem agora.','Atitude positiva abre portas.','Quem sabe o que quer, encontra o caminho.','Trabalhe com alegria e o dia passa mais bonito.','Errar faz parte; aprender e melhorar é a escolha.','Gratidão por mais um dia de trabalho e de vitórias.','Faça o simples bem feito, todos os dias.','A confiança do cliente se constrói com cada entrega.','Energia boa contagia o time inteiro.','Hoje você é parte da solução.','Dê o seu melhor, o resto o tempo traz.','Resultado vem de quem não desiste no meio do caminho.','Prevenir é melhor que consertar: olhe com atenção.','Seja a razão do bom dia de alguém.','O que você faz hoje faz diferença amanhã.','Orgulho de vestir a camisa da PLS!','Tenha calma, foco e vá com tudo.'];
 function fraseDoDia(){var d=new Date(),n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);return FRASES[n%FRASES.length];}
@@ -196,7 +224,9 @@ function aquecer(){
   }catch(e){return Promise.resolve();}
 }
 function carregar(){
-  return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];return true;});
+  return rpc('ponto_k_pessoas',{p_k:K}).then(function(d){pessoas=d||[];try{localStorage.setItem('pls-ponto-pessoas',JSON.stringify(pessoas));}catch(e){}return true;}).catch(function(e){
+    var c=null;try{c=JSON.parse(localStorage.getItem('pls-ponto-pessoas')||'null');}catch(x){}
+    if(c&&c.length&&ehRede(e)){pessoas=c;return true;}throw e;});
 }
 $('s-ok').onclick=function(){
   liberarVoz();falar('Registro de ponto ligado.');
@@ -208,7 +238,8 @@ $('s-ok').onclick=function(){
     $('ov-start').classList.remove('on');
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
     var pronto=function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';};
-    var falhou=function(e){$('idle-msg').textContent='Não consegui carregar o reconhecimento facial. Verifique a internet e recarregue. '+(e.message||'');};
+    var falhou=function(e){modoSimples=true;SEMCONF=true;pronto();$('idle-msg').textContent='Sem reconhecimento facial agora (sem internet). O ponto continua funcionando.';};
+    if(typeof faceapi==='undefined'){modoSimples=true;SEMCONF=true;pronto();return;}
     if(FORCA_SIMPLES&&SEMCONF&&!FORCA_FACIAL){modoSimples=true;pronto();return;}
     $('idle-msg').textContent='Preparando reconhecimento facial…';
     prepararTf().then(function(){
@@ -293,13 +324,18 @@ function loop(my){
 
 var TIPOS={
   entrada:{t:'ENTRADA LIBERADA',cor:'verde',fala:function(n){return saudacao()+', '+n+'. Entrada liberada.';}},
+  off:{t:'PONTO GUARDADO',cor:'laranja',fala:function(n){return n+', ponto registrado. Sem internet, será enviado depois.';}},
   saida_int:{t:'SAÍDA PARA O INTERVALO',cor:'laranja',fala:function(n){return n+', saída para o intervalo registrada. Bom almoço.';}},
   retorno:{t:'RETORNO DO INTERVALO',cor:'verde',fala:function(n){return 'Bem-vindo de volta, '+n+'. Retorno registrado.';}},
   saida:{t:'SAÍDA REGISTRADA',cor:'laranja',fala:function(n){return 'Até logo, '+n+'. Saída registrada.';}}
 };
 function bater(p,fPre,obsPre){
   ocupado=true;msg('Registrando…',primeiro(p.nome),'busy');var f=fPre||foto();
-  rpc('ponto_k_bater',modoSimples?{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f,p_obs:obsPre||'Sem reconhecimento facial (escolheu o nome no tablet)'}:{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f}).then(function(x){mostrar(x,f);}).catch(function(e){
+  var obsF=modoSimples?(obsPre||'Sem reconhecimento facial (escolheu o nome no tablet)'):'';
+  var guardar=function(){var it=filaAdd(p,f,obsF);mostrar({nome:p.nome,tipo:'off',hora:it.quando},f);setTimeout(filaEnviar,4000);};
+  if(!navigator.onLine){guardar();return;}
+  Promise.race([rpc('ponto_k_bater',modoSimples?{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f,p_obs:obsF}:{p_k:K,p_pessoa:p.id,p_tp:p.tp,p_foto:f}),new Promise(function(_,rj){setTimeout(function(){rj({message:'timeout'});},12000);})]).then(function(x){mostrar(x,f);filaEnviar();}).catch(function(e){
+    if(ehRede(e)){guardar();return;}
     var t=e.message||String(e);msg(t,'','bad');falar(/menos de 1 minuto/.test(t)?primeiro(p.nome)+', seu ponto já foi registrado.':'Não foi possível registrar o ponto.');
     setTimeout(function(){ocupado=false;irIdle('');},3500);
   });
