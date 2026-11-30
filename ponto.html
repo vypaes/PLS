@@ -176,14 +176,16 @@ document.addEventListener('DOMContentLoaded',function(){filaBadge();setTimeout(f
 var FRASES=['Faça valer a pena!','Cada dia é uma nova chance de fazer bem feito.','Quem faz o seu melhor hoje constrói o amanhã.','Equipe unida, resultado garantido.','Capricho no pequeno detalhe faz a grande diferença.','Hoje é dia de superar o ontem.','Segurança em primeiro lugar: volte inteiro para casa.','Trabalho bem feito é o melhor cartão de visita.','Um passo de cada vez, sempre pra frente.','O sucesso é a soma de pequenos esforços repetidos todo dia.','Faça hoje o que o seu eu do futuro vai agradecer.','Com dedicação, nenhuma máquina para.','Respeito, compromisso e boa vontade: a nossa marca.','Quem cuida do equipamento cuida do próprio futuro.','Comece o dia com foco e termine com orgulho.','Juntos a gente vai mais longe.','Disciplina vence o talento quando o talento não se esforça.','Seu trabalho move a empresa — e a empresa move você.','Sorria: o dia rende mais quando começa leve.','Cada serviço entregue é uma promessa cumprida.','Pontualidade é respeito com o time.','Não existe tarefa pequena quando é feita com orgulho.','Persistência transforma dificuldade em conquista.','Foque no que dá pra fazer bem agora.','Atitude positiva abre portas.','Quem sabe o que quer, encontra o caminho.','Trabalhe com alegria e o dia passa mais bonito.','Errar faz parte; aprender e melhorar é a escolha.','Gratidão por mais um dia de trabalho e de vitórias.','Faça o simples bem feito, todos os dias.','A confiança do cliente se constrói com cada entrega.','Energia boa contagia o time inteiro.','Hoje você é parte da solução.','Dê o seu melhor, o resto o tempo traz.','Resultado vem de quem não desiste no meio do caminho.','Prevenir é melhor que consertar: olhe com atenção.','Seja a razão do bom dia de alguém.','O que você faz hoje faz diferença amanhã.','Orgulho de vestir a camisa da PLS!','Tenha calma, foco e vá com tudo.'];
 function fraseDoDia(){var d=new Date(),n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);return FRASES[n%FRASES.length];}
 function tickFrase(){var f=fraseDoDia();if($('frase').textContent!==f)$('frase').textContent=f;}
-function tick(){tickFrase();var d=new Date();$('relogio').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}
+var TZ='America/Sao_Paulo';
+function hmSP(d){try{return d.toLocaleTimeString('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});}catch(e){return pad(d.getHours())+':'+pad(d.getMinutes());}}
+function tick(){tickFrase();var d=new Date();$('relogio').textContent=hmSP(d);try{$('data').textContent=d.toLocaleDateString('pt-BR',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});}catch(e){$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}}
 setInterval(tick,1000);tick();
 var _u=null;
 var _ac=null;
 function bip(){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();var o=_ac.createOscillator(),g=_ac.createGain();o.frequency.value=880;g.gain.value=0.25;o.connect(g);g.connect(_ac.destination);o.start();o.stop(_ac.currentTime+0.18);}catch(e){}}
 function falar(t,re){try{var ss=window.speechSynthesis;if(!ss){bip();return;}var u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=1;u.volume=1;var vs=ss.getVoices().filter(function(v){return /pt-BR/i.test(v.lang);});if(vs[0])u.voice=vs[0];_u=u;var ok=false;u.onstart=function(){ok=true;};u.onerror=function(){if(!ok&&!re){ss.cancel();setTimeout(function(){falar(t,1);},150);}};if(ss.speaking||ss.pending)ss.cancel();if(ss.paused)ss.resume();ss.speak(u);if(!re)setTimeout(function(){if(!ok&&!ss.speaking){ss.cancel();setTimeout(function(){falar(t,1);},150);}},900);else setTimeout(function(){if(!ok&&!ss.speaking)bip();},1200);}catch(e){bip();}}
 function liberarVoz(){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();}catch(e){}try{var u=new SpeechSynthesisUtterance('.');u.volume=0;u.lang='pt-BR';speechSynthesis.speak(u);}catch(e){}}
-function saudacao(){var h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
+function saudacao(){var h=parseInt(hmSP(new Date()).slice(0,2),10)||new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';}
 function msg(t,s,cls){$('msg').textContent=t;$('sub').textContent=s||'';$('cam').className=cls||'';}
 
 
@@ -341,7 +343,7 @@ function bater(p,fPre,obsPre){
   });
 }
 function mostrar(x,f){
-  var d=new Date(x.hora),hh=pad(d.getHours())+':'+pad(d.getMinutes()),n=primeiro(x.nome),T=TIPOS[x.tipo]||TIPOS.entrada;
+  var d=new Date(x.hora),hh=hmSP(d),n=primeiro(x.nome),T=TIPOS[x.tipo]||TIPOS.entrada;
   var el=$('res');el.className='on '+T.cor;
   el.innerHTML='<img src="'+f+'" alt=""><div class="nome">'+esc(n)+'</div><div class="tipo">'+T.t+'</div><div class="hora">'+hh+'</div>';
   falar(T.fala(n));fecharCamera();
