@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v100 — 30/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v101 — 30/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10755,6 +10755,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
         // ---------- cálculos ----------
         function ehDiaria(p) { return !!(p && p.tipo === 'locacao' && p.dados && p.dados.modalidade === 'diaria'); }
+        function escopoLoc(itens) {
+          var its = (itens || []).filter(function(i) { return i.equipamento; });
+          if (!its.length) return '';
+          var tot = its.reduce(function(a, i) { return a + qtdI(i); }, 0), emp = its.every(function(i) { return /^\s*empilhadeira/i.test(i.equipamento); });
+          var nm = its.map(function(i) { return (qtdI(i) > 1 ? qtdI(i) + 'x ' : '') + i.equipamento; });
+          var fim = ', conforme especificação abaixo, nas condições aqui estabelecidas.';
+          if (tot === 1) return 'Locação de ' + (emp ? 'empilhadeira' : 'equipamento') + ' sem operador (' + nm[0] + ')' + fim;
+          return 'Locação de ' + tot + ' (' + extInt(tot, true) + ') ' + (emp ? 'empilhadeiras' : 'equipamentos') + ' sem operador (' + nm.join('; ') + ')' + fim;
+        }
         function qtdI(i) { var q = parseInt(i && i.qtd, 10); return q > 0 ? q : 1; }
         function totaisDe(p) {
           var d = p.dados || {}, bruto = 0, mob = 0, des = 0, porDia = 0, diaria = p.tipo === 'locacao' && d.modalidade === 'diaria', dias = diaria ? (Number(d.dias) || 0) : 0;
@@ -10915,7 +10924,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             if (b.k === 'espec' && loc && d.tabela === 'detalhada' && !(d.itens || []).some(function(i) { return i.ficha || i.foto_path; })) return;
             if (!b.nohead) head(b.t);
             if (b.k === 'texto') { paras(textos[b.id], cliente, validade, tipo, pmTxt(d)).forEach(row); }
-            else if (b.k === 'escopo') { paras(d.escopo, cliente, validade, tipo, pmTxt(d)).forEach(row); }
+            else if (b.k === 'escopo') { paras((loc && /^Locação de (\d+ (\([^)]*\) )?)?(empilhadeiras?|equipamentos?) sem operador \(/.test(d.escopo || '')) ? escopoLoc(d.itens) : d.escopo, cliente, validade, tipo, pmTxt(d)).forEach(row); }
             else if (b.k === 'espec' && loc) {
               var its = d.itens || [];
               its.forEach(function(it, k) {
@@ -11312,8 +11321,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var E = C.ed; if (!E) return;
           if (E.auto.escopo) {
             if (E.tipo === 'locacao') {
-              var nm = E.itens.filter(function(i) { return i.equipamento; }).map(function(i) { return (qtdI(i) > 1 ? qtdI(i) + 'x ' : '') + i.equipamento; });
-              E.escopo = nm.length === 0 ? '' : nm.length === 1 ? 'Locação de empilhadeira sem operador (' + nm[0] + '), conforme especificação abaixo, nas condições aqui estabelecidas.' : 'Locação de ' + nm.length + ' empilhadeiras sem operador (' + nm.join('; ') + '), conforme especificação abaixo, nas condições aqui estabelecidas.';
+              E.escopo = escopoLoc(E.itens);
             } else {
               var q = qtdMan(E);
               E.escopo = 'Prestação de serviços técnicos especializados de manutenção preventiva e corretiva em empilhadeiras, conforme escopo abaixo.';
