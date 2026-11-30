@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v99 — 29/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v100 — 30/11/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8560,8 +8560,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('rh_feriados').select('*')).catch(function() { return { data: [] }; }),
             chk(sb.from('rh_jornadas').select('*').order('created_at')).catch(function() { return { data: [] }; }),
             chk(sb.from('rh_escala_vig').select('*')).catch(function() { return { data: [] }; }),
-            chk(sb.from('tecnicos').select('nome,ativo').order('nome')).catch(function() { return { data: [] }; })
+            chk(sb.from('tecnicos').select('nome,ativo').order('nome')).catch(function() { return { data: [] }; }),
+            chk(sb.from('rh_diarista_pag').select('*').order('fim', { ascending: false })).catch(function() { return { data: [] }; })
           ]).then(function(r) {
+            R.diapag = (r[16].data || []).map(function(g) { g.dias = Number(g.dias || 0); g.valor_diaria = Number(g.valor_diaria || 0); g.total = Number(g.total || 0); g.ajustes = Array.isArray(g.ajustes) ? g.ajustes : []; return g; });
             R.jorn = r[13].data || []; R.vig = r[14].data || []; R.tecs = (r[15].data || []).filter(function(t) { return ['Sem técnico', 'Técnico Externo'].indexOf(t.nome) < 0; });
             R.esc = {}; (r[10].data || []).forEach(function(e) { R.esc[e.colaborador_id] = e; }); R.ocor = r[11].data || []; R.fer = r[12].data || [];
             R.resc = (r[9].data || []).map(function(x) { x.liquido = Number(x.liquido || 0); x.total_vencimentos = Number(x.total_vencimentos || 0); x.total_descontos = Number(x.total_descontos || 0); return x; });
@@ -8591,6 +8593,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<button type="button" class="sx-subbtn" data-sx="rh-sub" data-v="resc">📝 Rescisão</button>' +
               '<button type="button" class="sx-subbtn" data-sx="rh-sub" data-v="freq">🕒 Frequência</button>' +
               '<button type="button" class="sx-subbtn" data-sx="rh-sub" data-v="ponto">🕘 Ponto</button>' +
+              '<button type="button" class="sx-subbtn" data-sx="rh-sub" data-v="dia">💵 Diaristas</button>' +
               '<button type="button" class="sx-subbtn" data-sx="rh-sub" data-v="aniv">🎂 Aniversariantes</button>' +
             '</div>' +
             '<div id="rh-p-colab" class="sx-pane">' +
@@ -8613,6 +8616,18 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div id="rh-freq"></div>' +
             '</div>' +
             '<div id="rh-p-ponto" class="sx-pane"><div id="rh-ponto"></div></div>' +
+            '<div id="rh-p-dia" class="sx-pane">' +
+              '<div class="sx-toolbar">' +
+                '<div class="sx-mes"><button type="button" class="btn-pls-secondary" data-sx="dia-sem" data-d="-7">◀</button><b id="dia-sem"></b><button type="button" class="btn-pls-secondary" data-sx="dia-sem" data-d="7">▶</button></div>' +
+                '<select id="dia-dow" class="form-control sx-w"></select>' +
+                '<button type="button" class="btn-pls-secondary" data-sx="dia-gerar">Gerar pagamentos da semana</button>' +
+                '<button type="button" class="btn-pls-secondary" data-sx="dia-imprimir">🖨 Imprimir recibos da semana</button>' +
+                '<button type="button" class="btn-pls-primary" data-sx="dia-novo">➕ Novo diarista</button>' +
+              '</div>' +
+              '<div class="sx-dica">Diarista bate ponto no tablet como os outros. <b>Cada dia com batida = 1 diária</b>. Na sexta (ou no dia que você escolher) clique em <b>Gerar pagamentos da semana</b>: o sistema conta as diárias pelo ponto, multiplica pelo valor combinado e monta o recibo simples. Dá para ajustar (meia diária, vale, desconto) antes de imprimir e marcar como pago.</div>' +
+              '<div id="dia-kpis" class="kpi-grid"></div>' +
+              '<div class="table-container" id="dia-tabela"></div>' +
+            '</div>' +
             '<div id="rh-p-aniv" class="sx-pane">' +
               '<div class="sx-toolbar"><select id="rh-an-fil" class="form-control sx-w"></select>' +
                 '<button type="button" class="btn-pls-primary" data-an="novo">➕ Aniversariante sem cadastro (diarista, extra…)</button>' +
@@ -8697,9 +8712,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function renderRh() {
           montarRh();
           if (subRh === 'pj') subRh = 'colab';
-          ['colab', 'pj', 'lanc', 'recibos', 'ferias', 'dec', 'resc', 'freq', 'ponto', 'aniv'].forEach(function(v) { var p = $('rh-p-' + v); if (p) p.style.display = v === subRh ? 'block' : 'none'; });
+          ['colab', 'pj', 'lanc', 'recibos', 'ferias', 'dec', 'resc', 'freq', 'ponto', 'aniv', 'dia'].forEach(function(v) { var p = $('rh-p-' + v); if (p) p.style.display = v === subRh ? 'block' : 'none'; });
           document.querySelectorAll('#setor-rh .sx-subbtn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-v') === subRh); });
-          if (subRh === 'freq') renderFreq(); else if (subRh === 'ponto') renderPonto(); else if (subRh === 'aniv') renderAniv(); else if (subRh === 'colab') renderColab(); else if (subRh === 'pj') renderPj(); else if (subRh === 'lanc') renderLanc(); else if (subRh === 'recibos') renderRecibos(); else if (subRh === 'dec') renderDecimo(); else if (subRh === 'resc') renderRescisao(); else renderFerias();
+          if (subRh === 'dia') renderDia(); else if (subRh === 'freq') renderFreq(); else if (subRh === 'ponto') renderPonto(); else if (subRh === 'aniv') renderAniv(); else if (subRh === 'colab') renderColab(); else if (subRh === 'pj') renderPj(); else if (subRh === 'lanc') renderLanc(); else if (subRh === 'recibos') renderRecibos(); else if (subRh === 'dec') renderDecimo(); else if (subRh === 'resc') renderRescisao(); else renderFerias();
         }
 
         // ---------- férias ----------
@@ -8773,7 +8788,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           });
           var rowsP = listaPj.map(function(p) {
             var e = empPorId(p.empresa_id);
-            return { nome: p.nome, h: '<tr' + (prestAtivo(p) ? '' : ' class="sx-row-enc"') + '><td><b>' + esc(p.nome) + '</b> <span class="sx-pill sx-hoje">PJ</span><br><span class="sx-muted">' + esc(p.cnpj ? 'CNPJ ' + p.cnpj : p.cpf ? 'CPF ' + p.cpf : '') + '</span></td><td>' + esc(p.funcao || '—') + '</td><td>' + esc(e ? e.nome.split(' ').slice(0, 2).join(' ') : '—') + '</td>' +
+            return { nome: p.nome, h: '<tr' + (prestAtivo(p) ? '' : ' class="sx-row-enc"') + '><td><b>' + esc(p.nome) + '</b> <span class="sx-pill sx-hoje">' + (ehDiarista(p) ? 'DIARISTA' : 'PJ') + '</span><br><span class="sx-muted">' + esc(p.cnpj ? 'CNPJ ' + p.cnpj : p.cpf ? 'CPF ' + p.cpf : '') + '</span></td><td>' + esc(p.funcao || '—') + '</td><td>' + esc(e ? e.nome.split(' ').slice(0, 2).join(' ') : '—') + '</td>' +
               '<td>' + fd(p.inicio) + '</td><td>' + (p.contrato_assinado ? 'Contrato assinado' : '<span class="sx-muted">Sem contrato</span>') + '</td><td style="text-align:right;font-weight:700">' + brl(pjValor(p)) + '</td>' +
               '<td>' + (prestAtivo(p) ? '<span class="sx-pill sx-st-ok">ATIVO</span>' : '<span class="sx-pill sx-st-enc">ENCERRADO ' + fd(p.fim) + '</span>') + '</td>' +
               '<td class="sx-acoes">' + btnPasta('prestador', p.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-pj-editar" data-id="' + p.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="p" data-id="' + p.id + '" title="Mudar de PJ para CLT">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-pj-excluir" data-id="' + p.id + '">Excluir</button></td></tr>' };
@@ -8848,7 +8863,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function abrirColab(id, nomePre) {
           var c = id ? colabPorId(id) : null;
-          var regSel = c ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="rh-m-regime" class="form-control"><option value="clt" selected>CLT (colaborador)</option><option value="pj">PJ (prestador de serviço)</option></select></div>';
+          var regSel = c ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="rh-m-regime" class="form-control"><option value="clt" selected>CLT (colaborador)</option><option value="pj">PJ (prestador de serviço)</option><option value="diarista">Diarista (paga por dia trabalhado)</option></select></div>';
           abrirModal(c ? 'Editar colaborador' : 'Novo colaborador', regSel + formColab(c || (nomePre ? { nome: nomePre, salario: 0, fgts_separado: true, beneficios: [] } : null)), 'Salvar', function() {
             var bens = [];
             document.querySelectorAll('#rh-bens .rh-ben').forEach(function(r) {
@@ -9740,7 +9755,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var p = id ? prestPorId(id) : { forma: 'mensal', servicos: [], exige_nf: true, contrato_assinado: false, nome: nomePre || '' }, p0 = id ? p : null;
           function f(i, lbl, v, tipo, full) { return '<div class="form-group' + (full ? ' full-width' : '') + '"><label class="form-label">' + lbl + '</label><input id="pj-m-' + i + '" class="form-control" type="' + (tipo || 'text') + '" value="' + esc(v || '') + '"></div>'; }
           abrirModal(id ? 'Editar colaborador PJ' : 'Novo colaborador',
-            (id ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="pj-m-regime" class="form-control"><option value="clt">CLT (colaborador)</option><option value="pj" selected>PJ (prestador de serviço)</option></select></div>') +
+            (id ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="pj-m-regime" class="form-control"><option value="clt">CLT (colaborador)</option><option value="pj" selected>PJ (prestador de serviço)</option><option value="diarista">Diarista (paga por dia trabalhado)</option></select></div>') +
             '<div class="sx-sec">Prestador</div><div class="form-grid">' + f('nome', 'Nome <span class="req-star">*</span>', p.nome, 'text', true) + f('razao', 'Razão social', p.razao_social) + f('cnpj', 'CNPJ', p.cnpj) + f('cpf', 'CPF do titular', p.cpf) +
             f('func', 'Função / especialidade', p.funcao) + f('nasc', 'Data de nascimento (aniversariante do mês)', p.nascimento, 'date') + f('tel', 'Telefone', p.telefone) + f('email', 'E-mail', p.email, 'email') + f('end', 'Endereço', p.endereco, 'text', true) + f('pix', 'PIX / conta para pagamento', p.pix, 'text', true) + '</div>' +
             '<div class="sx-sec">Contrato de prestação de serviço</div><div class="form-grid">' +
@@ -9883,6 +9898,126 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           imprimirArea('print-rh', 'portrait');
         }
 
+
+        // ---------- Diaristas: ponto + pagamento semanal ----------
+        var DIA = { fim: '', dow: 5, bat: [], key: '' };
+        try { var _dw = localStorage.getItem('pls-dia-dow'); if (_dw !== null && _dw !== '') DIA.dow = parseInt(_dw, 10); } catch (e) {}
+        function ehDiarista(p) { return !!p && p.forma === 'diaria'; }
+        function diaFimPadrao() { var h = hoje(); return isoAdd(h, (DIA.dow - dowIso(h) + 7) % 7); }
+        function diaPag(pid, fim) { return (R.diapag || []).filter(function(g) { return g.prestador_id === pid && g.fim === fim; })[0]; }
+        function diaDias(pid) { var s = {}; DIA.bat.forEach(function(b) { if (b.prestador_id === pid) s[b.dia] = 1; }); return Object.keys(s).sort(); }
+        function diaLista() { var ini = isoAdd(DIA.fim, -6); return R.prest.filter(function(p) { return ehDiarista(p) && (!p.fim || p.fim >= ini) && (!p.inicio || p.inicio <= DIA.fim); }); }
+        function diaCarregar() {
+          var ini = isoAdd(DIA.fim, -6), key = ini + '|' + DIA.fim;
+          return chk(sb.from('rh_ponto').select('prestador_id,dia').gte('dia', ini).lte('dia', DIA.fim)).then(function(r) { DIA.bat = (r.data || []).filter(function(b) { return b.prestador_id; }); DIA.key = key; });
+        }
+        function diaTotal(dias, valor, aj) { var t = Number(dias || 0) * Number(valor || 0); (aj || []).forEach(function(a) { t += (a.d ? -1 : 1) * Number(a.valor || 0); }); return r2(t); }
+        function renderDia() {
+          if (!DIA.fim) DIA.fim = diaFimPadrao();
+          var ini = isoAdd(DIA.fim, -6);
+          if (DIA.key !== ini + '|' + DIA.fim) { diaCarregar().then(renderDia).catch(function(e) { showToast('Erro ao ler o ponto: ' + (e.message || e), 5000); }); return; }
+          $('dia-sem').textContent = DOWN[dowIso(ini)] + ' ' + fd(ini) + ' → ' + DOWN[dowIso(DIA.fim)] + ' ' + fd(DIA.fim);
+          $('dia-dow').innerHTML = opts([1, 2, 3, 4, 5, 6, 0].map(function(d) { return { v: d, t: 'Paga toda ' + DOWN[d] }; }), DIA.dow);
+          var lista = diaLista(), nDias = 0, aPagar = 0, pagos = 0, semG = 0;
+          var linhas = lista.map(function(p) {
+            var dias = diaDias(p.id), g = diaPag(p.id, DIA.fim), n = g ? Number(g.dias) : dias.length, v = g ? Number(g.valor_diaria) : Number(p.valor_diaria || 0);
+            var tot = g ? Number(g.total) : diaTotal(n, v, []), sit, ac;
+            nDias += n;
+            var chips = dias.length ? dias.map(function(d) { return '<span class="sx-pill sx-ok">' + DOWN[dowIso(d)] + ' ' + d.slice(8) + '</span>'; }).join(' ') : '<span class="sx-muted">nenhuma batida na semana</span>';
+            if (g) {
+              if (g.pago) { pagos += tot; sit = '<span class="sx-pill sx-ok">Pago ' + fd(g.data_pagamento) + '</span>'; } else { aPagar += tot; sit = '<span class="sx-pill sx-hoje">A pagar</span>'; }
+              if (Number(g.dias_ponto) !== dias.length) sit += '<br><span class="sx-pill sx-atraso" title="O ponto desta semana mudou depois de gerado. Abra Ajustar e use “Puxar do ponto”.">ponto mudou (' + dias.length + ' dia(s))</span>';
+              ac = '<button type="button" class="btn-pls-secondary" data-sx="dia-ajustar" data-id="' + g.id + '">Ajustar</button> <button type="button" class="btn-pls-secondary" data-sx="dia-imprimir" data-id="' + g.id + '">🖨 Recibo</button> <button type="button" class="btn-pls-secondary" data-sx="dia-pago" data-id="' + g.id + '" data-v="' + (g.pago ? 0 : 1) + '">' + (g.pago ? 'Desfazer pago' : 'Marcar pago') + '</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="dia-desfazer" data-id="' + g.id + '" title="Apaga este pagamento para gerar de novo">✕</button>';
+            } else {
+              if (!(v > 0)) semG++; else aPagar += tot;
+              sit = '<span class="sx-pill sx-espera">Não gerado</span>';
+              ac = '<button type="button" class="btn-pls-primary" data-sx="dia-gerar" data-id="' + p.id + '">Gerar pagamento</button>';
+            }
+            return '<tr><td><b>' + esc(p.nome) + '</b><br><span class="sx-muted">' + esc(p.funcao || 'Diarista') + (v > 0 ? '' : ' · <b style="color:#dc2626">sem valor da diária</b>') + '</span></td><td>' + chips + '</td><td style="text-align:center"><b>' + n + '</b></td><td style="text-align:right">' + brl(v) + '</td><td style="text-align:right"><b>' + brl(tot) + '</b>' + (g && (g.ajustes || []).length ? '<br><span class="sx-muted">com ajustes</span>' : '') + '</td><td>' + sit + '</td><td class="sx-acoes">' + ac + ' <button type="button" class="btn-pls-secondary" data-sx="dia-editar" data-id="' + p.id + '">Cadastro</button></td></tr>';
+          });
+          $('dia-kpis').innerHTML = kpi('Diaristas na semana', lista.length, '', '#16a34a') + kpi('Diárias trabalhadas', nDias, 'pelo ponto', '#334155') + kpi('A pagar', brl(aPagar), 'na ' + DOWN[dowIso(DIA.fim)] + ' ' + fd(DIA.fim), 'var(--accent)') + kpi('Já pago', brl(pagos), '', '#16a34a');
+          $('dia-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Diarista</th><th>Dias com ponto</th><th style="text-align:center">Diárias</th><th style="text-align:right">Valor da diária</th><th style="text-align:right">Total</th><th>Situação</th><th></th></tr></thead><tbody>' + linhas.join('') + '</tbody></table>' + (semG ? '<div class="sx-dica" style="margin-top:.5rem">Há diarista sem valor da diária: abra <b>Cadastro</b> e informe.</div>' : '') : '<div class="sx-vazio">Nenhum diarista. Clique em “Novo diarista”.</div>';
+        }
+        function diaGerar(pid) {
+          var ini = isoAdd(DIA.fim, -6), alvo = diaLista().filter(function(p) { return (!pid || p.id === pid) && !diaPag(p.id, DIA.fim); });
+          var semV = alvo.filter(function(p) { return !(Number(p.valor_diaria) > 0); });
+          if (semV.length) { showToast('Informe o valor da diária de: ' + semV.map(function(p) { return p.nome.split(' ')[0]; }).join(', ') + ' (botão Cadastro).', 5000); alvo = alvo.filter(function(p) { return Number(p.valor_diaria) > 0; }); }
+          if (!alvo.length) { if (!semV.length) showToast('Nada a gerar nesta semana.'); return; }
+          var rows = alvo.map(function(p) { var n = diaDias(p.id).length, v = Number(p.valor_diaria); return { prestador_id: p.id, ini: ini, fim: DIA.fim, dias_ponto: n, dias: n, valor_diaria: v, ajustes: [], total: r2(n * v) }; });
+          chk(sb.from('rh_diarista_pag').insert(rows).select()).then(carregarRh).then(function() { renderRh(); showToast(rows.length + ' pagamento(s) gerado(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+        }
+        function diaAtualizar(id, campos) {
+          return chk(sb.from('rh_diarista_pag').update(campos).eq('id', id).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); return carregarRh(); }).then(function() { renderRh(); });
+        }
+        function diaAjLinha(a) {
+          a = a || { desc: '', valor: 0, d: 0 };
+          return '<div class="rh-sv"><input class="form-control dj-desc" placeholder="Descrição (ex.: vale, transporte, hora extra)" value="' + esc(a.desc) + '"><input class="form-control dj-val" inputmode="decimal" placeholder="Valor R$" value="' + numStr(a.valor) + '"><select class="form-control dj-tp"><option value="0"' + (a.d ? '' : ' selected') + '>Acréscimo (+)</option><option value="1"' + (a.d ? ' selected' : '') + '>Desconto (−)</option></select><button type="button" class="btn-pls-secondary sx-del" data-sx="dia-aj-del">✕</button></div>';
+        }
+        function diaAjustar(gid) {
+          var g = R.diapag.filter(function(x) { return x.id === gid; })[0]; if (!g) return; var p = prestPorId(g.prestador_id);
+          abrirModal('Pagamento — ' + p.nome + ' (' + fd(g.ini) + ' a ' + fd(g.fim) + ')',
+            '<div class="form-grid"><div class="form-group"><label class="form-label">Diárias pagas <span class="sx-muted">(0,5 = meia diária)</span></label><input id="dj-dias" class="form-control" inputmode="decimal" value="' + String(g.dias).replace('.', ',') + '"></div>' +
+            '<div class="form-group"><label class="form-label">Valor da diária (R$)</label><input id="dj-valor" class="form-control" inputmode="decimal" value="' + numStr(g.valor_diaria) + '"></div></div>' +
+            '<button type="button" class="btn-pls-secondary" data-sx="dia-aj-ponto" data-id="' + g.id + '" style="margin:.4rem 0">↻ Puxar os dias do ponto (' + diaDias(p.id).length + ' com batida)</button>' +
+            '<div class="sx-sec">Acréscimos e descontos</div><div id="dj-aj">' + (g.ajustes || []).map(diaAjLinha).join('') + '</div><button type="button" class="btn-pls-secondary" data-sx="dia-aj-add">+ Linha</button>' +
+            '<div class="form-group full-width" style="margin-top:.7rem"><label class="form-label">Observação</label><input id="dj-obs" class="form-control" value="' + esc(g.obs || '') + '"></div>',
+            'Salvar', function() {
+              var aj = [];
+              document.querySelectorAll('#dj-aj .rh-sv').forEach(function(r) { var d = r.querySelector('.dj-desc').value.trim(), v = r2(parseValor(r.querySelector('.dj-val').value)); if (d && v) aj.push({ desc: d, valor: v, d: r.querySelector('.dj-tp').value === '1' ? 1 : 0 }); });
+              var dias = parseValor($('dj-dias').value), vl = r2(parseValor($('dj-valor').value));
+              if (!(dias >= 0)) throw new Error('Informe as diárias.');
+              return diaAtualizar(gid, { dias: dias, valor_diaria: vl, ajustes: aj, total: diaTotal(dias, vl, aj), obs: $('dj-obs').value.trim() || null, dias_ponto: diaDias(p.id).length }).then(function() { return true; });
+            });
+        }
+        function abrirDiarista(id, nomePre) {
+          var p = id ? prestPorId(id) : { nome: nomePre || '', funcao: 'Diarista', inicio: hoje(), empresa_id: (R.empresas[0] || {}).id }, p0 = id ? p : null;
+          function f(i, lbl, v, tipo, full) { return '<div class="form-group' + (full ? ' full-width' : '') + '"><label class="form-label">' + lbl + '</label><input id="dr-' + i + '" class="form-control" type="' + (tipo || 'text') + '" value="' + esc(v == null ? '' : v) + '"></div>'; }
+          abrirModal(id ? 'Editar diarista' : 'Novo diarista',
+            (id ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="dr-regime" class="form-control"><option value="clt">CLT (colaborador)</option><option value="pj">PJ (prestador de serviço)</option><option value="diarista" selected>Diarista (paga por dia trabalhado)</option></select></div>') +
+            '<div class="sx-dica">O diarista <b>bate ponto no tablet</b> como os demais. Cada dia com batida vale <b>uma diária</b>, e o pagamento é fechado por semana, na aba <b>Diaristas</b>.</div><div class="form-grid">' +
+            f('nome', 'Nome <span class="req-star">*</span>', p.nome, 'text', true) + f('valor', 'Valor da diária (R$) <span class="req-star">*</span>', p.valor_diaria ? numStr(p.valor_diaria) : '') + f('func', 'Função', p.funcao) +
+            f('cpf', 'CPF', p.cpf) + f('tel', 'Telefone', p.telefone) + f('pix', 'PIX (para pagar)', p.pix, 'text', true) +
+            '<div class="form-group"><label class="form-label">Empresa que paga (sai no recibo)</label><select id="dr-emp" class="form-control">' + opts(R.empresas.map(function(e) { return { v: e.id, t: e.nome }; }), p.empresa_id, '— escolher —') + '</select></div>' +
+            f('nasc', 'Nascimento (aniversariante)', p.nascimento, 'date') + f('ini', 'Começou em', p.inicio, 'date') + f('fim', 'Parou em (vazio = continua)', p.fim, 'date') +
+            '<div class="form-group full-width"><label class="form-label">Observações</label><textarea id="dr-obs" class="form-control" rows="2">' + esc(p.obs || '') + '</textarea></div></div>',
+            'Salvar', function() {
+              var d = { nome: $('dr-nome').value.trim(), valor_diaria: r2(parseValor($('dr-valor').value)), funcao: $('dr-func').value.trim() || 'Diarista', cpf: $('dr-cpf').value.trim() || null, telefone: $('dr-tel').value.trim() || null, pix: $('dr-pix').value.trim() || null,
+                empresa_id: $('dr-emp').value || null, nascimento: $('dr-nasc').value || null, inicio: $('dr-ini').value || null, fim: $('dr-fim').value || null, obs: $('dr-obs').value.trim() || null, forma: 'diaria' };
+              if (!d.nome) throw new Error('Informe o nome.');
+              if (!(d.valor_diaria > 0)) throw new Error('Informe o valor da diária.');
+              if (d.inicio && d.fim && d.fim < d.inicio) throw new Error('A data final não pode ser antes da inicial.');
+              if (!id) { d.exige_nf = false; d.contrato_assinado = false; d.valor_mensal = 0; d.servicos = []; }
+              var q = id ? sb.from('rh_prestadores').update(d).eq('id', id).select() : sb.from('rh_prestadores').insert(d).select();
+              return chk(q).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.'); }).then(carregarRh).then(function() { renderRh(); showToast(id ? 'Diarista salvo ✔' : 'Diarista cadastrado ✔ — o nome já aparece no tablet do ponto.', 4500); });
+            });
+        }
+        function diaReciboHtml(g) {
+          var p = prestPorId(g.prestador_id), e = empPorId(p.empresa_id) || { nome: 'PLS EMPILHADEIRAS', documento: '', endereco: '' };
+          function m(n) { return numStr(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+          var dias = g.fim === DIA.fim ? diaDias(p.id) : [], base = r2(Number(g.dias) * Number(g.valor_diaria)), venc = base, desc = 0;
+          var linhas = ['<tr><td>Diárias trabalhadas (R$ ' + m(g.valor_diaria) + ' por dia)</td><td class="c">' + String(g.dias).replace('.', ',') + '</td><td class="r">' + m(base) + '</td><td class="r"></td></tr>'];
+          (g.ajustes || []).forEach(function(a) { var v = Number(a.valor || 0); if (a.d) desc += v; else venc += v; linhas.push('<tr><td>' + esc(a.desc) + '</td><td class="c"></td><td class="r">' + (a.d ? '' : m(v)) + '</td><td class="r">' + (a.d ? m(v) : '') + '</td></tr>'); });
+          while (linhas.length < 5) linhas.push('<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>');
+          var liq = r2(venc - desc);
+          return '<div class="rc">' +
+            '<div class="rc-top"><img class="rc-logo" src="Logotipo_PLS.png" alt="" onerror="this.style.display=\'none\'"><div class="rc-title">RECIBO DE PAGAMENTO<br><span style="font-size:9pt;font-weight:600">Diária</span></div></div>' +
+            '<div class="rc-emp"><div><span style="font-size:8pt">PAGADOR</span><br><b>' + esc(e.nome) + '</b><br>' + esc(e.documento || '') + '</div><div class="rc-per"><span>Período</span><b>' + fd(g.ini) + ' a ' + fd(g.fim) + '</b></div></div>' +
+            '<div class="rc-nome"><div><span>Nome</span><b>' + esc(p.nome) + '</b></div><div><span>Função</span><b>' + esc(p.funcao || 'Diarista') + '</b></div><div><span>CPF</span><b>' + esc(p.cpf || '—') + '</b></div></div>' +
+            '<table class="rc-tab"><thead><tr><th>Descrição</th><th style="width:12%">Diárias</th><th style="width:19%">Vencimentos</th><th style="width:19%">Descontos</th></tr></thead><tbody>' + linhas.join('') + '</tbody>' +
+            '<tfoot><tr><td colspan="2" class="r">Total de vencimentos / descontos</td><td class="r"><b>' + m(venc) + '</b></td><td class="r"><b>' + m(desc) + '</b></td></tr>' +
+            '<tr class="rc-liq"><td colspan="2" class="r">Valor líquido recebido &gt;&gt;&gt;&gt;</td><td colspan="2" class="r"><b>R$ ' + m(liq) + '</b></td></tr></tfoot></table>' +
+            (dias.length ? '<div style="font-size:8.5pt;margin:4px 0">Dias trabalhados: ' + dias.map(function(d) { return DOWN[dowIso(d)] + ' ' + d.slice(8) + '/' + d.slice(5, 7); }).join(', ') + '.</div>' : '') +
+            '<div class="rc-decl">Recebi de ' + esc(e.nome) + ' a importância de R$ ' + m(liq) + ' (' + esc(extenso(liq)) + '), referente a ' + String(g.dias).replace('.', ',') + ' diária' + (Number(g.dias) === 1 ? '' : 's') + ' trabalhada' + (Number(g.dias) === 1 ? '' : 's') + ' no período de ' + fd(g.ini) + ' a ' + fd(g.fim) + '.</div>' +
+            '<div class="rc-ass"><div><i></i>DATA</div><div><i></i>ASSINATURA DO DIARISTA</div></div></div>';
+        }
+        function imprimirDia(gid) {
+          var lista = gid ? R.diapag.filter(function(x) { return x.id === gid; }) : R.diapag.filter(function(x) { return x.fim === DIA.fim; });
+          if (!lista.length) { showToast('Gere os pagamentos da semana primeiro.'); return; }
+          var htmls = lista.map(diaReciboHtml), pag = '';
+          for (var i = 0; i < htmls.length; i += 2) pag += '<div class="rc-page">' + htmls[i] + (htmls[i + 1] || '') + '</div>';
+          $('rh-print-area').innerHTML = pag;
+          imprimirArea('print-rh', 'portrait');
+        }
 
         // ---------- Frequência: escala, faltas, atestados (integra com o recibo) ----------
         var DOWN = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -14943,6 +15078,17 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'lo-imprimir': imprimirFaturas(); break;
             case 'rh-sub': subRh = a.getAttribute('data-v'); renderRh(); break;
             case 'rh-novo': abrirColab(null); break;
+            case 'dia-sem': DIA.fim = isoAdd(DIA.fim || diaFimPadrao(), parseInt(a.getAttribute('data-d'), 10)); renderDia(); break;
+            case 'dia-novo': abrirDiarista(null); break;
+            case 'dia-editar': abrirDiarista(id); break;
+            case 'dia-gerar': diaGerar(id || null); break;
+            case 'dia-ajustar': diaAjustar(id); break;
+            case 'dia-imprimir': imprimirDia(id || null); break;
+            case 'dia-pago': diaAtualizar(id, { pago: a.getAttribute('data-v') === '1', data_pagamento: a.getAttribute('data-v') === '1' ? hoje() : null }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
+            case 'dia-desfazer': if (confirm('Apagar este pagamento? O ponto não é apagado; dá para gerar de novo.')) chk(sb.from('rh_diarista_pag').delete().eq('id', id).select()).then(carregarRh).then(function() { renderRh(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
+            case 'dia-aj-add': $('dj-aj').insertAdjacentHTML('beforeend', diaAjLinha()); break;
+            case 'dia-aj-del': a.closest('.rh-sv').remove(); break;
+            case 'dia-aj-ponto': { var gg2 = R.diapag.filter(function(x) { return x.id === id; })[0]; if (gg2) { $('dj-dias').value = String(diaDias(gg2.prestador_id).length); showToast('Dias puxados do ponto.'); } break; }
             case 'rh-editar': abrirColab(id); break;
             case 'rh-excluir': excluirColab(id); break;
             case 'rh-empresas': abrirEmpresas(); break;
@@ -14992,7 +15138,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-rs-pago': chk(sb.from('rh_rescisoes').update({ pago: a.getAttribute('data-v') === '1', data_pagamento: a.getAttribute('data-v') === '1' ? hoje() : null }).eq('id', id).select()).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
             case 'rh-rs-hdel': if (confirm('Desfazer esta rescisão? O registro será apagado (o cadastro do colaborador não muda).')) chk(sb.from('rh_rescisoes').delete().eq('id', id).select()).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
             case 'rh-pj-des': desfazerPj(id); break;
-            case 'rh-pj-editar': abrirPrestador(id); break;
+            case 'rh-pj-editar': if (ehDiarista(prestPorId(id))) abrirDiarista(id); else abrirPrestador(id); break;
             case 'rh-vinc': mudarVinculo(a.getAttribute('data-ent'), id); break;
             case 'rh-pj-excluir': excluirPrestador(id); break;
             case 'rh-pj-gerar': gerarPj(id); break;
@@ -15027,10 +15173,11 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'lo-f-tipo': L.fTipo = t.value; renderFaturas(); break;
             case 'lo-f-sit': L.fSit = t.value; renderFaturas(); break;
             case 'lo-c-status': L.cStatus = t.value; renderContratos(); break;
+            case 'dia-dow': DIA.dow = parseInt(t.value, 10); try { localStorage.setItem('pls-dia-dow', String(DIA.dow)); } catch (e) {} DIA.fim = diaFimPadrao(); renderDia(); break;
             case 'rh-f-sit': R.fSit = t.value; renderColab(); break;
             case 'rh-f-reg': R.fReg = t.value; renderColab(); break;
-            case 'rh-m-regime': if (t.value === 'pj') { var nm1 = ($('rh-m-nome') || {}).value || ''; fecharModal(); abrirPrestador(null, nm1); } break;
-            case 'pj-m-regime': if (t.value === 'clt') { var nm2 = ($('pj-m-nome') || {}).value || ''; fecharModal(); abrirColab(null, nm2); } break;
+            case 'rh-m-regime': if (t.value === 'diarista') { var nm0 = ($('rh-m-nome') || {}).value || ''; fecharModal(); abrirDiarista(null, nm0); } else if (t.value === 'pj') { var nm1 = ($('rh-m-nome') || {}).value || ''; fecharModal(); abrirPrestador(null, nm1); } break;
+            case 'pj-m-regime': if (t.value === 'diarista') { var nm3 = ($('pj-m-nome') || {}).value || ''; fecharModal(); abrirDiarista(null, nm3); } else if (t.value === 'clt') { var nm2 = ($('pj-m-nome') || {}).value || ''; fecharModal(); abrirColab(null, nm2); } break;
             case 'rh-l-colab': R.lFiltroColab = t.value; renderLanc(); break;
             case 'rh-r-emp': R.rEmpresa = t.value; renderRecibos(); break;
             case 'rh-d-emp': R.decEmp = t.value; renderDecimo(); break;
