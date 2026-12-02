@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v117 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v118 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11153,7 +11153,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           });
 
           // aceitação
-          var nomeAss = d.abrev || cliente, com = d.assin !== false;
+          var nomeAss = (window.PLS_RAZAO || {})[p.cliente_nome] || cliente, com = d.assin !== false; // assinatura sempre no nome do cliente (quem assinar, assina por ele)
           function bloco(img, quem, papel, cnpj, resp) {
             return '<div class="pp-sign-c"><div class="pp-asbox">' + (img ? '<img class="pp-assin" src="' + COM_IMG.assin + '" alt="">' : '') + '</div><div class="pp-linha"></div><b>' + esc(quem) + ' — ' + papel + '</b>' +
               '<div class="pp-sg-l">Nome do responsável: ' + (resp ? '<u>' + esc(resp) + '</u>' : '<span class="pp-bl"></span>') + '</div>' +
@@ -11398,11 +11398,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // =================================================================
         function novoEstado(tipo) {
           var mod = modeloDe(tipo);
-          var ultimoLocal = ''; C.props.some(function(p) { if (p.tipo === 'locacao' && p.dados && p.dados.local) { ultimoLocal = p.dados.local; return true; } });
           return {
             id: null, tipo: tipo, codigo: '', status: 'RASCUNHO', cliente: '', cnpj: '', end: '', dest: '', abrev: '', emissao: hoje(), validade: 10,
             itens: [], man: [{ qtd: 1, equip: '', marca: '', tipo: '' }], inicio: '', termino: '', valorBase: 0, diaVenc: 15,
-            descTipo: 'pct', desc: 0, entrega: '', local: ultimoLocal, periodoMin: 30, pmQ: 30, pmU: 'dias', modalidade: 'mensal', dias: 5, diasPagto: 30, pagtoTxt: '', escopo: '', compl: '', assin: true, forma: 'Boleto', capa: false, modelo: 'PLS', tabela: 'simples', comTipo: 'pct', comValor: 0, formato: 'resumida', manutPor: 'LOCADORA', transPor: 'LOCADORA',
+            descTipo: 'pct', desc: 0, entrega: '', local: '', periodoMin: 30, pmQ: 30, pmU: 'dias', modalidade: 'mensal', dias: 5, diasPagto: 30, pagtoTxt: '', escopo: '', compl: '', assin: true, forma: 'Boleto', capa: false, modelo: 'PLS', tabela: 'simples', comTipo: 'pct', comValor: 0, formato: 'resumida', manutPor: 'LOCADORA', transPor: 'LOCADORA',
             textos: Object.assign({}, mod.textos), intro: mod.intro, auto: { escopo: true, pagto: true, compl: true, termino: true }
           };
         }
@@ -11559,7 +11558,6 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div class="form-group"><label class="form-label">CNPJ</label><input id="cm-cnpj" class="form-control" inputmode="numeric" maxlength="18" value="' + esc(E.cnpj) + '" placeholder="00.000.000/0000-00"></div>' +
               '<div class="form-group full-width"><label class="form-label">Endereço do cliente <span class="sx-muted">(vem do cadastro do cliente; altere se for outro local)</span></label><input id="cm-end" class="form-control" value="' + esc(E.end) + '" placeholder="Rua, número, bairro, cidade/UF — CEP"></div>' +
               '<div class="form-group"><label class="form-label">A/C — pessoa a quem a proposta é destinada</label><input id="cm-dest" class="form-control" value="' + esc(E.dest) + '" placeholder="ex.: Sr. João — Compras"></div>' +
-              '<div class="form-group"><label class="form-label">Nome na assinatura (opcional, se for muito longo)</label><input id="cm-abrev" class="form-control" value="' + esc(E.abrev) + '"></div>' +
               '<div class="form-group"><label class="form-label">Data de emissão</label><input id="cm-emissao" type="date" class="form-control" value="' + esc(E.emissao) + '"></div>' +
               (loc ? '<div class="form-group"><label class="form-label">Validade da proposta (dias)</label><input id="cm-validade" type="number" min="1" max="365" class="form-control" value="' + E.validade + '"></div>' : '') +
             '</div>';
@@ -11884,8 +11882,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             $('cm-itens').innerHTML = linhasItens(); $('cm-seletor').innerHTML = seletorEquip(); aplicarAuto(); resumoValores(); return;
           }
           if (t.id === 'cm-cliente') {
-            var nm = norm(t.value), prev = C.props.filter(function(x) { return norm(x.cliente_nome) === nm; })[0];
-            if (prev) { if (!$('cm-cnpj').value && prev.cliente_cnpj) $('cm-cnpj').value = prev.cliente_cnpj; if (!$('cm-dest').value && prev.destinatario) $('cm-dest').value = prev.destinatario; }
+            // CNPJ, endereço, local de entrega e A/C vêm do CADASTRO do cliente (nada é copiado de propostas anteriores)
           }
         });
         document.addEventListener('input', function(evt) {
@@ -15287,7 +15284,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             var c = cliPorNome(t.value);
             if (c && C.ed && $('cm-cnpj')) {
               var A = C.ed._ac = C.ed._ac || {};
-              [['cm-cnpj', 'cnpj'], ['cm-end', 'endereco'], ['cm-dest', 'contato']].forEach(function(f) {
+              [['cm-cnpj', 'cnpj'], ['cm-end', 'endereco'], ['cm-local', 'endereco'], ['cm-dest', 'contato']].forEach(function(f) {
                 var el = $(f[0]), val = c[f[1]]; if (!el || !val) return;
                 var cur = el.value.trim(); if (!cur || cur === A[f[0]]) { el.value = val; A[f[0]] = val; }
               });
