@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v104 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v105 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10182,25 +10182,49 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         var FQ = { col: '', mes: '' };
         function colabAtivos() { return R.colab.filter(function(c) { return !c.demissao || c.demissao.slice(0, 7) >= (FQ.mes || compPadraoRh()); }); }
+        // Visão da Frequência: dia de trabalho SEM ponto batido não é "Trabalhou" — vira "Falta (sem ponto)" até ser tratado
+        // (a falta/abono lançado na tratativa passa a valer, inclusive no recibo). Só vale a partir do início do ponto e para quem bate ponto.
+        function fqCarregarTodos() {
+          if (FQ.allKey === FQ.mes) return; FQ.allKey = FQ.mes; var mes = FQ.mes;
+          Promise.all([
+            FQ.ini === undefined ? chk(sb.from('rh_ponto').select('dia').order('dia').limit(1)).then(function(r) { return (r.data && r.data[0] && r.data[0].dia) || ''; }) : Promise.resolve(FQ.ini),
+            chk(sb.from('rh_ponto').select('colaborador_id,dia').gte('dia', mes + '-01').lte('dia', mes + '-' + String(diasNoMes(mes)).padStart(2, '0')).limit(5000))
+          ]).then(function(r) {
+            if (FQ.allKey !== mes) return; FQ.ini = r[0]; FQ.has = {}; (r[1].data || []).forEach(function(b) { if (b.colaborador_id) FQ.has[b.colaborador_id + '|' + b.dia] = 1; }); FQ.allOk = mes; renderFreq();
+          }).catch(function() { FQ.allKey = ''; });
+        }
+        function fqAjusta(c, f) {
+          f.t.semP = 0; var hj = hoje();
+          f.dias.forEach(function(s) { if (s.st === 'trab' && s.d > hj) { s.st = 'prev'; f.t.trab--; f.t.minTrab -= s.min; } });
+          if (FQ.allOk !== FQ.mes || !FQ.ini || c.bate_ponto === false) return f;
+          var agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
+          f.dias.forEach(function(s) {
+            if (s.st !== 'trab' || s.d < FQ.ini || s.d > hj || FQ.has[c.id + '|' + s.d]) return;
+            if (s.d === hj && min <= hmMin(escEm(c, s.d).semana[dowIso(s.d)].e) + 60) { s.st = 'hoje'; f.t.trab--; f.t.minTrab -= s.min; return; }
+            s.st = 'semponto'; f.t.trab--; f.t.minTrab -= s.min; f.t.semP++;
+          });
+          return f;
+        }
         function renderFreq() {
           var el = $('rh-freq'); if (!el) return;
           if (!FQ.mes) FQ.mes = compPadraoRh();
+          fqCarregarTodos();
           var lista = colabAtivos(); if (!FQ.col || !lista.some(function(c) { return c.id === FQ.col; })) FQ.col = lista.length ? lista[0].id : '';
           var sc = $('fq-col'); if (sc) { sc.innerHTML = lista.map(function(c) { return '<option value="' + c.id + '">' + esc(c.nome) + '</option>'; }).join(''); sc.value = FQ.col; }
           var sm = $('fq-mes'); if (sm) sm.value = FQ.mes;
           var c = R.colab.filter(function(x) { return x.id === FQ.col; })[0]; if (c) fqCarregarPonto(c);
           var geral = '<div class="sx-sec" style="margin-top:1rem">Resumo de todos — ' + esc(nomeMes(FQ.mes)) + '</div><div class="table-container"><table class="table-pls"><thead><tr><th>Colaborador</th><th>Jornada</th><th>Dias de escala</th><th>Trabalhou</th><th>Faltas</th><th>Atestado (dias)</th><th>Horas trabalhadas</th><th>Desconto previsto</th></tr></thead><tbody>' +
-            lista.map(function(x) { var t = rhFreq(x, FQ.mes).t; return '<tr><td><a href="#" data-fq="ver" data-id="' + x.id + '">' + esc(x.nome) + '</a></td><td>' + esc(jornNomeHoje(x)) + '</td><td>' + t.prev + '</td><td>' + t.trab + '</td><td>' + (t.faltas ? '<b style="color:#dc2626">' + t.faltas + '</b>' : 0) + '</td><td>' + t.atestado + '</td><td>' + fmtHm(t.minTrab) + ' / ' + fmtHm(t.minPrev) + '</td><td>' + (t.descFaltas + t.descDsr ? brl(t.descFaltas + t.descDsr) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+            lista.map(function(x) { var t = fqAjusta(x, rhFreq(x, FQ.mes)).t; return '<tr><td><a href="#" data-fq="ver" data-id="' + x.id + '">' + esc(x.nome) + '</a></td><td>' + esc(jornNomeHoje(x)) + '</td><td>' + t.prev + '</td><td>' + t.trab + '</td><td>' + (t.faltas ? '<b style="color:#dc2626">' + t.faltas + '</b>' : 0) + (t.semP ? ' <span style="color:#dc2626" title="dias de trabalho sem ponto batido, ainda sem tratativa">(+' + t.semP + ' sem ponto)</span>' : '') + '</td><td>' + t.atestado + '</td><td>' + fmtHm(t.minTrab) + ' / ' + fmtHm(t.minPrev) + '</td><td>' + (t.descFaltas + t.descDsr ? brl(t.descFaltas + t.descDsr) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
           if (!c) { $('rh-freq').innerHTML = '<div class="sx-vazio">Nenhum colaborador.</div>'; return; }
-          var f = rhFreq(c, FQ.mes), t = f.t, cor = { trab: '#16a34a', falta: '#dc2626', atestado: '#2563eb', abonada: '#7c3aed', folgacomp: '#0891b2', dsr: '#94a3b8', folgaesc: '#94a3b8', feriado: '#d97706', ferias: '#0d9488', fora: '#cbd5e1' }, nm = { trab: 'Trabalhou', falta: 'FALTA', atestado: 'Atestado', abonada: 'Falta abonada', folgacomp: 'Folga/compensação', dsr: 'DSR', folgaesc: 'Folga (escala)', feriado: 'Feriado', ferias: 'Férias', fora: '—' };
+          var f = fqAjusta(c, rhFreq(c, FQ.mes)), t = f.t, cor = { prev: '#94a3b8', semponto: '#dc2626', hoje: '#94a3b8', trab: '#16a34a', falta: '#dc2626', atestado: '#2563eb', abonada: '#7c3aed', folgacomp: '#0891b2', dsr: '#94a3b8', folgaesc: '#94a3b8', feriado: '#d97706', ferias: '#0d9488', fora: '#cbd5e1' }, nm = { prev: 'Dia de trabalho (ainda não chegou)', semponto: 'Falta (sem ponto)', hoje: 'Hoje — aguardando ponto', trab: 'Trabalhou', falta: 'FALTA', atestado: 'Atestado', abonada: 'Falta abonada', folgacomp: 'Folga/compensação', dsr: 'DSR', folgaesc: 'Folga (escala)', feriado: 'Feriado', ferias: 'Férias', fora: '—' };
           var card = function(v, l, k) { return '<div style="flex:1;min-width:120px;border:1px solid #e2e8f0;border-radius:10px;padding:.5rem .7rem;background:#fff"><div style="font-size:1.25rem;font-weight:800;color:' + (k || '#0f172a') + '">' + v + '</div><div class="sx-muted">' + l + '</div></div>'; };
           var ocs = ocorDe(c).filter(function(o) { return o.inicio.slice(0, 7) <= FQ.mes && o.fim.slice(0, 7) >= FQ.mes; });
           el.innerHTML = '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0">' +
-            card(t.prev, 'dias de escala') + card(t.trab, 'dias trabalhados', '#16a34a') + card(t.faltas, 'faltas', t.faltas ? '#dc2626' : '') + card(t.atestado, 'dias de atestado', '#2563eb') + card(t.abonada + t.folgacomp, 'abonadas / folgas') +
+            card(t.prev, 'dias de escala') + card(t.trab, 'dias trabalhados', '#16a34a') + card(t.faltas, 'faltas', t.faltas ? '#dc2626' : '') + (t.semP ? card(t.semP, 'sem ponto (tratar)', '#dc2626') : '') + card(t.atestado, 'dias de atestado', '#2563eb') + card(t.abonada + t.folgacomp, 'abonadas / folgas') +
             card(fmtHm(t.minTrab), 'horas trabalhadas (de ' + fmtHm(t.minPrev) + ' previstas)') + card((t.descFaltas + t.descDsr) ? brl(t.descFaltas + t.descDsr) : '—', 'desconto no recibo' + (t.dsrPerd ? ' (faltas ' + brl(t.descFaltas) + ' + DSR ' + brl(t.descDsr) + ')' : ''), (t.descFaltas + t.descDsr) ? '#dc2626' : '') + '</div>' +
             '<div class="sx-muted" style="margin-bottom:.4rem;line-height:1.6"><b>Jornada:</b> ' + jornTxt(c) + pontoMes(c) + '<br>As horas acima são as da jornada; a coluna “Ponto batido” mostra o que realmente foi trabalhado (horas extras e atrasos aparecem ali).</div>' +
             '<div class="table-container"><table class="table-pls"><thead><tr><th>Dia</th><th>Situação</th><th>Horas</th><th>Ponto batido</th><th>Obs.</th></tr></thead><tbody>' + f.dias.map(function(s) {
-              return '<tr><td>' + fd(s.d) + ' <span class="sx-muted">' + DOWN[s.dow] + '</span></td><td><span class="sx-pill" style="background:' + cor[s.st] + ';color:#fff">' + nm[s.st] + '</span></td><td>' + (s.st === 'trab' ? fmtHm(s.min) : '') + '</td><td>' + pontoDia(s.d) + '</td><td class="sx-muted">' + esc(s.txt || (s.o && s.o.obs) || '') + (f.t.dsrDatas.indexOf(s.d) >= 0 ? ' <b style="color:#dc2626">DSR perdido (descontado)</b>' : '') + '</td></tr>';
+              return '<tr><td>' + fd(s.d) + ' <span class="sx-muted">' + DOWN[s.dow] + '</span></td><td><span class="sx-pill" style="background:' + cor[s.st] + ';color:#fff">' + nm[s.st] + '</span></td><td>' + (s.st === 'trab' ? fmtHm(s.min) : '') + '</td><td>' + pontoDia(s.d) + '</td><td class="sx-muted">' + (s.st === 'semponto' ? '<b style="color:#dc2626">Sem batida — trate em Ponto › Relatório e tratativa (Falta, Abonada, Atestado…)</b> ' : '') + esc(s.txt || (s.o && s.o.obs) || '') + (f.t.dsrDatas.indexOf(s.d) >= 0 ? ' <b style="color:#dc2626">DSR perdido (descontado)</b>' : '') + '</td></tr>';
             }).join('') + '</tbody></table></div>' +
             '<div class="sx-sec" style="margin-top:.8rem">Ocorrências do mês</div>' + (ocs.length ? '<div class="table-container"><table class="table-pls"><tbody>' + ocs.map(function(o) {
               return '<tr><td><span class="sx-pill" style="background:' + FQ_TIPOS[o.tipo][1] + ';color:#fff">' + FQ_TIPOS[o.tipo][0] + '</span></td><td>' + fd(o.inicio) + (o.fim !== o.inicio ? ' a ' + fd(o.fim) : '') + '</td><td class="sx-muted">' + esc(o.obs || '') + '</td><td class="sx-acoes"><button type="button" class="btn-pls-secondary sx-del" data-fq="del" data-id="' + o.id + '">✕</button></td></tr>';
@@ -10450,7 +10474,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var x = pes[+$('pm-p').value], d = $('pm-d').value, h = $('pm-h').value; if (!x || !d || !h) throw new Error('Informe pessoa, data e hora.');
               var row = { dia: d, hora: new Date(d + 'T' + h + ':00').toISOString(), tipo: $('pm-t').value, origem: 'manual', obs: $('pm-o').value.trim() || null, criado_por: (perfilAtual && perfilAtual.nome) || null };
               row[x.tp === 'c' ? 'colaborador_id' : 'prestador_id'] = x.id;
-              return chk(sb.from('rh_ponto').insert(row).select('id')).then(function() { PT.dia = d; FQ.ptKey = ''; showToast('Batida lançada ✔'); renderPonto(); PT.trRows = (PT.trRows || []).filter(function(y) { return !(y.c.id === x.id && y.d === d); }); });
+              return chk(sb.from('rh_ponto').insert(row).select('id')).then(function() { PT.dia = d; FQ.ptKey = ''; FQ.allKey = ''; showToast('Batida lançada ✔'); renderPonto(); PT.trRows = (PT.trRows || []).filter(function(y) { return !(y.c.id === x.id && y.d === d); }); });
             });
         }
         function ptUp(id, tp, campos) { var row = { pessoa_id: id, tipo: tp }; Object.keys(campos).forEach(function(k) { row[k] = campos[k]; }); return chk(sb.from('rh_ponto_pessoa').upsert(row, { onConflict: 'pessoa_id' })).then(function() { var o = PT.pp[id] || { pessoa_id: id, tipo: tp }; Object.keys(campos).forEach(function(k) { o[k] = campos[k]; }); PT.pp[id] = o; }); }
@@ -10523,7 +10547,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function ptOcorIns(rows) {
           var who = (typeof perfilAtual !== 'undefined' && perfilAtual && perfilAtual.nome) || 'Tratativa de ponto';
-          return chk(sb.from('rh_ocorrencias').insert(rows.map(function(r) { return { colaborador_id: r.c, tipo: r.tipo, inicio: r.d, fim: r.d, obs: 'Tratativa de ponto', criado_por: who }; })).select('*')).then(function(r) { (r.data || []).forEach(function(o) { R.ocor.push(o); }); PT.trRows = (PT.trRows || []).filter(function(x) { return !rows.some(function(y) { return y.c === x.c.id && y.d === x.d; }); }); FQ.ptKey = ''; ptTrDesenhar(); });
+          return chk(sb.from('rh_ocorrencias').insert(rows.map(function(r) { return { colaborador_id: r.c, tipo: r.tipo, inicio: r.d, fim: r.d, obs: 'Tratativa de ponto', criado_por: who }; })).select('*')).then(function(r) { (r.data || []).forEach(function(o) { R.ocor.push(o); }); PT.trRows = (PT.trRows || []).filter(function(x) { return !rows.some(function(y) { return y.c === x.c.id && y.d === x.d; }); }); FQ.ptKey = ''; FQ.allKey = ''; ptTrDesenhar(); });
         }
         function fqCarregarPonto(c) {
           var key = c.id + '|' + FQ.mes; if (FQ.ptKey === key) return; FQ.ptKey = key; FQ.pt = {};
@@ -10550,7 +10574,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           else if (a === 'trat') { var ac = t.getAttribute('data-a'), dd = t.getAttribute('data-d'); if (ac === 'batida') ptManual(id, dd); else ptOcorIns([{ c: id, d: dd, tipo: ac }]).then(function() { showToast({ falta: 'Falta lançada ✔ (já vai para o recibo e para Demandas)', abonada: 'Falta abonada ✔', atestado: 'Atestado lançado ✔', folga: 'Folga lançada ✔' }[ac]); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'trfaltas') { var rs = (PT.trRows || []).filter(function(x) { return x.sem; }).map(function(x) { return { c: x.c.id, d: x.d, tipo: 'falta' }; }); if (rs.length && confirm('Lançar FALTA em ' + rs.length + ' dia(s) sem batida? Isso desconta no recibo (com o DSR).')) ptOcorIns(rs).then(function() { showToast(rs.length + ' falta(s) lançada(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'facedel') { if (confirm('Remover o rosto cadastrado? A pessoa precisará cadastrar de novo no tablet.')) ptUp(id, t.getAttribute('data-tp'), { face: null, face_em: null }).then(function() { ptDesenhar(); showToast('Rosto removido.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
-          else if (a === 'del') { if (confirm('Excluir esta batida?')) chk(sb.from('rh_ponto').delete().eq('id', id).select('id')).then(function() { PT.bat = PT.bat.filter(function(b) { return b.id !== id; }); FQ.ptKey = ''; ptDesenhar(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
+          else if (a === 'del') { if (confirm('Excluir esta batida?')) chk(sb.from('rh_ponto').delete().eq('id', id).select('id')).then(function() { PT.bat = PT.bat.filter(function(b) { return b.id !== id; }); FQ.ptKey = ''; FQ.allKey = ''; ptDesenhar(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
           else if (a === 'foto') { var b = PT.bat.filter(function(x) { return x.id === id; })[0]; if (b) abrirModal('Foto da batida — ' + ptNomeDe(b) + ' ' + ptHora(b.hora), '<img src="' + b.foto + '" alt="" style="width:100%;border-radius:10px;transform:scaleX(-1)">', 'Fechar', function() {}); }
         });
         document.addEventListener('change', function(ev) {
