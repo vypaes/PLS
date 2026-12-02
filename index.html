@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v114 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v115 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3391,7 +3391,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       <div class="card-pls">
         <div class="card-header-title"><div><span>🔗 Links para enviar aos usuários</span></div></div>
         <div id="links-acesso"></div>
-        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Pagamentos do RH já pagos, ainda não enviados</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Fila: 13º e vales novos. Destino: plano “Remuneração funcionários” · centro de custo Administrativo · Conta Integrada. </div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
+        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Envio ao GestãoClick</div><div id="gc-auto" style="margin:.3rem 0 .4rem"></div><div style="font-size:.78rem;color:#64748b;margin-bottom:.4rem">Ligado: ao marcar um pagamento como pago (folha, 13º, rescisão, PJ, diaristas) ou lançar um vale, o sistema envia sozinho ao GestãoClick. Se der erro, o item fica na lista abaixo com o motivo.</div><div style="font-weight:700;margin-top:.4rem">Pendências (pago/lançado e ainda não enviado)</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Destino: plano “Remuneração funcionários” · centro de custo Administrativo · Conta Integrada. </div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
       </div>
 
       <div class="card-pls">
@@ -15797,20 +15797,40 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           out.textContent = l.join('\n');
         }).catch(function(e) { out.textContent = '❌ ' + (e.message || e); });
       });
-      var GC_TAB = { rh_decimo: '13º salário', rh_lancamentos: 'Vale' }; // o que já existia foi lançado à mão (gc_id = manual): só entra o 13º e o que for criado daqui para frente
+      function gcAutoCarregar() {
+        var el = document.getElementById('gc-auto'); if (!el) return;
+        sb.functions.invoke('gestaoclick', { body: { acao: 'config' } }).then(function(r) {
+          var on = !!(r.data && r.data.auto);
+          el.innerHTML = 'Envio automático: <b style="color:' + (on ? '#16a34a' : '#64748b') + '">' + (on ? 'LIGADO' : 'DESLIGADO') + '</b> <button type="button" class="btn-pls-' + (on ? 'secondary' : 'primary') + '" id="gc-auto-btn" data-v="' + (on ? '0' : '1') + '">' + (on ? 'Desligar' : 'Ligar') + '</button>';
+        }).catch(function() { el.textContent = ''; });
+      }
+      document.addEventListener('click', function(ev) { var t = ev.target.closest && ev.target.closest('[data-tab="config"],[data-setor="gerencial"]'); if (t) setTimeout(gcAutoCarregar, 700); });
+      var GC_TAB = { rh_decimo: '13º salário', rh_lancamentos: 'Vale', rh_recibos: 'Folha', rh_rescisoes: 'Rescisão', rh_pj_pagamentos: 'Pagamento PJ', rh_diarista_pag: 'Diaristas' }; // o que já existia foi lançado à mão (gc_id = manual): só entra o 13º e o que for criado daqui para frente
       document.addEventListener('click', function(ev) {
         var t = ev.target; if (!t || !t.getAttribute) return;
+        if (t.id === 'gc-auto-btn') {
+          var lig = t.getAttribute('data-v') === '1'; t.disabled = true;
+          sb.functions.invoke('gestaoclick', { body: { acao: 'config_set', auto: lig } }).then(function(r) { t.disabled = false; if (r.error) throw r.error; gcAutoCarregar(); showToast(lig ? 'Envio automático LIGADO — o que for pago/lançado daqui para frente vai sozinho ao GestãoClick.' : 'Envio automático desligado.', 6000); }).catch(function(e) { t.disabled = false; showToast('Erro: ' + (e.message || e), 5000); });
+          return;
+        }
+        if (t.getAttribute('data-gc') === 'excluir') {
+          var tabx = t.getAttribute('data-tab'), idx = t.getAttribute('data-id');
+          if (!confirm('Tirar este lançamento da fila do GestãoClick? Ele NÃO será enviado (use para o que não deve ir para lá, como pagamentos pessoais).')) return;
+          chk(sb.from(tabx).update({ gc_id: 'ignorado' }).eq('id', idx).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); showToast('Tirado da fila ✔'); var lb = document.getElementById('gc-listar'); if (lb) lb.click(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+          return;
+        }
         if (t.id === 'gc-listar') {
-          var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…';
+          var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…'; gcAutoCarregar();
           Promise.all(Object.keys(GC_TAB).map(function(k) { return chk((k === 'rh_lancamentos' ? sb.from(k).select('*').eq('categoria', 'vale').eq('natureza', 'desconto') : sb.from(k).select('*').eq('pago', true)).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
-            var nm = {}; (r[1].data || []).concat(r[2].data || []).forEach(function(x) { nm[x.id] = x.nome; });
-            var fora = {}; (r[1].data || []).forEach(function(x) { if (x.gestaoclick === false) fora[x.id] = 1; });
-            var l = [].concat(r[0]).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { return String(b.data_pagamento || b.data || '').localeCompare(String(a.data_pagamento || a.data || '')); });
+            var nm = {}; var nt = Object.keys(GC_TAB).length; (r[nt].data || []).concat(r[nt + 1].data || []).forEach(function(x) { nm[x.id] = x.nome; });
+            var fora = {}; (r[nt].data || []).forEach(function(x) { if (x.gestaoclick === false) fora[x.id] = 1; });
+            var l = [].concat.apply([], r.slice(0, nt)).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { var ea = /^erro/.test(a.gc_resp || '') ? 0 : 1, eb = /^erro/.test(b.gc_resp || '') ? 0 : 1; return ea - eb || String(b.data_pagamento || b.data || '').localeCompare(String(a.data_pagamento || a.data || '')); });
             var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
-            el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Data</th><th>Valor</th><th></th></tr></thead><tbody>' + l.map(function(x) {
-              var v = x._tab === 'rh_lancamentos' ? x.valor : x.liquido;
-              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + ((x.data_pagamento || x.data) ? String(x.data_pagamento || x.data).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td><button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">Ver o que seria enviado</button></td></tr>';
-            }).join('') + '</tbody></table>' : '<div style="color:#64748b">Nenhum pagamento pago pendente de envio.</div>';
+            el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Data</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(function(x) {
+              var v = x._tab === 'rh_lancamentos' ? x.valor : (x.liquido != null ? x.liquido : (x.total != null ? x.total : x.total_vencimentos)), er = /^erro/.test(x.gc_resp || ''), parcial = er && /parcial/.test(x.gc_resp);
+              var sit = er ? '<span style="color:#dc2626;font-size:.8rem">❌ ' + escapeHtml(String(x.gc_resp).replace(/^erro:\s*/, '')) + '</span>' : (x.gc_resp === 'enviando' ? '<span class="sx-muted">enviando…</span>' : '<span class="sx-muted">aguardando</span>');
+              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + ((x.data_pagamento || x.data) ? String(x.data_pagamento || x.data).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td>' + sit + '</td><td class="sx-acoes">' + (parcial ? '' : '<button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">' + (er ? 'Tentar de novo' : 'Ver / enviar') + '</button> ') + '<button type="button" class="btn-pls-secondary" data-gc="excluir" data-tab="' + x._tab + '" data-id="' + x.id + '" title="Não enviar este lançamento ao GestãoClick">🗑 Excluir da fila</button></td></tr>';
+            }).join('') + '</tbody></table>' : '<div style="color:#64748b">Nenhuma pendência. Tudo que foi pago já está no GestãoClick.</div>';
           }).catch(function(e) { el.textContent = '❌ ' + (e.message || e); });
         }
         if (t.getAttribute('data-gc') === 'montar') {
