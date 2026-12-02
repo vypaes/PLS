@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v103 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v104 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3910,7 +3910,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         return '';
       }
-      function ausHoje(t) { var h = getTodayISO(); return ausenciasTec.filter(function(a) { return a.tec === t && a.ini <= h && a.fim >= h; })[0] || null; }
+      // Situação automática de hoje (vem do RH/ponto): falta, atestado, folga, férias, feriado.
+      var ausAuto = [], ausAutoTs = 0, ausAutoBusy = false;
+      function carregarAusAuto(force) {
+        if (ausAutoBusy || (!force && Date.now() - ausAutoTs < 120000)) return;
+        ausAutoBusy = true;
+        new Promise(function(ok) { ok(sb.rpc('tec_situacao_hoje')); }).then(function(r) {
+          ausAutoBusy = false; ausAutoTs = Date.now();
+          if (r && !r.error && Array.isArray(r.data)) { var antes = JSON.stringify(ausAuto); ausAuto = r.data; if (antes !== JSON.stringify(ausAuto)) { try { renderEquipePainel(); } catch (e) {} } }
+        }).catch(function() { ausAutoBusy = false; ausAutoTs = Date.now(); });
+      }
+      function ausHoje(t) {
+        var h = getTodayISO(), m = ausenciasTec.filter(function(a) { return a.tec === t && a.ini <= h && a.fim >= h; })[0];
+        if (m) return m;
+        var x = ausAuto.filter(function(a) { return a.tecnico === t; })[0];
+        return x ? { tec: t, tipo: x.tipo, obs: x.obs || '', ini: h, fim: h, auto: true } : null;
+      }
       function splitTec(x) { return String(x || '').split(/\s*,\s*|\s+e\s+/).map(function(n) { return n.trim(); }).filter(Boolean); }
       function recente(iso) { var df = getDiffDays(iso); return df <= 0 && df >= -7; }
       function loadData() {
@@ -5497,12 +5512,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var el = document.getElementById('painel-equipe');
         if (!el) return;
         document.body.classList.toggle('painel-vis-eq', painelVisao === 'eq');
+        carregarAusAuto();
         var eq = resumoEquipe().filter(function(e) { return !/externo/i.test(e.tec); });
         var ausentes = eq.filter(function(e) { return e.aus; });
         var ociosos = eq.filter(function(e) { return e.estado !== 'ausente' && e.estado === 'sem' || e.estado === 'livre' || e.estado === 'atrasada'; });
         var cor = { ocupado: '#fff7ed;border-color:#fdba74', terminou: '#f0fdf4;border-color:#86efac', livre: '#fef2f2;border-color:#fca5a5', atrasada: '#fef2f2;border-color:#f87171', sem: '#fef2f2;border-color:#ef4444', ausente: '#eef2ff;border-color:#a5b4fc' };
         var txt = function(e) {
-          if (e.estado === 'ausente') return '🏖 ' + escapeHtml(e.aus.tipo) + ' hoje' + (e.aus.obs ? ' — ' + escapeHtml(e.aus.obs) : '') + (e.aus.fim !== e.aus.ini ? ' (até ' + formatDateBR(e.aus.fim) + ')' : '');
+          if (e.estado === 'ausente') return (/falta/i.test(e.aus.tipo) && !/abon/i.test(e.aus.tipo) ? '⛔ ' : '🏖 ') + escapeHtml(e.aus.tipo) + ' hoje' + (e.aus.obs ? ' — ' + escapeHtml(e.aus.obs) : '') + (e.aus.fim !== e.aus.ini ? ' (até ' + formatDateBR(e.aus.fim) + ')' : '');
           if (e.estado === 'ocupado') return '🔧 ' + (e.hoje + e.feitas) + ' hoje' + (e.feitas ? ' • ✔ ' + e.feitas + ' concluída(s)' : '') + ' • ⏳ ' + e.hoje + ' em andamento' + (e.atrasadas ? ' • ⚠ ' + e.atrasadas + ' atrasada(s)' : '');
           if (e.estado === 'terminou') return '✔ Fez ' + e.feitas + ' hoje — sem mais pendências';
           if (e.estado === 'atrasada') return '⚠ Nada para hoje • só ' + e.atrasadas + ' atrasada(s)' + (e.feitas ? ' • ✔ ' + e.feitas + ' feita(s)' : '');
@@ -5526,14 +5542,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var totFe = eq.reduce(function(a, e) { return a + e.feitas; }, 0);
         el.innerHTML = '<div class="eq-bar no-print">' + seg + '<div class="eq-title">👥 Equipe hoje' +
           (painelVisao === 'eq' ? ' <span class="eq-tot">✔ ' + totFe + ' feita(s) hoje no total</span>' : '') +
-          (ausentes.length ? ' <span class="eq-alerta" style="background:#eef2ff;color:#3730a3">🏖 Ausentes hoje: ' + ausentes.map(function(e) { return escapeHtml(e.tec) + ' (' + escapeHtml(e.aus.tipo) + ')'; }).join(', ') + '</span>' : '') +
+          (ausentes.length ? ' <span class="eq-alerta" style="background:#eef2ff;color:#3730a3">🏖 Fora hoje: ' + ausentes.map(function(e) { return escapeHtml(e.tec) + ' (' + escapeHtml(e.aus.tipo) + ')'; }).join(', ') + '</span>' : '') +
           (ociosos.length ? ' <span class="eq-alerta">⚠ Sem demanda para hoje: ' + ociosos.map(function(e) { return escapeHtml(e.tec) + (e.estado === 'atrasada' ? ' (só atrasadas)' : ''); }).join(', ') + '</span>' : '') + '</div>' +
           '<div class="eq-grid' + (painelVisao === 'eq' ? ' eq-grande' : '') + '">' + eq.slice().sort(function(a, b) {
             if (painelVisao !== 'eq') return 0;
             var o = { sem: 0, livre: 1, atrasada: 1, ocupado: 2, terminou: 3, ausente: 4 };
             return o[a.estado] - o[b.estado] || a.tec.localeCompare(b.tec, 'pt-BR');
           }).map(function(e) {
-            return '<div class="eq-card" style="background:' + cor[e.estado] + ';"><b>' + escapeHtml(e.tec) + '</b><span>' + txt(e) + '</span>' + detalhe(e) + '<button type="button" class="no-print" style="margin-top:3px;border:0;background:none;color:#4f46e5;cursor:pointer;font-size:0.72rem;text-align:left;padding:0" data-action="aus-abrir" data-t="' + escapeHtml(e.tec) + '">🏖 ausência/folga/atestado</button></div>';
+            return '<div class="eq-card" style="background:' + cor[e.estado] + ';"><b>' + escapeHtml(e.tec) + '</b><span>' + txt(e) + '</span>' + detalhe(e) + '</div>';
           }).join('') + '</div></div>';
       }
 
@@ -15559,7 +15575,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             var restrito = SETORES.fRestrito(k, perms);
             h += '<div class="perm-group"><h5>' + F[k].t + ' — o que pode usar dentro do setor</h5>' + F[k].f.map(function(x) {
               var chave = 'f_' + k + '_' + x[0];
-              return '<label class="perm-item"><input type="checkbox" data-fperm="' + chave + '" data-fset="' + k + '" data-prefixo="' + prefixo + '"' + ((!restrito || perms[chave] === true) ? ' checked' : '') + '> ' + escapeHtml(x[1]) + '</label>';
+              return '<label class="perm-item"><input type="checkbox" data-fperm="' + chave + '" data-fset="' + k + '" data-prefixo="' + prefixo + '"' + ((perms['setor_' + k] === true && (!restrito || perms[chave] === true)) ? ' checked' : '') + '> ' + escapeHtml(x[1]) + '</label>';
             }).join('') + '</div>';
           });
           return '<div class="perm-sub-aviso" style="font-size:.78rem;color:#64748b;margin:.4rem 0">Dentro de cada setor marcado acima, escolha quais telas a pessoa enxerga. Tudo marcado = setor completo. <b>Atenção:</b> isto esconde as telas no sistema; o acesso aos dados no banco continua sendo por setor.</div>' + h;
@@ -15590,11 +15606,32 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         return out;
       }
 
+      // Os acessos são 1 a 1: só dá para marcar o que está dentro de um setor já marcado.
+      function atualizarDep(prefixo) {
+        var selp = document.getElementById(prefixo === 'novo' ? 'usr-papel' : 'ed-papel'), adm = !!selp && selp.value === 'admin';
+        function setor(k) { var c = document.querySelector('input[data-prefixo="' + prefixo + '"][data-perm="setor_' + k + '"]'); return !!c && c.checked; }
+        var demDep = PERMISSOES.filter(function(p) { return p.g === 'abas' || p.g === 'acoes'; }).map(function(p) { return p.k; });
+        document.querySelectorAll('input[data-prefixo="' + prefixo + '"]').forEach(function(i) {
+          var pk = i.getAttribute('data-perm'), fs = i.getAttribute('data-fset'), on = null;
+          if (fs) on = setor(fs);
+          else if (pk && demDep.indexOf(pk) >= 0) on = setor('demandas');
+          else if (pk === 'lembrete_ponto') on = adm || setor('rh');
+          if (on === null) return;
+          i.disabled = !on; if (!on) i.checked = false;
+          if (i.parentNode) i.parentNode.style.opacity = on ? '' : '.45';
+        });
+      }
+      document.addEventListener('change', function(ev) {
+        var t = ev.target; if (!t || !t.getAttribute) return;
+        var pk = t.getAttribute('data-perm'); if (pk && pk.indexOf('setor_') === 0) atualizarDep(t.getAttribute('data-prefixo'));
+      });
+
       function alternarPapel(prefixo, papel) {
         var box = document.getElementById(prefixo + '-perms');
         var nota = document.getElementById(prefixo + '-admin-note');
         if (box) box.style.display = papel === 'admin' ? 'none' : '';
         if (nota) nota.style.display = papel === 'admin' ? 'block' : 'none';
+        atualizarDep(prefixo);
       }
 
       function resumoPermissoes(u) {
@@ -15662,7 +15699,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         desenharLinks();
         var wrap = document.getElementById('usr-perms-wrap');
         if (wrap && !wrap.innerHTML) {
-          wrap.innerHTML = htmlPermissoes('novo', PERMISSOES_PADRAO);
+          wrap.innerHTML = htmlPermissoes('novo', { setor_demandas: false });
           alternarPapel('novo', document.getElementById('usr-papel').value);
         }
         renderUsuarios();
@@ -15780,6 +15817,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             document.getElementById('usr-nome').value = '';
             document.getElementById('usr-email').value = '';
             document.getElementById('usr-senha').value = '123456';
+            var w2 = document.getElementById('usr-perms-wrap'); if (w2) { w2.innerHTML = htmlPermissoes('novo', { setor_demandas: false }); alternarPapel('novo', document.getElementById('usr-papel').value); }
             renderUsuarios();
           }).catch(function(err) {
             alert(err.message);
