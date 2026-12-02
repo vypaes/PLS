@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v108 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v109 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -15744,7 +15744,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             if (r.error && r.error.context && typeof r.error.context.json === 'function') return r.error.context.json().then(function(j) { go('❌ ' + ((j && j.erro) || r.error.message)); }, function() { go('❌ ' + r.error.message); });
             if (r.error) return go('❌ ' + r.error.message); if (r.data && r.data.erro) return go('❌ ' + r.data.erro);
             var d = r.data; if (!d || !d.pagamento) return go('❌ Resposta inesperada da integração.'); var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
-            abrirModal('O que seria enviado ao GestãoClick', '<div style="font-size:.85rem;margin-bottom:.5rem">Pagamento do valor cheio do recibo (<b>' + brl(d.pagamento.valor) + '</b>)' + (d.recebimento ? ' + recebimento dos descontos (<b>' + brl(d.recebimento.valor) + '</b>) como adiantamento de salário. Líquido realmente pago: <b>' + brl(d.liquido_pago) + '</b>.' : '. Sem descontos.') + '</div><div class="sx-muted">1) PAGAMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.pagamento, null, 1)) + '</pre>' + (d.recebimento ? '<div class="sx-muted">2) RECEBIMENTO (descontos)</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.recebimento, null, 1)) + '</pre>' : '') + '<div class="sx-muted">Teste: nada foi enviado.</div>', 'Fechar', function() {});
+            abrirModal('O que seria enviado ao GestãoClick', '<div style="font-size:.85rem;margin-bottom:.5rem">Pagamento do valor cheio do recibo (<b>' + brl(d.pagamento.valor) + '</b>)' + (d.recebimento ? ' + recebimento dos descontos (<b>' + brl(d.recebimento.valor) + '</b>) como adiantamento de salário. Líquido realmente pago: <b>' + brl(d.liquido_pago) + '</b>.' : '. Sem descontos.') + '</div><div style="font-size:.85rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:8px;background:' + (d.pessoa_gc ? '#dcfce7' : '#fee2e2') + '">' + (d.pessoa_gc ? '✔ Achei no GestãoClick (' + escapeHtml(d.tipo_pessoa) + '): <b>' + escapeHtml(d.pessoa_gc.nome) + '</b>' : '⚠ Não achei “' + escapeHtml(d.procurado_como || '') + '” no cadastro de ' + escapeHtml(d.tipo_pessoa || '') + 's do GestãoClick — o envio exige o mesmo nome lá.') + '</div><div class="sx-muted">1) PAGAMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.pagamento, null, 1)) + '</pre>' + (d.recebimento ? '<div class="sx-muted">2) RECEBIMENTO (descontos)</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.recebimento, null, 1)) + '</pre>' : '') + '<div class="sx-muted">Teste: nada foi enviado.</div>', 'Fechar', function() {});
           });
         }
       });
