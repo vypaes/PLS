@@ -2423,7 +2423,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     }
 
     /* ===== Manutenção (v39) ===== */
-    body.setor-manutencao #setor-manutencao, body.setor-clientes #setor-clientes { display: block; }
+    body.setor-manutencao #setor-manutencao, body.setor-clientes #setor-clientes, body.setor-relatorios #setor-relatorios { display: block; }
+    .rel-ex { display: inline-block; margin: 0 .35rem .35rem 0; padding: .25rem .65rem; border: 1px solid #cbd5e1; border-radius: 999px; background: #f8fafc; font-size: .8rem; cursor: pointer; }
+    .rel-ex:hover { background: #e2e8f0; } #rel-res .table-pls td, #rel-res .table-pls th { white-space: nowrap; } #rel-res .table-container { max-height: 65vh; overflow: auto; }
     #setor-manutencao .form-grid .form-group.full-width { grid-column: 1 / -1; }
     #setor-manutencao textarea.form-control { resize: vertical; line-height: 1.4; }
     #setor-manutencao .sx-acoes { white-space: nowrap; }
@@ -2628,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v113 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v114 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3554,6 +3556,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     <section id="setor-comercial" class="setor-sec"></section>
     <section id="setor-manutencao" class="setor-sec"></section>
     <section id="setor-clientes" class="setor-sec"></section>
+    <section id="setor-relatorios" class="setor-sec"></section>
     <div id="setor-nenhum"><h3>Sem acesso a nenhum setor</h3><p>Fale com o administrador para liberar o seu acesso.</p></div>
   </main>
   <div id="rh-print-area"></div>
@@ -7612,6 +7615,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           { k: 'comercial', t: 'Comercial', ic: '💼' },
           { k: 'manutencao', t: 'Manutenção', ic: '🔧' },
           { k: 'clientes', t: 'Clientes', ic: '🏢' },
+          { k: 'relatorios', t: 'Relatórios', ic: '📊' },
           { k: 'gerencial', t: 'Gerencial', ic: '⚙' }
         ];
         var setorAtual = 'demandas';
@@ -7678,7 +7682,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       })();
       function permitido(k) {
           if (!perfilAtual || !DEF.some(function(x) { return x.k === k; })) return false;
-          if (k === 'gerencial') return ehAdmin();
+          if (k === 'gerencial' || k === 'relatorios') return ehAdmin();
           if (ehAdmin()) return true;
           var p = perfilAtual.permissoes || {};
           return k === 'demandas' ? p.setor_demandas !== false : p['setor_' + k] === true;
@@ -7739,7 +7743,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function setSetor(k, sub) {
           if (!permitido(k)) { var l = setoresPermitidos(); k = l.length ? l[0].k : null; }
           var b = document.body;
-          b.classList.remove('setor-demandas', 'setor-frota', 'setor-parceiros', 'setor-locacoes', 'setor-rh', 'setor-comercial', 'setor-manutencao', 'setor-clientes', 'setor-gerencial', 'setor-fora', 'setor-nenhum');
+          b.classList.remove('setor-demandas', 'setor-frota', 'setor-parceiros', 'setor-locacoes', 'setor-rh', 'setor-comercial', 'setor-manutencao', 'setor-clientes', 'setor-relatorios', 'setor-gerencial', 'setor-fora', 'setor-nenhum');
           if (!k) { b.classList.add('setor-nenhum', 'setor-fora'); setorAtual = null; desenharRail(); return; }
           setorAtual = k;
           b.classList.add('setor-' + k);
@@ -7755,6 +7759,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           else if (k === 'comercial') { entrarCom(); }
           else if (k === 'manutencao') { entrarMan(); }
           else if (k === 'clientes') { entrarCli(); }
+          else if (k === 'relatorios') { entrarRel(); }
           else if (k === 'gerencial') { try { switchTab('config'); } catch (e) { console.error(e); } }
           else { try { if (activeTab === 'config') activeTab = 'lancamentos'; switchTab(activeTab); } catch (e) {} }
           desenharRail();
@@ -9088,8 +9093,6 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (inss > 0) it.push({ cod: 903, desc: 'INSS Folha', ref: null, venc: 0, dsc: inss });
           if (ir.imposto > 0) it.push({ cod: 904, desc: 'IRRF Folha', ref: null, venc: 0, dsc: ir.imposto });
           it = it.filter(function(x) { return x.venc > 0; }).concat(it.filter(function(x) { return !(x.venc > 0); }));
-          var liq = totais(it).l, cents = r2(liq - Math.floor(liq));
-          if (cents > 0.004) it.push({ cod: 610, desc: 'Arredondamento', ref: null, venc: 0, dsc: cents });
           return { itens: it, bases: { salario: base, inss: bInss, difInss: 0, fgts: bInss, fgtsMes: r2(bInss * 0.08), difFgts: 0, irrf: ir.base, aliq: ir.aliq } };
         }
         function matriculaDe(c) {
@@ -9177,7 +9180,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             if (s && s.pago) sit = '<span class="sx-pill sx-ok">Pago ' + fd(s.data_pagamento) + '</span>';
             else if (s) sit = '<span class="sx-pill sx-hoje">Gerado</span>' + (Math.abs(Number(s.liquido) - t.l) > 0.009 ? ' <span class="sx-pill sx-atraso" title="Os lançamentos mudaram depois de gerar">alterado</span>' : '');
             else sit = '<span class="sx-pill sx-espera">Não gerado</span>';
-            if (arqDe('colaborador', c.id).some(function(a) { return a.categoria === 'recibo' && a.competencia === R.comp; })) sit += ' <span class="sx-pill sx-ok">assinado ✔</span>';
+            var _as = arqDe('colaborador', c.id).filter(function(a) { return a.categoria === 'recibo' && a.competencia === R.comp && !/13|rescis|recis|f[eé]rias/i.test(a.descricao || ''); });
+            if (_as.length) sit += ' <button type="button" class="sx-pill sx-ok" style="border:0;cursor:pointer" data-sx="rh-pasta" data-ent="colaborador" data-id="' + c.id + '" data-cat="recibo" data-comp="' + R.comp + '" title="' + esc(_as.map(function(a) { return a.descricao || a.nome_arquivo; }).join(' · ')) + ' — clique para ver ou excluir o arquivo">assinado ✔</button>';
             return '<tr><td style="text-align:center"><input type="checkbox" class="sx-chk" data-sx="rh-r-sel" data-id="' + c.id + '"' + (R.sel[c.id] ? ' checked' : '') + '></td>' +
               '<td><b>' + esc(c.nome) + '</b>' + ' <span class="sx-pill sx-ok">CLT</span>' + (R.over[c.id + '|' + R.comp] ? ' <span class="sx-pill sx-hoje">ajustado</span>' : '') + '</td><td>' + esc((empPorId(c.empresa_id) || {}).nome ? empPorId(c.empresa_id).nome.split(' ').slice(0, 2).join(' ') : '— sem empresa —') + '</td>' +
               '<td style="text-align:right">' + brl(t.v) + '</td><td style="text-align:right;color:var(--pls-red)">' + brl(t.d) + '</td><td style="text-align:right;font-weight:800">' + brl(t.l) + '</td><td>' + sit + '</td>' +
@@ -9752,7 +9756,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // =================================================================
         function prestPorId(id) { return R.prest.filter(function(p) { return p.id === id; })[0]; }
         function prestAtivo(p) { return !p.fim || p.fim >= hoje(); }
-        function pjElegiveis() { var ant = R.rEmpresa; return R.prest.filter(function(p) { return (prestAtivo(p) || pjPag(p.id, R.comp)) && (!ant || p.empresa_id === ant) && (!p.inicio || p.inicio.slice(0, 7) <= R.comp); }); }
+        function pjElegiveis() { var ant = R.rEmpresa; return R.prest.filter(function(p) { return !ehSemanal(p) && (prestAtivo(p) || pjPag(p.id, R.comp)) && (!ant || p.empresa_id === ant) && (!p.inicio || p.inicio.slice(0, 7) <= R.comp); }); }
         function pjPag(pid, comp) { return R.pjpag.filter(function(x) { return x.prestador_id === pid && x.competencia === comp; })[0]; }
         function pjTotal(itens) { var t = 0; itens.forEach(function(i) { var v = Number(i.qtd || 0) * Number(i.unit || 0); t += i.d ? -v : v; }); return r2(t); }
         function pjLancItens(pid, comp) {
@@ -9771,12 +9775,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (Number(p.valor_mensal) > 0) return pjCompor(p.valor_mensal);
           return (p.servicos || []).filter(function(s) { return s.recorrente; }).map(function(s) { return { desc: s.desc, qtd: 1, unit: Number(s.valor || 0) }; });
         }
-        var FORMAS = [{ v: 'mensal', t: 'Mensal (valor fixo)' }, { v: 'por_servico', t: 'Por serviço' }, { v: 'diaria', t: 'Por diária' }];
+        var FORMAS = [{ v: 'mensal', t: 'Mensal (valor fixo)' }, { v: 'por_servico', t: 'Por serviço' }, { v: 'diaria', t: 'Por diária' }, { v: 'semanal', t: 'Semanal (valor mensal ÷ 4, toda semana)' }];
 
         function renderPj() {
           $('rh-pj-mes').textContent = nomeMes(R.compPj);
           var ativos = R.prest.filter(prestAtivo), aPagar = 0, nfPend = 0, pagos = 0;
-          var linhas = R.prest.filter(function(p) { return prestAtivo(p) || pjPag(p.id, R.compPj); }).map(function(p) {
+          var linhas = R.prest.filter(function(p) { return !ehSemanal(p) && (prestAtivo(p) || pjPag(p.id, R.compPj)); }).map(function(p) {
             var g = pjPag(p.id, R.compPj), sit, nf = '—', val = '—', acoes = '';
             var base = btnPasta('prestador', p.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-pj-editar" data-id="' + p.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="p" data-id="' + p.id + '" title="Mudar de PJ para CLT">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-pj-excluir" data-id="' + p.id + '">Excluir</button>';
             if (g) {
@@ -9856,7 +9860,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             .then(function() { renderRh(); showToast('Excluído.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
         function gerarPj(pid) {
-          var alvos = pid ? [prestPorId(pid)] : R.prest.filter(prestAtivo);
+          var alvos = pid ? [prestPorId(pid)] : R.prest.filter(function(p) { return prestAtivo(p) && !ehSemanal(p); });
           var rows = alvos.filter(function(p) { return p && !pjPag(p.id, R.compPj); }).map(function(p) {
             var it = pjItensPadrao(p).concat(pjLancItens(p.id, R.compPj)); return { prestador_id: p.id, competencia: R.compPj, itens: it, total: pjTotal(it) };
           });
@@ -9964,13 +9968,17 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var DIA = { fim: '', dow: 5, bat: [], key: '' };
         try { var _dw = localStorage.getItem('pls-dia-dow'); if (_dw !== null && _dw !== '') DIA.dow = parseInt(_dw, 10); } catch (e) {}
         function ehDiarista(p) { return !!p && p.forma === 'diaria'; }
+        function ehSemanal(p) { return !!p && p.forma === 'semanal'; }
+        function semVal(p) { return r2(Number(p.valor_mensal || 0) / 4); }
+        function semCinco(fim) { return Math.ceil(Number(String(fim).slice(8)) / 7) > 4; } // só as 4 primeiras semanas do mês são pagas
+        function valDia(p) { return ehSemanal(p) ? semVal(p) : Number(p.valor_diaria || 0); }
         function diaFimPadrao() { var h = hoje(); return isoAdd(h, (DIA.dow - dowIso(h) + 7) % 7); }
         function diaPag(pid, fim) { return (R.diapag || []).filter(function(g) { return g.prestador_id === pid && g.fim === fim; })[0]; }
         // início do período: dia seguinte ao último fechamento pago/gerado; sem fechamento anterior, os 7 dias que terminam na data escolhida
         function diaPrev(pid) { return (R.diapag || []).filter(function(g) { return g.prestador_id === pid && g.fim < DIA.fim; }).sort(function(x, y) { return y.fim.localeCompare(x.fim); })[0]; }
         function diaIni(p) { var g = diaPag(p.id, DIA.fim); if (g) return g.ini; var pv = diaPrev(p.id); return pv ? isoAdd(pv.fim, 1) : isoAdd(DIA.fim, -6); }
         function diaDias(pid, ini, fim) { var s = {}; DIA.bat.forEach(function(b) { if (b.prestador_id === pid && (!ini || b.dia >= ini) && (!fim || b.dia <= fim)) s[b.dia] = 1; }); return Object.keys(s).sort(); }
-        function diaLista() { return R.prest.filter(function(p) { return ehDiarista(p) && (!p.inicio || p.inicio <= DIA.fim) && (!p.fim || p.fim >= diaIni(p)); }); }
+        function diaLista() { return R.prest.filter(function(p) { return (ehDiarista(p) || ehSemanal(p)) && (!p.inicio || p.inicio <= DIA.fim) && (!p.fim || p.fim >= diaIni(p)); }); }
         function diaCarregar() {
           var key = DIA.fim;
           return chk(sb.from('rh_ponto').select('prestador_id,dia').gte('dia', isoAdd(DIA.fim, -75)).lte('dia', DIA.fim)).then(function(r) { DIA.bat = (r.data || []).filter(function(b) { return b.prestador_id; }); DIA.key = key; });
@@ -9984,18 +9992,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var lista = diaLista(), nDias = 0, aPagar = 0, pagos = 0, semG = 0;
           var linhas = lista.map(function(p) {
             var ini = diaIni(p), g = diaPag(p.id, DIA.fim), pv = diaPrev(p.id), dias = diaDias(p.id, ini, DIA.fim), n = g ? Number(g.dias) : dias.length, v = g ? Number(g.valor_diaria) : Number(p.valor_diaria || 0);
+            var sem = ehSemanal(p), cinco = sem && semCinco(DIA.fim); if (sem) { dias = []; if (!g) { n = cinco ? 0 : 1; v = semVal(p); } }
             var tot = g ? Number(g.total) : diaTotal(n, v, []), sit, ac, per = ini > DIA.fim;
             if (per) { dias = []; n = 0; tot = 0; }
             nDias += n;
             var lemb = pv ? '<br><span class="sx-muted">Último fechamento: até <b>' + fd(pv.fim) + '</b>' + (pv.pago ? ' (pago)' : '') + ' → este período começa em <b>' + fd(ini) + '</b></span>' : '<br><span class="sx-muted">Sem fechamento anterior · período de ' + fd(ini) + '</span>';
             var chips = dias.length ? dias.map(function(d) { return '<span class="sx-pill sx-ok">' + DOWN[dowIso(d)] + ' ' + d.slice(8) + '/' + d.slice(5, 7) + '</span>'; }).join(' ') : '<span class="sx-muted">' + (per ? 'já fechado até ' + fd(pv.fim) : 'nenhuma batida no período') + '</span>';
+            if (sem) chips = '<span class="sx-pill sx-ok">Semanal fixo: ¼ de ' + brl(p.valor_mensal) + '</span>' + (cinco ? ' <span class="sx-muted">5ª semana do mês — não paga</span>' : '');
             if (g) {
               if (g.pago) { pagos += tot; sit = '<span class="sx-pill sx-ok">Pago ' + fd(g.data_pagamento) + '</span>'; } else { aPagar += tot; sit = '<span class="sx-pill sx-hoje">A pagar</span>'; }
-              var mudou = Number(g.dias_ponto) !== dias.length;
+              var mudou = !sem && Number(g.dias_ponto) !== dias.length;
               if (mudou) sit += '<br><span class="sx-pill sx-atraso" title="O ponto do período mudou depois de gerado.">ponto mudou (' + dias.length + ' dia(s))</span>';
               ac = (mudou && !g.pago ? '<button type="button" class="btn-pls-primary" data-sx="dia-atualizar" data-id="' + g.id + '">↻ Atualizar pelo ponto</button> ' : '') + '<button type="button" class="btn-pls-secondary" data-sx="dia-ajustar" data-id="' + g.id + '">Ajustar</button> <button type="button" class="btn-pls-secondary" data-sx="dia-imprimir" data-id="' + g.id + '">🖨 Recibo</button> <button type="button" class="btn-pls-secondary" data-sx="dia-pago" data-id="' + g.id + '" data-v="' + (g.pago ? 0 : 1) + '">' + (g.pago ? 'Desfazer pago' : 'Marcar pago') + '</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="dia-desfazer" data-id="' + g.id + '" title="Apaga este pagamento para gerar de novo">✕</button>';
             } else if (per) {
               sit = '<span class="sx-pill sx-ok">Fechado</span>'; ac = '';
+            } else if (cinco) {
+              sit = '<span class="sx-pill sx-ok">5ª semana — não paga</span>'; ac = '';
             } else {
               if (!(v > 0)) semG++; else aPagar += tot;
               sit = '<span class="sx-pill sx-espera">Não gerado</span>';
@@ -10008,10 +10020,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function diaGerar(pid) {
           var alvo = diaLista().filter(function(p) { return (!pid || p.id === pid) && !diaPag(p.id, DIA.fim) && diaIni(p) <= DIA.fim; });
-          var semV = alvo.filter(function(p) { return !(Number(p.valor_diaria) > 0); });
-          if (semV.length) { showToast('Informe o valor da diária de: ' + semV.map(function(p) { return p.nome.split(' ')[0]; }).join(', ') + ' (botão Cadastro).', 5000); alvo = alvo.filter(function(p) { return Number(p.valor_diaria) > 0; }); }
+          alvo = alvo.filter(function(p) { return !(ehSemanal(p) && semCinco(DIA.fim)); });
+          var semV = alvo.filter(function(p) { return !(valDia(p) > 0); });
+          if (semV.length) { showToast('Informe o valor da diária de: ' + semV.map(function(p) { return p.nome.split(' ')[0]; }).join(', ') + ' (botão Cadastro).', 5000); alvo = alvo.filter(function(p) { return valDia(p) > 0; }); }
           if (!alvo.length) { if (!semV.length) showToast('Nada a gerar nesta semana.'); return; }
-          var rows = alvo.map(function(p) { var ini = diaIni(p), n = diaDias(p.id, ini, DIA.fim).length, v = Number(p.valor_diaria); return { prestador_id: p.id, ini: ini, fim: DIA.fim, dias_ponto: n, dias: n, valor_diaria: v, ajustes: [], total: r2(n * v) }; });
+          var rows = alvo.map(function(p) { var ini = diaIni(p), sm = ehSemanal(p), n = sm ? 1 : diaDias(p.id, ini, DIA.fim).length, v = valDia(p); return { prestador_id: p.id, ini: ini, fim: DIA.fim, dias_ponto: sm ? 0 : n, dias: n, valor_diaria: v, ajustes: [], total: r2(n * v) }; });
           chk(sb.from('rh_diarista_pag').insert(rows).select()).then(carregarRh).then(function() { renderRh(); showToast(rows.length + ' pagamento(s) gerado(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
         function diaAtualizar(id, campos) {
@@ -12233,6 +12246,65 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<input id="mn-c-busca" class="form-control sx-w2" placeholder="Buscar cliente, CNPJ, contato ou telefone…"></div>' +
             '<p class="sx-muted" style="margin:0 0 0.6rem">Cadastro único: os mesmos clientes valem para Demandas, Locações, Comercial e Manutenção. O cliente só é cadastrado aqui.</p>' +
             '<div id="cl-kpis" class="kpi-grid"></div><div class="table-container" id="mn-clientes"></div>';
+        }
+        // ---------- setor Relatórios (pergunta em português → relatório) ----------
+        var REL = { ult: null };
+        function relFmt(v) {
+          if (v == null) return '';
+          if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
+          if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          if (typeof v === 'object') return JSON.stringify(v);
+          var t = String(v), m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/);
+          if (m && (t.length === 10 || m[4])) return m[3] + '/' + m[2] + '/' + m[1] + (m[4] && m[4] !== '00:00' ? ' ' + m[4] : '');
+          return t;
+        }
+        function montarRel() {
+          var el = $('setor-relatorios'); if (!el || el.getAttribute('data-ok')) return;
+          el.setAttribute('data-ok', '1');
+          var exs = ['Quantidade de horas extras da Ruth em novembro', 'Total de descontos (vales) de cada colaborador em novembro', 'Quanto foi pago de 13º salário e para quem', 'Faltas e atestados por colaborador neste ano', 'Folha de pagamento por mês (vencimentos, descontos e líquido)'];
+          el.innerHTML = '<p class="sx-muted" style="margin:0 0 .6rem">Escreva o que você quer saber, do jeito que falaria. O sistema consulta o banco de dados (só leitura) e monta a tabela, que dá para baixar em planilha ou imprimir.</p>' +
+            '<div class="form-group full-width"><textarea id="rel-q" class="form-control" rows="3" placeholder="ex.: Me informe a quantidade de desconto que o Carlos teve no mês de novembro"></textarea></div>' +
+            '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" id="rel-go">📊 Gerar relatório</button></div>' +
+            '<div style="margin:.4rem 0 .8rem"><span class="sx-muted">Exemplos: </span>' + exs.map(function(x) { return '<span class="rel-ex" data-rel="ex">' + esc(x) + '</span>'; }).join('') + '</div><div id="rel-res"></div>';
+          el.addEventListener('click', function(e) {
+            var t = e.target.closest && e.target.closest('[data-rel],#rel-go'); if (!t) return;
+            if (t.getAttribute('data-rel') === 'ex') { $('rel-q').value = t.textContent; $('rel-q').focus(); return; }
+            if (t.id === 'rel-go') return relGerar();
+            var a = t.getAttribute('data-rel');
+            if (a === 'csv') relCsv(); else if (a === 'imp') relImprimir();
+          });
+          $('rel-q').addEventListener('keydown', function(e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) relGerar(); });
+        }
+        function entrarRel() { montarRel(); }
+        function relGerar() {
+          var q = $('rel-q').value.trim(), out = $('rel-res'), btn = $('rel-go');
+          if (!q) { showToast('Escreva a pergunta.'); return; }
+          btn.disabled = true; btn.textContent = '⏳ Montando o relatório…'; out.innerHTML = '';
+          var fim = function() { btn.disabled = false; btn.textContent = '📊 Gerar relatório'; };
+          var erro = function(m) { out.innerHTML = '<div class="sx-dica" style="background:#fee2e2">❌ ' + esc(m) + '</div>'; fim(); };
+          sb.functions.invoke('relatorios', { body: { pergunta: q } }).then(function(r) {
+            if (r.error && r.error.context && typeof r.error.context.json === 'function') return r.error.context.json().then(function(j) { erro((j && j.erro) || r.error.message); }, function() { erro(r.error.message); });
+            if (r.error) return erro(r.error.message); if (r.data && r.data.erro) return erro(r.data.erro);
+            var d = r.data; REL.ult = d; fim();
+            var tabela = d.linhas && d.linhas.length ? '<div class="table-container"><table class="table-pls"><thead><tr>' + d.colunas.map(function(c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+              d.linhas.map(function(l) { return '<tr>' + d.colunas.map(function(c) { var v = l[c]; return '<td' + (typeof v === 'number' ? ' style="text-align:right"' : '') + '>' + esc(relFmt(v)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<div class="sx-dic">Nenhum registro encontrado para essa pergunta.</div>';
+            out.innerHTML = '<div class="sx-sec">' + esc(d.titulo || 'Relatório') + ' <span class="sx-muted">(' + (d.linhas || []).length + ' linha(s))</span></div>' + (d.explicacao ? '<div class="sx-muted" style="margin-bottom:.5rem">' + esc(d.explicacao) + '</div>' : '') +
+              ((d.linhas || []).length ? '<div class="sx-toolbar"><button type="button" class="btn-pls-secondary" data-rel="csv">⬇ Baixar planilha (CSV)</button><button type="button" class="btn-pls-secondary" data-rel="imp">🖨 Imprimir</button></div>' : '') + tabela +
+              (d.sql ? '<details style="margin-top:.6rem"><summary class="sx-muted" style="cursor:pointer">Ver a consulta usada</summary><pre style="white-space:pre-wrap;font-size:.78rem">' + esc(d.sql) + '</pre></details>' : '');
+          }).catch(function(e) { erro(e.message || String(e)); });
+        }
+        function relCsv() {
+          var d = REL.ult; if (!d || !d.linhas) return;
+          var cel = function(v) { var t = relFmt(v); return /[";\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+          var csv = '﻿' + d.colunas.map(cel).join(';') + '\n' + d.linhas.map(function(l) { return d.colunas.map(function(c) { return cel(l[c]); }).join(';'); }).join('\n');
+          var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = String(d.titulo || 'relatorio').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase() + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+        }
+        function relImprimir() {
+          var d = REL.ult; if (!d || !d.linhas) return;
+          var w = window.open('', '_blank'); if (!w) { showToast('Libere pop-ups para imprimir.', 4000); return; }
+          w.document.write('<html><head><title>' + esc(d.titulo) + '</title><style>body{font-family:Arial,sans-serif;font-size:11pt;margin:12mm}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:2px 6px;font-size:10pt}th{background:#e5e5e5}td.n{text-align:right}</style></head><body><h2>' + esc(d.titulo) + '</h2><p>' + esc(d.explicacao || '') + '</p><table><thead><tr>' + d.colunas.map(function(c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+            d.linhas.map(function(l) { return '<tr>' + d.colunas.map(function(c) { return '<td' + (typeof l[c] === 'number' ? ' class="n"' : '') + '>' + esc(relFmt(l[c])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');
+          w.document.close();
         }
         function entrarCli() {
           montarCli(); renderClientesMan();
