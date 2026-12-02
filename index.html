@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v111 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v112 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3389,7 +3389,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       <div class="card-pls">
         <div class="card-header-title"><div><span>🔗 Links para enviar aos usuários</span></div></div>
         <div id="links-acesso"></div>
-        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Pagamentos do RH já pagos, ainda não enviados</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Por enquanto só o 13º. Destino: plano “Remuneração funcionários” · centro de custo Administrativo · Conta Integrada. </div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
+        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Pagamentos do RH já pagos, ainda não enviados</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Fila: 13º e vales novos. Destino: plano “Remuneração funcionários” · centro de custo Administrativo · Conta Integrada. </div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
       </div>
 
       <div class="card-pls">
@@ -9009,7 +9009,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="form-group"><label class="form-label">Valor (R$)' + (l ? '' : ' — total') + '</label><input id="rh-lm-valor" class="form-control" inputmode="decimal" value="' + (l ? numStr(l.valor) : '') + '"></div>' +
             '<div class="form-group"><label class="form-label">Cai no recibo de</label><input id="rh-lm-comp" type="month" class="form-control" value="' + (l ? l.competencia : R.compL) + '"></div>' +
             (l ? '' : '<div class="form-group"><label class="form-label">Parcelas</label><select id="rh-lm-parc" class="form-control">' + opts([1, 2, 3, 4, 5, 6, 8, 10, 12].map(function(n) { return { v: n, t: n === 1 ? 'À vista (1x)' : n + 'x' }; }), 1) + '</select></div>') +
-            '<div class="form-group"><label class="form-label">Data do fato</label><input id="rh-lm-data" type="date" class="form-control" value="' + (l ? (l.data || '') : hoje()) + '"></div>' +
+            '<div class="form-group"><label class="form-label">Data do vale / fato (vai para o GestãoClick)</label><input id="rh-lm-data" type="date" class="form-control" value="' + (l ? (l.data || '') : hoje()) + '"></div>' +
             '<div class="form-group full-width"><label class="form-label">Motivo / observação</label><input id="rh-lm-obs" class="form-control" placeholder="ex.: pagar aluguel" value="' + esc(l ? (l.obs || '') : '') + '"></div></div>', 'Salvar', function() {
             var cat = CAT[$('rh-lm-cat').value], colab = $('rh-lm-colab').value, valor = r2(parseValor($('rh-lm-valor').value));
             var comp = $('rh-lm-comp').value, desc = $('rh-lm-desc').value.trim() || cat.desc;
@@ -15724,31 +15724,37 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           out.textContent = l.join('\n');
         }).catch(function(e) { out.textContent = '❌ ' + (e.message || e); });
       });
-      var GC_TAB = { rh_decimo: '13º salário' }; // por enquanto só o 13º (o resto já foi lançado à mão no GestãoClick)
+      var GC_TAB = { rh_decimo: '13º salário', rh_lancamentos: 'Vale' }; // o que já existia foi lançado à mão (gc_id = manual): só entra o 13º e o que for criado daqui para frente
       document.addEventListener('click', function(ev) {
         var t = ev.target; if (!t || !t.getAttribute) return;
         if (t.id === 'gc-listar') {
           var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…';
-          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk(sb.from(k).select('*').eq('pago', true).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
+          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk((k === 'rh_lancamentos' ? sb.from(k).select('*').eq('categoria', 'vale').eq('natureza', 'desconto') : sb.from(k).select('*').eq('pago', true)).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
             var nm = {}; (r[1].data || []).concat(r[2].data || []).forEach(function(x) { nm[x.id] = x.nome; });
             var fora = {}; (r[1].data || []).forEach(function(x) { if (x.gestaoclick === false) fora[x.id] = 1; });
-            var l = [].concat(r[0]).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || '')); });
+            var l = [].concat(r[0]).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { return String(b.data_pagamento || b.data || '').localeCompare(String(a.data_pagamento || a.data || '')); });
             var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
-            el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Pago em</th><th>Valor</th><th></th></tr></thead><tbody>' + l.map(function(x) {
-              var v = x.liquido;
-              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + (x.data_pagamento ? String(x.data_pagamento).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td><button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">Ver o que seria enviado</button></td></tr>';
+            el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Data</th><th>Valor</th><th></th></tr></thead><tbody>' + l.map(function(x) {
+              var v = x._tab === 'rh_lancamentos' ? x.valor : x.liquido;
+              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + ((x.data_pagamento || x.data) ? String(x.data_pagamento || x.data).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td><button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">Ver o que seria enviado</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div style="color:#64748b">Nenhum pagamento pago pendente de envio.</div>';
           }).catch(function(e) { el.textContent = '❌ ' + (e.message || e); });
         }
         if (t.getAttribute('data-gc') === 'montar') {
           var tab = t.getAttribute('data-tab'), id = t.getAttribute('data-id');
+          var go = function(msg) { showToast(msg, 9000); };
           sb.functions.invoke('gestaoclick', { body: { acao: 'montar', tabela: tab, id: id } }).then(function(r) {
-            var go = function(msg) { showToast(msg, 9000); };
             if (r.error && r.error.context && typeof r.error.context.json === 'function') return r.error.context.json().then(function(j) { go('❌ ' + ((j && j.erro) || r.error.message)); }, function() { go('❌ ' + r.error.message); });
             if (r.error) return go('❌ ' + r.error.message); if (r.data && r.data.erro) return go('❌ ' + r.data.erro);
-            var d = r.data; if (!d || !d.pagamento) return go('❌ Resposta inesperada da integração.'); var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
-            abrirModal('O que seria enviado ao GestãoClick', '<div style="font-size:.85rem;margin-bottom:.5rem">Pagamento do valor cheio do recibo (<b>' + brl(d.pagamento.valor) + '</b>)' + (d.recebimento ? ' + recebimento dos descontos (<b>' + brl(d.recebimento.valor) + '</b>) como adiantamento de salário. Líquido realmente pago: <b>' + brl(d.liquido_pago) + '</b>.' : '. Sem descontos.') + '</div><div style="font-size:.85rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:8px;background:' + (d.pessoa_gc ? '#dcfce7' : '#fee2e2') + '">' + (d.pessoa_gc ? '✔ Achei no GestãoClick (' + escapeHtml(d.tipo_pessoa) + '): <b>' + escapeHtml(d.pessoa_gc.nome) + '</b>' : '⚠ Não achei “' + escapeHtml(d.procurado_como || '') + '” no cadastro de ' + escapeHtml(d.tipo_pessoa || '') + 's do GestãoClick — o envio exige o mesmo nome lá.') + '</div><div class="sx-muted">1) PAGAMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.pagamento, null, 1)) + '</pre>' + (d.recebimento ? '<div class="sx-muted">2) RECEBIMENTO (descontos)</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.recebimento, null, 1)) + '</pre>' : '') + '<div class="sx-muted">' + (d.pessoa_gc ? 'Ao clicar em “Enviar ao GestãoClick” os lançamentos acima são criados lá (já liquidados). Se este pagamento não estiver liberado para envio, o servidor recusa.' : 'Sem o cadastro da pessoa no GestãoClick o envio não é feito.') + '</div>', d.pessoa_gc ? 'Enviar ao GestãoClick' : 'Fechar', function() {
-              if (!d.pessoa_gc) return;
+            var d = r.data; if (!d || (!d.pagamento && !d.recebimento)) return go('❌ Resposta inesperada da integração.');
+            var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }, pode = d.pessoa_gc && !d.bloqueio;
+            var h = '<div style="font-size:.85rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:8px;background:' + (d.pessoa_gc ? '#dcfce7' : '#fee2e2') + '">' + (d.pessoa_gc ? '✔ Achei no GestãoClick (' + escapeHtml(d.tipo_pessoa) + '): <b>' + escapeHtml(d.pessoa_gc.nome) + '</b>' : '⚠ Não achei “' + escapeHtml(d.procurado_como || '') + '” no cadastro de ' + escapeHtml(d.tipo_pessoa || '') + 's do GestãoClick — o envio exige o mesmo nome lá.') + '</div>';
+            if (d.bloqueio) h += '<div style="font-size:.85rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:8px;background:#fef3c7">⚠ ' + escapeHtml(d.bloqueio) + '</div>';
+            if (d.pagamento) h += '<div style="font-size:.85rem;margin-bottom:.4rem">Pagamento: <b>' + brl(d.pagamento.valor) + '</b>' + (Number(d.adiantamento_13_ja_pago) > 0 ? ' (recibo de ' + brl(d.bruto) + ' menos ' + brl(d.adiantamento_13_ja_pago) + ' da 1ª parcela, já lançada à parte)' : '') + '</div><div class="sx-muted">PAGAMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.pagamento, null, 1)) + '</pre>';
+            if (d.recebimento) h += '<div style="font-size:.85rem;margin-bottom:.4rem">Recebimento (vale / desconto do colaborador): <b>' + brl(d.recebimento.valor) + '</b></div><div class="sx-muted">RECEBIMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.recebimento, null, 1)) + '</pre>';
+            h += '<div class="sx-muted">' + (pode ? 'Ao clicar em “Enviar ao GestãoClick” o lançamento é criado lá (já liquidado). Se não estiver liberado para envio, o servidor recusa.' : 'Não dá para enviar enquanto houver aviso acima.') + '</div>';
+            abrirModal('O que seria enviado ao GestãoClick', h, pode ? 'Enviar ao GestãoClick' : 'Fechar', function() {
+              if (!pode) return;
               return sb.functions.invoke('gestaoclick', { body: { acao: 'enviar', tabela: tab, id: id } }).then(function(r2) {
                 if (r2.error && r2.error.context && typeof r2.error.context.json === 'function') return r2.error.context.json().then(function(j) { throw new Error((j && j.erro) || r2.error.message); });
                 if (r2.error) throw new Error(r2.error.message); if (r2.data && r2.data.erro) throw new Error(r2.data.erro);
