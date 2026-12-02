@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v116 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v117 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8465,7 +8465,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var donos = {}; L.itens.forEach(function(i) { if (i.dono) donos[i.dono] = 1; });
           return '<div class="form-grid">' +
             '<div class="form-group full-width"><label class="form-label">Cliente' + (serv ? ' <span class="req-star">*</span>' : ' (vazio se estiver parado)') + '</label><input id="lo-m-cliente" class="form-control" list="lo-dl-cli" value="' + esc(it.cliente || '') + '"><datalist id="lo-dl-cli">' + nomesClientes().map(PLS_optCli).join('') + '</datalist></div>' +
-            (serv ? '' : '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="lo-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>' +
+            (serv ? '' : (it.id && it.status === 'LOCADA' ? (function() {
+              var disp = L.itens.filter(function(i) { return i.tipo === 'locacao' && i.status === 'DISPONÍVEL' && i.ativo !== false && i.id !== it.id; }).sort(function(a, b) { return String(a.equipamento).localeCompare(String(b.equipamento), 'pt-BR'); });
+              return '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input type="hidden" id="lo-m-equip" value="' + esc(it.equipamento || '') + '">' +
+                '<select id="lo-m-trocar" class="form-control"><option value="">' + esc(it.equipamento || '') + ' (equipamento atual)</option>' + (disp.length ? '<optgroup label="Trocar por um equipamento DISPONÍVEL da Frota">' + disp.map(function(i) { return '<option value="' + esc(i.id) + '" data-dono="' + esc(i.dono || '') + '">' + esc(i.equipamento) + (i.dono ? ' — ' + esc(i.dono) : '') + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
+                '<div class="sx-muted" style="font-size:0.72rem;margin-top:2px">' + (disp.length ? 'Para trocar a máquina, escolha uma DISPONÍVEL da Frota: ela assume esta locação (cliente, valor, vencimento, prazo, faturas e anexos) e a atual volta para DISPONÍVEL.' : 'Nenhum outro equipamento DISPONÍVEL na Frota para trocar. Cadastre ou libere um no setor Frota.') + ' Para corrigir o nome do equipamento, edite-o no setor Frota.</div></div>';
+            })() : '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="lo-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>') +
               '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="lo-m-dono" class="form-control" list="lo-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="lo-dl-dono">' + Object.keys(donos).map(function(n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>') +
             '<div class="form-group"><label class="form-label">Status</label><select id="lo-m-status" class="form-control">' + opts(serv ? ['ATIVO', 'ENCERRADO'] : ['LOCADA', 'EM MANUTENÇÃO', 'DISPONÍVEL'], it.status) + '</select></div>' +
             '<div class="form-group"><label class="form-label">Valor mensal (R$)</label><input id="lo-m-valor" class="form-control" inputmode="decimal" value="' + numStr(it.valor) + '"></div>' +
@@ -8533,6 +8538,28 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               d.mobilizacao = r2(parseValor($('lo-m-mob').value)) || null;
               d.desmobilizacao = r2(parseValor($('lo-m-desmob').value)) || null;
             }
+            var trSel = !serv && it && $('lo-m-trocar') ? $('lo-m-trocar').value : '';
+            if (trSel) {
+              var novo = L.itens.filter(function(i) { return i.id === trSel; })[0];
+              if (!novo || novo.status !== 'DISPONÍVEL') throw new Error('O equipamento escolhido não está mais DISPONÍVEL. Atualize a tela.');
+              if (d.status !== 'LOCADA') throw new Error('Para trocar o equipamento, mantenha o status LOCADA (para devolver a máquina, use apenas o status).');
+              if (!confirm('Trocar ' + (it.equipamento || 'o equipamento atual') + ' por ' + novo.equipamento + ' na locação de ' + d.cliente + '?\n\n' + novo.equipamento + ' passa a ficar LOCADA com os dados desta locação.\n' + (it.equipamento || 'O equipamento atual') + ' volta para DISPONÍVEL na Frota.')) return false;
+              var dNovo = Object.assign({}, d, { tipo: 'locacao', proposta_id: it.proposta_id || null });
+              delete dNovo.equipamento; delete dNovo.ficha; delete dNovo.mobilizacao; delete dNovo.desmobilizacao; delete dNovo.foto_path;
+              var liberar = { status: 'DISPONÍVEL', cliente: null, dia_vencimento: null, dias_antes: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null, repasse_valor: null, repasse_dia: null };
+              return chk(sb.from('loc_itens').update(dNovo).eq('id', novo.id).select()).then(function(r) {
+                if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
+                return chk(sb.from('loc_itens').update(liberar).eq('id', it.id).select());
+              }).then(function() {
+                // a locação continua a mesma: faturas do mês em diante, anexos e histórico de prazo acompanham a máquina nova
+                var mv = function(t, q) { return q.then(function(r) { if (r && r.error) console.error(t, r.error); }, function(e) { console.error(t, e); }); };
+                return Promise.all([
+                  mv('faturas', sb.from('loc_faturas').update({ item_id: novo.id }).eq('item_id', it.id).gte('competencia', compAtual())),
+                  mv('anexos', sb.from('loc_anexos').update({ item_id: novo.id }).eq('item_id', it.id)),
+                  mv('renovacoes', sb.from('loc_renovacoes').update({ item_id: novo.id }).eq('item_id', it.id))
+                ]);
+              }).then(carregarLoc).then(function() { renderLoc(); desenharRail(); showToast('Equipamento trocado ✔ — ' + novo.equipamento + ' assumiu a locação; ' + (it.equipamento || 'o anterior') + ' voltou para DISPONÍVEL.', 7000); });
+            }
             var passoFoto = Promise.resolve();
             if (arq) {
               passoFoto = comprimirImagem(arq).then(function(o) {
@@ -8550,6 +8577,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               return carregarLoc();
             }).then(function() { renderLoc(); desenharRail(); showToast('Salvo ✔'); });
           });
+          if ($('lo-m-trocar')) $('lo-m-trocar').addEventListener('change', function() { var o = this.options[this.selectedIndex]; $('lo-m-dono').value = this.value ? (o.getAttribute('data-dono') || '') : (it.dono || ''); });
           ['lo-m-envio', 'lo-m-venc'].forEach(function(i) { $(i).addEventListener('input', exemploEnvio); });
           exemploEnvio();
           if (it && it.foto_path) urlFoto(it.foto_path).then(function(u) { var pv = $('lo-m-fotoprev'); if (pv) pv.innerHTML = u ? '<img src="' + esc(u) + '" alt="" style="max-height:140px;border:1px solid #e2e8f0;border-radius:6px">' : 'Foto indisponível.'; });
