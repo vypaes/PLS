@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v115 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v116 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10415,13 +10415,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function ptNomeDe(b) { var x = b.colaborador_id ? colabPorId(b.colaborador_id) : prestPorId(b.prestador_id); return x ? x.nome : '?'; }
         function ptHora(iso) { var d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-        function ptPares(bs) { var so = bs.slice().sort(function(a, b) { return a.hora.localeCompare(b.hora); }), out = [], ab = null; so.forEach(function(b) { if (b.tipo === 'entrada' || b.tipo === 'retorno') { if (ab) out.push({ a: ab, b: null }); ab = b; } else { out.push({ a: ab, b: b }); ab = null; } }); if (ab) out.push({ a: ab, b: null }); return out; }
-        function ptMin(bs) { var pr = ptPares(bs), tot = 0, ab = false; pr.forEach(function(x) { if (x.a && x.b) tot += Math.max(0, Math.round((new Date(x.b.hora) - new Date(x.a.hora)) / 60000)); else ab = true; }); return { min: tot, aberto: ab, sem: pr.length === 1 && !!pr[0].a && !!pr[0].b && pr[0].a.tipo === 'entrada' && pr[0].b.tipo === 'saida' }; }
+        // O tablet grava na ordem 1ª entrada · 2ª saída p/ intervalo · 3ª retorno · 4ª saída; se alguém esquece uma batida (e você lança a manual), o rótulo guardado fica trocado.
+        // Por isso as batidas do dia são pareadas pela ORDEM no relógio (1ª-2ª, 3ª-4ª…), não pelo rótulo.
+        function ptPares(bs) { var so = bs.slice().sort(function(a, b) { return a.hora.localeCompare(b.hora); }), out = []; for (var i = 0; i < so.length; i += 2) out.push({ a: so[i], b: so[i + 1] || null }); return out; }
+        function ptMin(bs) { var pr = ptPares(bs), tot = 0, ab = false; pr.forEach(function(x) { if (x.a && x.b) tot += Math.max(0, Math.round((new Date(x.b.hora) - new Date(x.a.hora)) / 60000)); else ab = true; }); return { min: tot, aberto: ab, sem: pr.length === 1 && !!pr[0].a && !!pr[0].b }; }
         function ptApura(c, iso, bs) {
           var m = ptMin(bs), trab = m.min, e = escEm(c, iso), x = e.semana[dowIso(iso)], st = statusDia(c, e, ocorDe(c), iso).st, ult = bs.slice().sort(function(a, b) { return a.hora.localeCompare(b.hora); }).pop();
           if (m.sem && x && x.t && trab > 360) trab = Math.max(0, trab - (Number(x.i) || 0));
           var prev = st === 'trab' ? minDia(x) : 0, dif = trab - prev;
-          return { trab: trab, prev: prev, extra: (!m.aberto && dif > 10) ? dif : 0, falta: (!m.aberto && prev && -dif > 10 && iso < hoje()) ? -dif : 0, aberto: m.aberto, st: st, saiu: ult && ult.tipo === 'saida' ? ptHora(ult.hora) : '', fimJ: (st === 'trab' && x) ? x.s : '' };
+          return { trab: trab, prev: prev, extra: (!m.aberto && dif > 10) ? dif : 0, falta: (!m.aberto && prev && -dif > 10 && iso < hoje()) ? -dif : 0, aberto: m.aberto, st: st, saiu: (function() { var pr = ptPares(bs), lp = pr[pr.length - 1]; return (!m.aberto && lp && lp.b) ? ptHora(lp.b.hora) : ''; })(), fimJ: (st === 'trab' && x) ? x.s : '' };
         }
         function ptTags(a) { return (a.extra ? ' <b style="color:#16a34a">+' + fmtHm(a.extra) + ' extra</b>' + (a.fimJ && a.saiu ? ' <span class="sx-muted">(saiu ' + a.saiu + '; jornada até ' + a.fimJ + ')</span>' : (a.st !== 'trab' ? ' <span class="sx-muted">(dia sem jornada)</span>' : '')) : '') + (a.falta ? ' <b style="color:#dc2626">−' + fmtHm(a.falta) + ' a menos</b>' : '') + (a.aberto ? ' <b style="color:#d97706">em aberto</b>' : ''); }
         var PT_TIPO = { entrada: 'Entrada', saida_int: 'Saída intervalo', retorno: 'Retorno', saida: 'Saída' };
@@ -10454,8 +10456,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var porP = {}; bats.forEach(function(b) { var k = (b.colaborador_id || b.prestador_id) + '|' + b.dia; (porP[k] = porP[k] || []).push(b); });
           var tt = { trab: 0, extra: 0, falta: 0 };
           var resumo = Object.keys(porP).sort(function(x, y) { var bx = porP[x][0], by = porP[y][0]; return by.dia.localeCompare(bx.dia) || norm(ptNomeDe(bx)).localeCompare(norm(ptNomeDe(by))); }).map(function(k) { var m = ptMin(porP[k]), b0 = porP[k][0], nome = ptNomeDe(b0), cc = b0.colaborador_id ? colabPorId(b0.colaborador_id) : null, a = cc ? ptApura(cc, b0.dia, porP[k]) : null; tt.trab += a ? a.trab : m.min; if (a) { tt.extra += a.extra; tt.falta += a.falta; } return '<tr>' + (PT.mes ? '<td>' + fd(b0.dia) + '</td>' : '') + '<td><b>' + esc(nome) + '</b></td><td>' + ptTxt(porP[k]) + '</td><td>' + fmtHm(a ? a.trab : m.min) + '</td><td>' + (a ? (a.prev ? fmtHm(a.prev) : '—') : '') + '</td><td>' + (a ? (ptTags(a) || '<span class="sx-muted">ok</span>') : (m.aberto ? '<b style="color:#d97706">em aberto</b>' : '')) + '</td></tr>'; }).join('');
+          var posB = {}; Object.keys(porP).forEach(function(k) { porP[k].slice().sort(function(a, b) { return a.hora.localeCompare(b.hora); }).forEach(function(b, n) { posB[b.id] = n; }); });
+          var POS_T = ['Entrada', 'Saída intervalo', 'Retorno', 'Saída'];
           var lista = bats.slice().reverse().map(function(b) {
-            return '<tr><td>' + (PT.mes ? fd(b.dia) + ' ' : '') + ptHora(b.hora) + '</td><td>' + esc(ptNomeDe(b)) + '</td><td><span class="sx-pill ' + ((b.tipo === 'entrada' || b.tipo === 'retorno') ? 'sx-ok' : 'sx-espera') + '">' + (PT_TIPO[b.tipo] || b.tipo) + '</span></td><td>' + ({ tablet: '📟 Tablet', app: '📱 Aplicativo', manual: '✍ Manual' }[b.origem] || b.origem) + (b.lat ? ' <a href="https://www.google.com/maps?q=' + b.lat + ',' + b.lng + '" target="_blank" rel="noopener">📍</a>' : '') + '</td>' +
+            var pn = posB[b.id] || 0, rot = pn < 4 ? POS_T[pn] : (pn % 2 ? 'Saída' : 'Entrada');
+            return '<tr><td>' + (PT.mes ? fd(b.dia) + ' ' : '') + ptHora(b.hora) + '</td><td>' + esc(ptNomeDe(b)) + '</td><td><span class="sx-pill ' + (pn % 2 === 0 ? 'sx-ok' : 'sx-espera') + '">' + rot + '</span></td><td>' + ({ tablet: '📟 Tablet', app: '📱 Aplicativo', manual: '✍ Manual' }[b.origem] || b.origem) + (b.lat ? ' <a href="https://www.google.com/maps?q=' + b.lat + ',' + b.lng + '" target="_blank" rel="noopener">📍</a>' : '') + '</td>' +
               '<td>' + (b.foto ? '<img src="' + b.foto + '" alt="" style="height:38px;border-radius:6px;cursor:pointer;transform:scaleX(-1)" data-pt="foto" data-id="' + b.id + '">' : '') + '</td><td class="sx-muted">' + esc(b.obs || '') + '</td><td><button type="button" class="btn-pls-secondary sx-del" data-pt="del" data-id="' + b.id + '">✕</button></td></tr>';
           }).join('');
           var Hcad = '<div class="sx-dica" style="margin-top:0">O <b>relógio de ponto</b> fica num tablet da empresa: a pessoa toca na tela, olha a câmera e o sistema reconhece e registra, na ordem: <b>1ª entrada · 2ª saída para o intervalo · 3ª retorno · 4ª saída</b> (o que passar da jornada vira <b>hora extra</b>). Ele fala <i>“Bom dia, Fulano. Entrada liberada”</i>. Quem você marcar abaixo também bate ponto <b>pelo aplicativo</b> (com selfie e localização).</div>' +
