@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v105 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v106 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3389,6 +3389,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       <div class="card-pls">
         <div class="card-header-title"><div><span>🔗 Links para enviar aos usuários</span></div></div>
         <div id="links-acesso"></div>
+        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre></div>
       </div>
 
       <div class="card-pls">
@@ -15708,6 +15709,19 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
       function copiarLink(t) {
         try { navigator.clipboard.writeText(t).then(function() { showToast('Copiado ✔'); }, function() { prompt('Copie o texto:', t); }); } catch (e) { prompt('Copie o texto:', t); }
       }
+      document.addEventListener('click', function(ev) {
+        var t = ev.target; if (!t || t.id !== 'gc-testar') return;
+        var out = document.getElementById('gc-out'); out.textContent = 'Testando…';
+        sb.functions.invoke('gestaoclick', { body: { acao: 'testar' } }).then(function(r) {
+          var d = r.data;
+          if (r.error && r.error.context && typeof r.error.context.json === 'function') return r.error.context.json().then(function(j) { out.textContent = '❌ ' + ((j && j.erro) || r.error.message); }, function() { out.textContent = '❌ ' + r.error.message; });
+          if (r.error) { out.textContent = '❌ ' + r.error.message; return; }
+          if (d && d.erro) { out.textContent = '❌ ' + d.erro; return; }
+          var l = ['Servidor: ' + d.base];
+          Object.keys(d).forEach(function(k) { if (k === 'base') return; var x = d[k]; l.push('', k.toUpperCase() + ' — HTTP ' + (x.http || '?') + (x.erro ? ' — ' + x.erro : '')); (x.itens || []).forEach(function(i) { l.push('  #' + i.id + '  ' + (i.nome || '')); }); });
+          out.textContent = l.join('\n');
+        }).catch(function(e) { out.textContent = '❌ ' + (e.message || e); });
+      });
       function desenharLinks() {
         var el = document.getElementById('links-acesso'); if (!el) return;
         var w = urlBase() + '/', a = urlBase() + '/app.html';
