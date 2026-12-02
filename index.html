@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v107 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v108 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3389,7 +3389,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       <div class="card-pls">
         <div class="card-header-title"><div><span>🔗 Links para enviar aos usuários</span></div></div>
         <div id="links-acesso"></div>
-        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Pagamentos do RH já pagos, ainda não enviados</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Destino: plano “Remuneração funcionários” (folha, 13º, rescisão) ou “Mão de Obra com Terceiros” (PJ e diaristas) · centro de custo Administrativo · Conta Integrada. “Ver o que seria enviado” só mostra, não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
+        <div id="gc-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:0.7rem 0.8rem;margin:0.6rem 0"><div style="font-weight:800">🔗 GestãoClick (financeiro)</div><div style="font-size:0.8rem;color:#64748b;margin:.2rem 0 .5rem">Testa a conexão com o GestãoClick e mostra plano de contas, centros de custo, contas bancárias e formas de pagamento cadastrados lá. Só leitura — não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-testar">Testar conexão</button><pre id="gc-out" style="white-space:pre-wrap;font-size:.78rem;margin-top:.5rem"></pre><div style="font-weight:700;margin-top:.8rem">Pagamentos do RH já pagos, ainda não enviados</div><div style="font-size:.78rem;color:#64748b;margin:.2rem 0 .5rem">Por enquanto só o 13º. Destino: plano “Remuneração funcionários” · centro de custo Administrativo · Conta Integrada. “Ver o que seria enviado” só mostra, não lança nada.</div><button type="button" class="btn-pls-secondary" id="gc-listar">Listar pagamentos</button><div id="gc-lista" style="margin-top:.5rem"></div></div>
       </div>
 
       <div class="card-pls">
@@ -15723,17 +15723,17 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           out.textContent = l.join('\n');
         }).catch(function(e) { out.textContent = '❌ ' + (e.message || e); });
       });
-      var GC_TAB = { rh_recibos: 'Folha', rh_decimo: '13º salário', rh_rescisoes: 'Rescisão', rh_pj_pagamentos: 'Pagamento PJ', rh_diarista_pag: 'Diaristas' };
+      var GC_TAB = { rh_decimo: '13º salário' }; // por enquanto só o 13º (o resto já foi lançado à mão no GestãoClick)
       document.addEventListener('click', function(ev) {
         var t = ev.target; if (!t || !t.getAttribute) return;
         if (t.id === 'gc-listar') {
           var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…';
-          Promise.all([Object.keys(GC_TAB).map(function(k) { return chk(sb.from(k).select('*').eq('pago', true).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }), 0].slice(0, 1)[0].concat([chk(sb.from('rh_colaboradores').select('id,nome')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
-            var nm = {}; (r[5].data || []).concat(r[6].data || []).forEach(function(x) { nm[x.id] = x.nome; });
-            var l = [].concat(r[0], r[1], r[2], r[3], r[4]).sort(function(a, b) { return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || '')); });
+          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk(sb.from(k).select('*').eq('pago', true).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
+            var nm = {}; (r[1].data || []).concat(r[2].data || []).forEach(function(x) { nm[x.id] = x.nome; });
+            var l = [].concat(r[0]).sort(function(a, b) { return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || '')); });
             var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
             el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Pago em</th><th>Valor</th><th></th></tr></thead><tbody>' + l.map(function(x) {
-              var v = x._tab === 'rh_pj_pagamentos' || x._tab === 'rh_diarista_pag' ? x.total : x.liquido;
+              var v = x.liquido;
               return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + (x.data_pagamento ? String(x.data_pagamento).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td><button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">Ver o que seria enviado</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div style="color:#64748b">Nenhum pagamento pago pendente de envio.</div>';
           }).catch(function(e) { el.textContent = '❌ ' + (e.message || e); });
@@ -15743,7 +15743,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             var go = function(msg) { showToast(msg, 9000); };
             if (r.error && r.error.context && typeof r.error.context.json === 'function') return r.error.context.json().then(function(j) { go('❌ ' + ((j && j.erro) || r.error.message)); }, function() { go('❌ ' + r.error.message); });
             if (r.error) return go('❌ ' + r.error.message); if (r.data && r.data.erro) return go('❌ ' + r.data.erro);
-            abrirModal('O que seria enviado ao GestãoClick', '<pre style="white-space:pre-wrap;font-size:.8rem">' + escapeHtml(JSON.stringify(r.data.payload, null, 1)) + '</pre>', 'Fechar', function() {});
+            var d = r.data; if (!d || !d.pagamento) return go('❌ Resposta inesperada da integração.'); var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+            abrirModal('O que seria enviado ao GestãoClick', '<div style="font-size:.85rem;margin-bottom:.5rem">Pagamento do valor cheio do recibo (<b>' + brl(d.pagamento.valor) + '</b>)' + (d.recebimento ? ' + recebimento dos descontos (<b>' + brl(d.recebimento.valor) + '</b>) como adiantamento de salário. Líquido realmente pago: <b>' + brl(d.liquido_pago) + '</b>.' : '. Sem descontos.') + '</div><div class="sx-muted">1) PAGAMENTO</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.pagamento, null, 1)) + '</pre>' + (d.recebimento ? '<div class="sx-muted">2) RECEBIMENTO (descontos)</div><pre style="white-space:pre-wrap;font-size:.78rem">' + escapeHtml(JSON.stringify(d.recebimento, null, 1)) + '</pre>' : '') + '<div class="sx-muted">Teste: nada foi enviado.</div>', 'Fechar', function() {});
           });
         }
       });
