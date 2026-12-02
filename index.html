@@ -2531,7 +2531,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     .cl-h2 { font-size: 10pt; } .cl-h3 { display: flex; justify-content: space-between; font-size: 10pt; } .cl-h3 span:nth-child(2) { flex: 1; text-align: center; }
     .cl-h4 { display: flex; justify-content: space-between; font-size: 10pt; border-top: 1px solid #000; margin: 1mm -2.5mm 0; padding: 0.8mm 2.5mm; }
     .cl-tab { width: 100%; border-collapse: collapse; font-size: 10pt; }
-    .cl-box > .cl-tab { margin-bottom: auto; }
+    .cl-box > .cl-tab { flex: 1 1 auto; height: 100%; margin-bottom: 0; } .cl-tab tr.cl-fill { height: 100%; } .cl-tab tr.cl-fill td { padding: 0; }
     .cl-tab th { font-weight: 400; font-size: 8.5pt; text-align: center; border: 1px solid #000; border-left: 0; border-right: 0; padding: 0.5mm 1mm; }
     .cl-tab td { padding: 0.3mm 1.5mm; border-left: 1px solid #000; } .cl-tab td:first-child { border-left: 0; } .cl-tab td.c { text-align: center; } .cl-tab td.r { text-align: right; }
     .cl-tab tfoot td { border-top: 1px solid #000; } .cl-tab tfoot td.cl-sp { border: 0; }
@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v112 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v113 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -9099,12 +9099,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function reciboCltHtml(c, comp, itens, op) {
           var e = empPorId(c.empresa_id) || { nome: 'PLS EMPILHADEIRAS', documento: '', endereco: '' };
-          var t = totais(itens), ult = comp + '-' + String(diasNoMes(comp)).padStart(2, '0'), b = (op && op.bases) || cltCalc(c, comp).bases;
+          var t = totais(itens), ult = comp + '-' + String(diasNoMes(comp)).padStart(2, '0'), b = (op && op.bases) || (c.carteira_assinada ? cltCalc(c, comp).bases : (function() { var fg = itens.filter(function(i) { return Number(i.cod) === 104; }).reduce(function(a, i) { return a + Number(i.venc || 0); }, 0); return { salario: c.salario || 0, inss: 0, difInss: 0, fgts: fg ? c.salario || 0 : 0, fgtsMes: fg, difFgts: 0, irrf: 0, aliq: 0 }; })());
           function m(n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
           var linhas = itens.map(function(i) {
             return '<tr><td class="c">' + String(i.cod || '').padStart(3, '0') + '</td><td>' + esc(i.desc) + '</td><td class="r">' + (i.ref == null || i.ref === '' ? '' : esc(i.ref)) + '</td><td class="r">' + (i.venc ? m(i.venc) : '') + '</td><td class="r">' + (i.dsc ? m(i.dsc) : '') + '</td></tr>';
           });
           while (linhas.length < 7) linhas.push('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>');
+          linhas.push('<tr class="cl-fill"><td></td><td></td><td></td><td></td><td></td></tr>');
           var doc = String(e.documento || '').replace(/\D/g, '');
           return '<div class="cl"><div class="cl-box">' +
             '<div class="cl-h1"><span>' + esc(String(e.nome).toUpperCase()) + '</span><b>' + esc(op && op.titulo ? op.titulo : 'Demonstrativo de Pagamento de Salário') + '</b></div>' +
@@ -9213,7 +9214,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
 
         function reciboHtml(c, comp, itens, op) {
-          if (c.carteira_assinada) return reciboCltHtml(c, comp, itens, op);
+          return reciboCltHtml(c, comp, itens, op); // modelo único (contador) para todos
           var e = empPorId(c.empresa_id) || { nome: 'PLS EMPILHADEIRAS', documento: '', endereco: '' };
           var t = totais(itens), ult = comp + '-' + String(diasNoMes(comp)).padStart(2, '0');
           var linhas = itens.map(function(i) {
@@ -9400,7 +9401,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           pares.forEach(function(x) {
             var c = colabPorId(x.id); if (!c) return;
             var it = decItensRec(c, x.p), t = totais(it);
-            var h = reciboHtml(c, ano + '-12', it, { titulo: c.carteira_assinada ? 'Demonstrativo de Pagamento de ' + DEC_TIT[x.p].replace('13º SALÁRIO — ', '13º Salário — ') : DEC_TIT[x.p], rotulo: 'Referente ao ano', periodo: c.carteira_assinada ? '13º Salário ' + ano + ' (' + decAvos(c, ano) + '/12 avos)' : ano + ' (' + decAvos(c, ano) + '/12 avos)', bases: c.carteira_assinada ? decBases(c, x.p) : null });
+            var h = reciboHtml(c, ano + '-12', it, { titulo: 'Demonstrativo de Pagamento de ' + DEC_TIT[x.p].replace('13º SALÁRIO — ', '13º Salário — '), rotulo: 'Referente ao ano', periodo: '13º Salário ' + ano + ' (' + decAvos(c, ano) + '/12 avos)', bases: c.carteira_assinada ? decBases(c, x.p) : null });
             htmls.push(h); if (vias) htmls.push(h);
             snaps.push({ colaborador_id: c.id, ano: ano, parcela: x.p, itens: it, total_vencimentos: t.v, total_descontos: t.d, liquido: t.l });
           });
