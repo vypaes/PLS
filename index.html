@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v102 — 30/11/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v103 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -7668,9 +7668,48 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function setoresPermitidos() { return DEF.filter(function(s) { return permitido(s.k); }); }
 
+        // ---------- permissões por função (dentro de cada setor) ----------
+        // Chave f_<setor>_<função>. Sem nenhuma chave f_<setor>_* → o setor inteiro (como era antes).
+        var FUNCOES = {
+          locacoes: { sel: '[data-sx="lo-sub"]', t: 'Locações', f: [['faturas', 'Faturas do mês'], ['locacoes', 'Locações'], ['servicos', 'Contratos de serviço']] },
+          parceiros: { sel: '[data-sx="pa-sub"]', t: 'Parceiros', f: [['equip', 'Equipamentos'], ['orc', 'Orçamentos'], ['contr', 'Contratos'], ['com', 'Comissões e acertos']] },
+          rh: { sel: '[data-sx="rh-sub"]', t: 'RH', f: [['colab', 'Colaboradores'], ['lanc', 'Descontos e vales'], ['recibos', 'Recibos de pagamento'], ['ferias', 'Férias'], ['dec', '13º salário'], ['resc', 'Rescisão'], ['freq', 'Frequência'], ['ponto', 'Ponto'], ['dia', 'Diaristas'], ['aniv', 'Aniversariantes']] },
+          comercial: { sel: '[data-cm="sub"]', t: 'Comercial', f: [['propostas', 'Propostas / orçamentos'], ['contratos', 'Contratos'], ['modelos', 'Modelos e textos']] },
+          manutencao: { sel: '[data-man="sub"]', t: 'Manutenção', f: [['docs', 'Histórico dos clientes'], ['vencimentos', 'Vencimentos'], ['equip', 'Equipamentos e peças'], ['pend', 'Pendências dos equipamentos'], ['planos', 'Planos de manutenção']] }
+        };
+        function fRestrito(setor, perms) { var d = FUNCOES[setor]; return !!d && d.f.some(function(x) { return ('f_' + setor + '_' + x[0]) in (perms || {}); }); }
+        function podeF(setor, fn) {
+          if (!perfilAtual || ehAdmin()) return true;
+          var p = perfilAtual.permissoes || {};
+          return !fRestrito(setor, p) || p['f_' + setor + '_' + fn] === true;
+        }
+        function primeiraF(setor, atual) {
+          var d = FUNCOES[setor]; if (!d) return atual;
+          if (podeF(setor, atual)) return atual;
+          for (var i = 0; i < d.f.length; i++) if (podeF(setor, d.f[i][0])) return d.f[i][0];
+          return atual;
+        }
+        function aplicarFuncoes() {
+          var st = document.getElementById('pls-funcoes-css');
+          if (!st) { st = document.createElement('style'); st.id = 'pls-funcoes-css'; document.head.appendChild(st); }
+          var css = '';
+          Object.keys(FUNCOES).forEach(function(k) {
+            FUNCOES[k].f.forEach(function(x) { if (!podeF(k, x[0])) css += '#setor-' + k + ' .sx-subbtn' + FUNCOES[k].sel + '[data-v="' + x[0] + '"]{display:none!important}'; });
+          });
+          st.textContent = css;
+        }
+        function guardaSubs(k, sub) {
+          // ajusta a sub-aba do setor para uma que a pessoa possa ver
+          if (k === 'locacoes') subLoc = primeiraF(k, sub || subLoc);
+          else if (k === 'parceiros') PA.sub = primeiraF(k, sub || PA.sub);
+          else if (k === 'rh') subRh = primeiraF(k, sub || subRh);
+          else if (k === 'comercial') C.sub = primeiraF(k, sub || C.sub);
+          else if (k === 'manutencao') M.sub = primeiraF(k, sub || M.sub);
+        }
+
         // ---------- coluna de setores ----------
         function desenharRail() {
-          var rail = $('setor-rail'); if (!rail) return;
+          var rail = $('setor-rail'); if (!rail) return; aplicarFuncoes();
           var lista = setoresPermitidos();
           rail.innerHTML = '<div class="setor-titulo">Setores</div>' + lista.map(function(s) {
             var bd = s.k === 'locacoes' ? contarAlertas() : s.k === 'manutencao' ? contarMan() : 0;
@@ -7691,12 +7730,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           try { localStorage.setItem('pls-setor', k); } catch (e) {}
           var sub2 = document.querySelector('.pls-brand-sub');
           if (sub2) sub2.textContent = k === 'gerencial' ? 'Empilhadeiras — Gerencial' : 'Empilhadeiras — Gestão de ' + DEF.filter(function(s) { return s.k === k; })[0].t;
-          if (k === 'locacoes') { if (sub) subLoc = sub; entrarLoc(); }
+          aplicarFuncoes(); guardaSubs(k, sub);
+          if (k === 'locacoes') { entrarLoc(); }
           else if (k === 'frota') { entrarFrota(); }
           else if (k === 'parceiros') { entrarParc(); }
-          else if (k === 'rh') { if (sub) subRh = sub; entrarRh(); }
-          else if (k === 'comercial') { if (sub) C.sub = sub; entrarCom(); }
-          else if (k === 'manutencao') { if (sub) M.sub = sub; entrarMan(); }
+          else if (k === 'rh') { entrarRh(); }
+          else if (k === 'comercial') { entrarCom(); }
+          else if (k === 'manutencao') { entrarMan(); }
           else if (k === 'clientes') { entrarCli(); }
           else if (k === 'gerencial') { try { switchTab('config'); } catch (e) { console.error(e); } }
           else { try { if (activeTab === 'config') activeTab = 'lancamentos'; switchTab(activeTab); } catch (e) {} }
@@ -7714,6 +7754,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             carregarLoc().then(function() { desenharRail(); avisoDoDia(); }).catch(function(e) { console.error(e); });
           }
           setTimeout(function() { avisoAniversarios(0); }, 2500);
+          setTimeout(function() { avisoPontoOntem(0); }, 5500);
           if (permitido('manutencao') && setorAtual !== 'manutencao') {
             carregarMan().then(function() { desenharRail(); avisoManutencao(); }).catch(function(e) { console.error(e); });
           }
@@ -8711,7 +8752,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function renderRh() {
           montarRh();
-          if (subRh === 'pj') subRh = 'colab';
+          if (subRh === 'pj') subRh = primeiraF('rh', 'colab');
           ['colab', 'pj', 'lanc', 'recibos', 'ferias', 'dec', 'resc', 'freq', 'ponto', 'aniv', 'dia'].forEach(function(v) { var p = $('rh-p-' + v); if (p) p.style.display = v === subRh ? 'block' : 'none'; });
           document.querySelectorAll('#setor-rh .sx-subbtn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-v') === subRh); });
           if (subRh === 'dia') { DIA.key = ''; renderDia(); } else if (subRh === 'freq') renderFreq(); else if (subRh === 'ponto') renderPonto(); else if (subRh === 'aniv') renderAniv(); else if (subRh === 'colab') renderColab(); else if (subRh === 'pj') renderPj(); else if (subRh === 'lanc') renderLanc(); else if (subRh === 'recibos') renderRecibos(); else if (subRh === 'dec') renderDecimo(); else if (subRh === 'resc') renderRescisao(); else renderFerias();
@@ -8819,6 +8860,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="form-group"><label class="form-label">Empresa (aparece no recibo)</label><select id="rh-m-emp" class="form-control">' + opts(R.empresas.map(function(e) { return { v: e.id, t: e.nome }; }), c.empresa_id, '— escolher —') + '</select></div>' +
             f('func', 'Função / cargo', c.funcao) + f('adm', 'Data de admissão', c.admissao, 'date') + f('dem', 'Data de demissão', c.demissao, 'date') + f('mdem', 'Motivo da demissão', c.motivo_demissao, 'text', { full: true }) +
             '<div class="form-group"><label class="form-label">Salário combinado (R$)</label><input id="rh-m-sal" class="form-control" inputmode="decimal" value="' + numStr(c.salario) + '"></div>' +
+            '<div class="form-group"><label class="form-label">Controla o ponto?</label><select id="rh-m-bp" class="form-control">' + opts([{ v: '1', t: 'Sim, bate ponto' }, { v: '0', t: 'Não bate ponto (gerente, sócio…)' }], c.bate_ponto === false ? '0' : '1') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Tem direito a férias?</label><select id="rh-m-gf" class="form-control">' + opts([{ v: '1', t: 'Sim, goza férias' }, { v: '0', t: 'Não — trabalho contínuo' }], c.goza_ferias === false ? '0' : '1') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Carteira assinada?</label><select id="rh-m-clt" class="form-control">' + opts([{ v: '0', t: 'Não — pago tudo ao colaborador (FGTS dentro do recibo)' }, { v: '1', t: 'Sim — carteira assinada (recibo no padrão do contador: INSS, IRRF e FGTS pela empresa)' }], c.carteira_assinada ? '1' : '0') + '</select></div>' +
             f('dep', 'Setor / departamento (recibo com carteira)', c.departamento) + f('mat', 'Matrícula (recibo com carteira; vazio = automática)', c.matricula) +
@@ -8876,7 +8918,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               nascimento: $('rh-m-nasc').value || null, telefone: $('rh-m-tel').value.trim() || null, endereco: $('rh-m-end').value.trim() || null,
               empresa_id: $('rh-m-emp').value || null, funcao: $('rh-m-func').value.trim() || null,
               admissao: $('rh-m-adm').value || null, demissao: $('rh-m-dem').value || null, motivo_demissao: $('rh-m-mdem').value.trim() || null,
-              goza_ferias: $('rh-m-gf').value === '1', salario: r2(parseValor($('rh-m-sal').value)), fgts_separado: $('rh-m-fgts').value === '1', carteira_assinada: $('rh-m-clt').value === '1', departamento: $('rh-m-dep').value.trim() || null, matricula: $('rh-m-mat').value.trim() || null,
+              goza_ferias: $('rh-m-gf').value === '1', bate_ponto: $('rh-m-bp').value === '1', salario: r2(parseValor($('rh-m-sal').value)), fgts_separado: $('rh-m-fgts').value === '1', carteira_assinada: $('rh-m-clt').value === '1', departamento: $('rh-m-dep').value.trim() || null, matricula: $('rh-m-mat').value.trim() || null,
               pis: $('rh-m-pis').value.trim() || null, ctps: $('rh-m-ctps').value.trim() || null, pix: $('rh-m-pix').value.trim() || null,
               beneficios: bens, obs: $('rh-m-obs').value.trim() || null, tecnico_nome: $('rh-m-tec').value || null
             };
@@ -10302,7 +10344,19 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // =================================================================
         // ---------- Ponto (relógio de ponto: tablet com rosto + aplicativo) ----------
         var PT = { dia: '', pp: {}, perfis: [], bat: [], pin: '', ok: false, sub: 'cad', bp: '', mes: false };
-        function ptPessoas() { return R.colab.filter(ativo).map(function(c) { return { id: c.id, tp: 'c', nome: c.nome }; }).concat(R.prest.filter(prestAtivo).map(function(p) { return { id: p.id, tp: 'p', nome: p.nome }; })).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); }); }
+        function ptPessoas() { return R.colab.filter(function(c) { return ativo(c) && c.bate_ponto !== false; }).map(function(c) { return { id: c.id, tp: 'c', nome: c.nome }; }).concat(R.prest.filter(prestAtivo).map(function(p) { return { id: p.id, tp: 'p', nome: p.nome }; })).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); }); }
+        var PT_ST = { trab: 'Sem batida', falta: 'FALTA lançada', atestado: 'Atestado', abonada: 'Falta abonada', folgacomp: 'Folga compensatória', dsr: 'DSR / folga', folgaesc: 'Folga (escala)', feriado: 'Feriado', ferias: 'Férias' };
+        function ptSemBat(iso, porP) {
+          if (PT.mes) return [];
+          var out = [];
+          ptPessoas().forEach(function(x) {
+            if (x.tp !== 'c' || (PT.bp && x.id !== PT.bp) || porP[x.id + '|' + iso]) return;
+            var c = colabPorId(x.id); if (!c || (c.admissao && iso < c.admissao)) return;
+            var st = statusDia(c, escEm(c, iso), ocorDe(c), iso).st; if (st === 'fora') return;
+            out.push({ x: x, st: st });
+          });
+          return out.sort(function(a, b) { return (a.st === 'trab' ? 0 : 1) - (b.st === 'trab' ? 0 : 1) || norm(a.x.nome).localeCompare(norm(b.x.nome)); });
+        }
         function ptNomeDe(b) { var x = b.colaborador_id ? colabPorId(b.colaborador_id) : prestPorId(b.prestador_id); return x ? x.nome : '?'; }
         function ptHora(iso) { var d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
         function ptPares(bs) { var so = bs.slice().sort(function(a, b) { return a.hora.localeCompare(b.hora); }), out = [], ab = null; so.forEach(function(b) { if (b.tipo === 'entrada' || b.tipo === 'retorno') { if (ab) out.push({ a: ab, b: null }); ab = b; } else { out.push({ a: ab, b: b }); ab = null; } }); if (ab) out.push({ a: ab, b: null }); return out; }
@@ -10356,12 +10410,20 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="sx-muted">Para liberar no aplicativo: marque a caixa e escolha o <b>usuário</b> com que a pessoa entra no app.</div>' +
             '';
           var Hbat = '<div class="sx-sec" style="margin-top:0">Batidas ' + (PT.mes ? 'do mês' : 'do dia') + '</div><div class="sx-toolbar"><label class="sx-muted">Dia</label><input id="pt-dia" type="date" class="form-control sx-w" value="' + PT.dia + '"><label class="sx-muted">Pessoa</label><select id="pt-bp" class="form-control sx-w"><option value="">Todas</option>' + pes.map(function(x) { return '<option value="' + x.id + '"' + (PT.bp === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select><label class="sx-muted"><input id="pt-mes" type="checkbox"' + (PT.mes ? ' checked' : '') + '> mês inteiro</label><button type="button" class="btn-pls-secondary" data-pt="manual">✍ Lançar batida manual (esqueceu de bater)</button></div>' +
-            (resumo ? (PT.mes ? '<div class="sx-muted">Total no período: <b>' + fmtHm(tt.trab) + '</b> trabalhadas' + (tt.extra ? ' · <b style="color:#16a34a">+' + fmtHm(tt.extra) + ' extra</b>' : '') + (tt.falta ? ' · <b style="color:#dc2626">−' + fmtHm(tt.falta) + ' a menos</b>' : '') + '</div>' : '') + '<div class="table-container"><table class="table-pls"><thead><tr>' + (PT.mes ? '<th>Dia</th>' : '') + '<th>Pessoa</th><th>Batidas</th><th>Trabalhado</th><th>Previsto (jornada)</th><th>Horas extras / a menos</th></tr></thead><tbody>' + resumo + '</tbody></table></div><div class="sx-sec" style="font-size:.8rem">Detalhe de quem bateu</div><div class="table-container"><table class="table-pls"><thead><tr><th>' + (PT.mes ? 'Dia / hora' : 'Hora') + '</th><th>Pessoa</th><th>Tipo</th><th>Origem</th><th>Foto</th><th>Obs.</th><th></th></tr></thead><tbody>' + lista + '</tbody></table></div>' : '<div class="sx-vazio">Nenhuma batida ' + (PT.mes ? 'neste mês' : 'neste dia') + (PT.bp ? ' para esta pessoa' : '') + '.</div>');
+            (resumo ? (PT.mes ? '<div class="sx-muted">Total no período: <b>' + fmtHm(tt.trab) + '</b> trabalhadas' + (tt.extra ? ' · <b style="color:#16a34a">+' + fmtHm(tt.extra) + ' extra</b>' : '') + (tt.falta ? ' · <b style="color:#dc2626">−' + fmtHm(tt.falta) + ' a menos</b>' : '') + '</div>' : '') + '<div class="table-container"><table class="table-pls"><thead><tr>' + (PT.mes ? '<th>Dia</th>' : '') + '<th>Pessoa</th><th>Batidas</th><th>Trabalhado</th><th>Previsto (jornada)</th><th>Horas extras / a menos</th></tr></thead><tbody>' + resumo + '</tbody></table></div><div class="sx-sec" style="font-size:.8rem">Detalhe de quem bateu</div><div class="table-container"><table class="table-pls"><thead><tr><th>' + (PT.mes ? 'Dia / hora' : 'Hora') + '</th><th>Pessoa</th><th>Tipo</th><th>Origem</th><th>Foto</th><th>Obs.</th><th></th></tr></thead><tbody>' + lista + '</tbody></table></div>' : '<div class="sx-vazio">Nenhuma batida ' + (PT.mes ? 'neste mês' : 'neste dia') + (PT.bp ? ' para esta pessoa' : '') + '.</div>') +
+            (function() {
+              var sb2 = ptSemBat(PT.dia, porP); if (!sb2.length) return '';
+              var nt = sb2.filter(function(y) { return y.st === 'trab'; }).length, ehHoje = PT.dia === hoje();
+              return '<div class="sx-sec" style="font-size:.8rem">Sem batida neste dia' + (nt ? ' — <span style="color:#dc2626">' + nt + (ehHoje ? ' ainda não bateu(ram)' : ' deveria(m) ter batido') + '</span>' : '') + '</div><div class="table-container"><table class="table-pls"><thead><tr><th>Pessoa</th><th>Situação no dia</th><th></th></tr></thead><tbody>' + sb2.map(function(y) {
+                var tr = y.st === 'trab';
+                return '<tr><td><b>' + esc(y.x.nome) + '</b></td><td>' + (tr ? '<b style="color:' + (ehHoje ? '#b45309' : '#dc2626') + '">' + (ehHoje ? 'Ainda não bateu' : 'Não bateu ponto') + '</b>' : '<span class="sx-muted">' + esc(PT_ST[y.st] || y.st) + '</span>') + '</td><td>' + (tr ? '<button type="button" class="btn-pls-secondary" data-pt="trat" data-a="batida" data-id="' + y.x.id + '" data-d="' + PT.dia + '">Lançar batida</button>' : '') + '</td></tr>';
+              }).join('') + '</tbody></table></div>';
+            })();
           var Hrel = '<div class="sx-sec" style="margin-top:0">Relatório de ponto</div>' + ptFiltroHtml('rp', PT.rp) + '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-pt="relgerar">Gerar relatório</button><button type="button" class="btn-pls-secondary" data-pt="relprint">🖨 Imprimir / PDF</button><button type="button" class="btn-pls-secondary" data-pt="relcsv">📊 Exportar Excel</button></div><div id="pt-rel-out"></div>' +
             '<div class="sx-sec">Tratativa de ponto — quem não bateu</div><div class="sx-muted">Lista os dias de trabalho (pela jornada) em que a pessoa que usa o ponto <b>não bateu</b> ou deixou a batida incompleta. Feriado, atestado, férias, folga e DSR já entram sozinhos e não aparecem aqui. Escolha o que aconteceu: <b>Falta</b> (desconta no recibo, com o DSR), <b>Abonada</b> (não desconta), <b>Atestado</b>, <b>Folga</b> ou lance a <b>batida</b> que faltou.</div>' + ptFiltroHtml('tr', PT.trf) + '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-pt="trbuscar">Buscar pendências</button></div><div id="pt-tr-out"></div>';
           var subs = [['cad', '⚙ Cadastro — link, pessoas, rosto e app'], ['bat', '📟 Batidas — do dia / por pessoa'], ['rel', '📊 Relatório e tratativa']];
           el.innerHTML = '<div class="sx-subnav">' + subs.map(function(s) { return '<button type="button" class="sx-subbtn' + (PT.sub === s[0] ? ' active' : '') + '" data-pt="sub" data-v="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '</div>' + (PT.sub === 'bat' ? Hbat : PT.sub === 'rel' ? Hrel : Hcad);
-          if (PT.sub === 'rel') { ptRelDesenhar(); ptTrDesenhar(); }
+          if (PT.sub === 'rel') { ptRelDesenhar(); ptTrDesenhar(); if (PT.autoTr) { PT.autoTr = false; ptTrBuscar(); } }
         }
         function ptManual(pid, dia) {
           var pes = ptPessoas(), dd = dia || PT.dia, ix = Math.max(0, pes.map(function(x) { return x.id; }).indexOf(pid));
@@ -10419,8 +10481,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var de = $('tr-de').value, ate = $('tr-ate').value, pid = $('tr-pessoa').value; PT.trf = { de: de, ate: ate, pessoa: pid };
           var lim = isoAdd(hoje(), -1); if (ate > lim) ate = lim;
           if (!de || !ate || de > ate) { showToast('Informe um período válido (até ontem).', 4000); return; }
-          var gente = R.colab.filter(function(c) { var pp = PT.pp[c.id]; return ativo(c) && (!pid || c.id === pid) && pp && (pp.face_em || pp.app); });
-          if (!gente.length) { PT.trRows = []; PT.trMsg = 'Ninguém com ponto ativo' + (pid ? ' nesta seleção' : '') + ' (precisa ter rosto cadastrado ou ponto liberado no app).'; ptTrDesenhar(); return; }
+          var gente = R.colab.filter(function(c) { var pp = PT.pp[c.id]; return ativo(c) && c.bate_ponto !== false && (!pid || c.id === pid); });
+          if (!gente.length) { PT.trRows = []; PT.trMsg = 'Ninguém marcado como “bate ponto” nesta seleção.'; ptTrDesenhar(); return; }
           ptQuery(de, ate).then(function(r) {
             var map = {}; (r.data || []).forEach(function(b) { if (!b.colaborador_id) return; map[b.colaborador_id] = map[b.colaborador_id] || {}; (map[b.colaborador_id][b.dia] = map[b.colaborador_id][b.dia] || []).push(b); });
             var rows = [], d;
@@ -14643,6 +14705,32 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           if (m && m.classList.contains('active') && tent < 6) { setTimeout(function() { avisoAniversarios(tent + 1); }, 4000); return; }
           PLSANIV.aviso();
         }
+        // ---------- Lembrete diário: ponto de ontem (quem não bateu / batida incompleta) ----------
+        function avisoPontoOntem(tent) {
+          if (!permitido('rh') || !podeF('rh', 'ponto') || !perfilAtual) return;
+          if ((perfilAtual.permissoes || {}).lembrete_ponto !== true) return;
+          tent = tent || 0;
+          var chave = 'pls-lemb-ponto-' + perfilAtual.id, ont = isoAdd(hoje(), -1);
+          try { if (localStorage.getItem(chave) === hoje()) return; } catch (e) {}
+          var m = document.getElementById('modal-generico');
+          if (m && m.classList.contains('active') && tent < 6) { setTimeout(function() { avisoPontoOntem(tent + 1); }, 4000); return; }
+          Promise.resolve(carregado.rh ? null : carregarRh()).then(function() { return ptQuery(ont, ont); }).then(function(r) {
+            var map = {}; (r.data || []).forEach(function(b) { if (b.colaborador_id) (map[b.colaborador_id] = map[b.colaborador_id] || []).push(b); });
+            var sem = [], inc = [];
+            R.colab.forEach(function(c) {
+              if (!ativo(c) || c.bate_ponto === false || (c.admissao && ont < c.admissao)) return;
+              if (statusDia(c, escEm(c, ont), ocorDe(c), ont).st !== 'trab') return;
+              var bs = map[c.id]; if (!bs) sem.push(c); else if (ptMin(bs).aberto) inc.push({ c: c, bs: bs });
+            });
+            if (!sem.length && !inc.length) return;
+            try { localStorage.setItem(chave, hoje()); } catch (e) {}
+            var h = '<div class="sx-muted" style="margin-bottom:.5rem">Ponto de <b>' + fd(ont) + '</b> (' + DOWN[dowIso(ont)] + ') ainda sem tratativa:</div>';
+            if (sem.length) h += '<h4 class="sx-aviso-h atraso">⛔ Não bateram ponto (' + sem.length + '):</h4><ul class="sx-aviso-lista">' + sem.map(function(c) { return '<li><b>' + esc(c.nome) + '</b></li>'; }).join('') + '</ul>';
+            if (inc.length) h += '<h4 class="sx-aviso-h hoje">⚠ Batida incompleta (' + inc.length + '):</h4><ul class="sx-aviso-lista">' + inc.map(function(x) { return '<li><b>' + esc(x.c.nome) + '</b> <span class="sx-muted">· ' + esc(ptTxt(x.bs)) + '</span></li>'; }).join('') + '</ul>';
+            h += '<div class="sx-muted" style="margin-top:.5rem">Em “Tratar agora” você lança falta, abonada, atestado, folga ou a batida que faltou.</div>';
+            abrirModal('🕘 Ponto de ontem para tratar', h, 'Tratar agora', function() { PT.trf = { de: ont, ate: ont, pessoa: '' }; PT.sub = 'rel'; PT.autoTr = true; setSetor('rh', 'ponto'); });
+          }).catch(function(e) { console.error('lembrete ponto:', e); });
+        }
         function renderAniv() {
           var el = $('rh-aniv'); if (!el) return;
           if (!PLSANIV.S.ok) { el.innerHTML = '<div class="sx-vazio">Carregando…</div>'; PLSANIV.carregar().then(renderAniv).catch(function(e) { el.innerHTML = '<div class="sx-vazio">Erro: ' + esc(e.message || e) + '</div>'; }); return; }
@@ -15222,7 +15310,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           }
         });
 
-        return { iniciar: iniciar, setSetor: setSetor, atualizarRail: atualizarRail, permitido: permitido, aoMudarBanco: aoMudarBanco, DEF: DEF };
+        return { iniciar: iniciar, setSetor: setSetor, atualizarRail: atualizarRail, permitido: permitido, aoMudarBanco: aoMudarBanco, DEF: DEF, FUNCOES: FUNCOES, fRestrito: fRestrito, podeF: podeF, aplicarFuncoes: aplicarFuncoes };
       })();
 
       // =====================================================================
@@ -15245,7 +15333,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         { k: 'editar', g: 'acoes', t: 'Editar demandas e mudar status' },
         { k: 'excluir', g: 'acoes', t: 'Excluir demandas' },
         { k: 'clientes', g: 'acoes', t: 'Cadastrar, editar e excluir clientes' },
-        { k: 'cadastros', g: 'acoes', t: 'Gerenciar técnicos e listas do sistema' }
+        { k: 'cadastros', g: 'acoes', t: 'Gerenciar técnicos e listas do sistema' },
+        { k: 'lembrete_ponto', g: 'avisos', t: 'Receber o lembrete diário do ponto de ontem (quem não bateu / batida incompleta) — precisa do setor RH' }
       ];
       var PERMISSOES_PADRAO = { setor_demandas: true, ver_painel: true, ver_clientes: true, ver_calendario: true, ver_ranking: true, ver_gestao: true, lancar: true, editar: true };
       var ABA_PERMISSAO = { painel: 'ver_painel', clientes: 'ver_clientes', calendario: 'ver_calendario', ranking: 'ver_ranking', historico: 'ver_gestao' };
@@ -15464,18 +15553,39 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
                 ((perms[p.k] || (p.k === 'setor_demandas' && perms.setor_demandas !== false)) ? ' checked' : '') + '> ' + escapeHtml(p.t) + '</label>';
             }).join('') + '</div>';
         }
+        function gruposFuncoes() {
+          var F = SETORES.FUNCOES, h = '';
+          Object.keys(F).forEach(function(k) {
+            var restrito = SETORES.fRestrito(k, perms);
+            h += '<div class="perm-group"><h5>' + F[k].t + ' — o que pode usar dentro do setor</h5>' + F[k].f.map(function(x) {
+              var chave = 'f_' + k + '_' + x[0];
+              return '<label class="perm-item"><input type="checkbox" data-fperm="' + chave + '" data-fset="' + k + '" data-prefixo="' + prefixo + '"' + ((!restrito || perms[chave] === true) ? ' checked' : '') + '> ' + escapeHtml(x[1]) + '</label>';
+            }).join('') + '</div>';
+          });
+          return '<div class="perm-sub-aviso" style="font-size:.78rem;color:#64748b;margin:.4rem 0">Dentro de cada setor marcado acima, escolha quais telas a pessoa enxerga. Tudo marcado = setor completo. <b>Atenção:</b> isto esconde as telas no sistema; o acesso aos dados no banco continua sendo por setor.</div>' + h;
+        }
         return '<div class="perm-box" id="' + prefixo + '-perms">' +
-          grupo('setores', 'Setores que pode acessar') +
+          grupo('setores', 'Setores que pode acessar') + gruposFuncoes() +
           '<div class="perm-group"><h5>Demandas — aba sempre visível</h5><div class="perm-item" style="cursor:default;">✔ Lançamento e Demandas (consulta)</div></div>' +
           grupo('abas', 'Demandas — abas que pode ver') + grupo('acoes', 'Demandas — o que pode fazer') + '</div>' +
+          '<div class="perm-box" style="margin-top:.5rem">' + grupo('avisos', 'Avisos na tela inicial') + '</div>' +
           '<div class="perm-admin-note" id="' + prefixo + '-admin-note" style="display:none;">Administrador: acesso total, igual ao do Vyctor — inclusive a esta tela de usuários.</div>';
       }
 
       function lerPermissoes(prefixo) {
         var out = {};
+        var fs = {};
         document.querySelectorAll('input[data-prefixo="' + prefixo + '"]').forEach(function(i) {
           var pk = i.getAttribute('data-perm');
-          if (i.checked) out[pk] = true; else if (pk === 'setor_demandas') out[pk] = false;
+          if (pk) { if (i.checked) out[pk] = true; else if (pk === 'setor_demandas') out[pk] = false; return; }
+          var fk = i.getAttribute('data-fperm'), st = i.getAttribute('data-fset'); if (!fk) return;
+          (fs[st] = fs[st] || []).push([fk, i.checked]);
+        });
+        Object.keys(fs).forEach(function(st) {
+          var tot = fs[st].length, on = fs[st].filter(function(x) { return x[1]; }).length;
+          if (on === tot || !out['setor_' + st]) return;
+          if (on === 0) throw new Error('No setor ' + SETORES.FUNCOES[st].t + ' marque pelo menos uma função (ou desmarque o setor).');
+          fs[st].forEach(function(x) { out[x[0]] = x[1]; });
         });
         return out;
       }
@@ -15492,8 +15602,12 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         var pm = u.permissoes || {};
         if (u.parceiro) return '<span class="perm-chip" style="background:#ede9fe;color:#5b21b6;">🤝 Parceiro: ' + escapeHtml(u.parceiro) + '</span>';
         var setores = SETORES.DEF.filter(function(x) { return x.k === 'demandas' ? pm.setor_demandas !== false : pm['setor_' + x.k] === true; });
-        var lib = PERMISSOES.filter(function(p) { return p.g !== 'setores' && pm[p.k]; });
+        var lib = PERMISSOES.filter(function(p) { return p.g !== 'setores' && p.g !== 'avisos' && pm[p.k]; });
         var h = '<span class="perm-chip" style="background:#dbeafe;color:#1e40af;">Setores: ' + (setores.length ? setores.map(function(x) { return x.t; }).join(' · ') : 'nenhum') + '</span>';
+        Object.keys(SETORES.FUNCOES).forEach(function(k) {
+          if (pm['setor_' + k] === true && SETORES.fRestrito(k, pm)) h += '<span class="perm-chip" style="background:#fef3c7;color:#92400e;">' + SETORES.FUNCOES[k].t + ': só ' + SETORES.FUNCOES[k].f.filter(function(x) { return pm['f_' + k + '_' + x[0]] === true; }).map(function(x) { return x[1]; }).join(', ') + '</span>';
+        });
+        if (pm.lembrete_ponto) h += '<span class="perm-chip" style="background:#dcfce7;color:#166534;">🔔 Lembrete do ponto</span>';
         if (pm.setor_demandas === false) return '<div class="perm-chips">' + h + '</div>';
         if (!lib.length) return '<div class="perm-chips">' + h + '<span class="perm-chip">Demandas: somente consulta</span></div>';
         return '<div class="perm-chips">' + h + lib.map(function(p) { return '<span class="perm-chip">' + escapeHtml(p.t) + '</span>'; }).join('') + '</div>';
@@ -15650,14 +15764,15 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         var fUsr = document.getElementById('form-usuario');
         if (fUsr) fUsr.addEventListener('submit', function(e) {
           e.preventDefault();
-          var btn = document.getElementById('usr-btn-criar');
+          var btn = document.getElementById('usr-btn-criar'), permsN;
+          try { permsN = lerPermissoes('novo'); } catch (er) { showToast(er.message, 5000); return; }
           var dados = {
             acao: 'criar',
             nome: document.getElementById('usr-nome').value.trim(),
             email: document.getElementById('usr-email').value.trim(),
             senha: document.getElementById('usr-senha').value,
             papel: document.getElementById('usr-papel').value,
-            permissoes: lerPermissoes('novo')
+            permissoes: permsN
           };
           btn.disabled = true;
           chamarAdmin(dados).then(function() {
