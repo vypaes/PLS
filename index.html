@@ -2628,7 +2628,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v110 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v111 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8877,6 +8877,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="form-group"><label class="form-label">Empresa (aparece no recibo)</label><select id="rh-m-emp" class="form-control">' + opts(R.empresas.map(function(e) { return { v: e.id, t: e.nome }; }), c.empresa_id, '— escolher —') + '</select></div>' +
             f('func', 'Função / cargo', c.funcao) + f('adm', 'Data de admissão', c.admissao, 'date') + f('dem', 'Data de demissão', c.demissao, 'date') + f('mdem', 'Motivo da demissão', c.motivo_demissao, 'text', { full: true }) +
             '<div class="form-group"><label class="form-label">Salário combinado (R$)</label><input id="rh-m-sal" class="form-control" inputmode="decimal" value="' + numStr(c.salario) + '"></div>' +
+            '<div class="form-group"><label class="form-label">Lançar pagamentos no GestãoClick?</label><select id="rh-m-gc" class="form-control">' + opts([{ v: '1', t: 'Sim' }, { v: '0', t: 'Não (ex.: funcionário pessoal, fora da empresa)' }], c.gestaoclick === false ? '0' : '1') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Controla o ponto?</label><select id="rh-m-bp" class="form-control">' + opts([{ v: '1', t: 'Sim, bate ponto' }, { v: '0', t: 'Não bate ponto (gerente, sócio…)' }], c.bate_ponto === false ? '0' : '1') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Tem direito a férias?</label><select id="rh-m-gf" class="form-control">' + opts([{ v: '1', t: 'Sim, goza férias' }, { v: '0', t: 'Não — trabalho contínuo' }], c.goza_ferias === false ? '0' : '1') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Carteira assinada?</label><select id="rh-m-clt" class="form-control">' + opts([{ v: '0', t: 'Não — pago tudo ao colaborador (FGTS dentro do recibo)' }, { v: '1', t: 'Sim — carteira assinada (recibo no padrão do contador: INSS, IRRF e FGTS pela empresa)' }], c.carteira_assinada ? '1' : '0') + '</select></div>' +
@@ -8935,7 +8936,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               nascimento: $('rh-m-nasc').value || null, telefone: $('rh-m-tel').value.trim() || null, endereco: $('rh-m-end').value.trim() || null,
               empresa_id: $('rh-m-emp').value || null, funcao: $('rh-m-func').value.trim() || null,
               admissao: $('rh-m-adm').value || null, demissao: $('rh-m-dem').value || null, motivo_demissao: $('rh-m-mdem').value.trim() || null,
-              goza_ferias: $('rh-m-gf').value === '1', bate_ponto: $('rh-m-bp').value === '1', salario: r2(parseValor($('rh-m-sal').value)), fgts_separado: $('rh-m-fgts').value === '1', carteira_assinada: $('rh-m-clt').value === '1', departamento: $('rh-m-dep').value.trim() || null, matricula: $('rh-m-mat').value.trim() || null,
+              goza_ferias: $('rh-m-gf').value === '1', bate_ponto: $('rh-m-bp').value === '1', gestaoclick: $('rh-m-gc').value === '1', salario: r2(parseValor($('rh-m-sal').value)), fgts_separado: $('rh-m-fgts').value === '1', carteira_assinada: $('rh-m-clt').value === '1', departamento: $('rh-m-dep').value.trim() || null, matricula: $('rh-m-mat').value.trim() || null,
               pis: $('rh-m-pis').value.trim() || null, ctps: $('rh-m-ctps').value.trim() || null, pix: $('rh-m-pix').value.trim() || null,
               beneficios: bens, obs: $('rh-m-obs').value.trim() || null, tecnico_nome: $('rh-m-tec').value || null
             };
@@ -15728,9 +15729,10 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         var t = ev.target; if (!t || !t.getAttribute) return;
         if (t.id === 'gc-listar') {
           var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…';
-          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk(sb.from(k).select('*').eq('pago', true).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
+          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk(sb.from(k).select('*').eq('pago', true).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
             var nm = {}; (r[1].data || []).concat(r[2].data || []).forEach(function(x) { nm[x.id] = x.nome; });
-            var l = [].concat(r[0]).sort(function(a, b) { return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || '')); });
+            var fora = {}; (r[1].data || []).forEach(function(x) { if (x.gestaoclick === false) fora[x.id] = 1; });
+            var l = [].concat(r[0]).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || '')); });
             var brl = function(n) { return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
             el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Pago em</th><th>Valor</th><th></th></tr></thead><tbody>' + l.map(function(x) {
               var v = x.liquido;
