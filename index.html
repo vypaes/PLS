@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v119 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v120 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -7693,7 +7693,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // Chave f_<setor>_<função>. Sem nenhuma chave f_<setor>_* → o setor inteiro (como era antes).
         var FUNCOES = {
           locacoes: { sel: '[data-sx="lo-sub"]', t: 'Locações', f: [['faturas', 'Faturas do mês'], ['locacoes', 'Locações'], ['servicos', 'Contratos de serviço']] },
-          parceiros: { sel: '[data-sx="pa-sub"]', t: 'Parceiros', f: [['equip', 'Equipamentos'], ['orc', 'Orçamentos'], ['contr', 'Contratos'], ['com', 'Comissões e acertos']] },
+          parceiros: { sel: '[data-sx="pa-sub"]', t: 'Parceiros', f: [['equip', 'Equipamentos'], ['orc', 'Orçamentos'], ['contr', 'Contratos'], ['com', 'Comissões e acertos'], ['cad', 'Cadastro de parceiros']] },
           rh: { sel: '[data-sx="rh-sub"]', t: 'RH', f: [['colab', 'Colaboradores'], ['lanc', 'Descontos e vales'], ['recibos', 'Recibos de pagamento'], ['ferias', 'Férias'], ['dec', '13º salário'], ['resc', 'Rescisão'], ['freq', 'Frequência'], ['ponto', 'Ponto'], ['dia', 'Diaristas'], ['aniv', 'Aniversariantes']] },
           comercial: { sel: '[data-cm="sub"]', t: 'Comercial', f: [['propostas', 'Propostas / orçamentos'], ['contratos', 'Contratos'], ['modelos', 'Modelos e textos']] },
           manutencao: { sel: '[data-man="sub"]', t: 'Manutenção', f: [['docs', 'Histórico dos clientes'], ['vencimentos', 'Vencimentos'], ['equip', 'Equipamentos e peças'], ['pend', 'Pendências dos equipamentos'], ['planos', 'Planos de manutenção']] }
@@ -7934,12 +7934,20 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
 
         function entrarLoc() {
-          montarLoc();
+          atualizarParcCad(); montarLoc();
           carregarLoc().then(function() { renderLoc(); desenharRail(); avisoDoDia(); })
             .catch(function(e) { console.error(e); showToast('Não foi possível carregar as locações: ' + (e.message || e), 5000); });
           renderLoc();
         }
 
+
+        // ---------- CADASTRO DE PARCEIROS (donos das máquinas; no GestãoClick são clientes) ----------
+        var PARC_CAD = [], PARC_CAD_OK = false;
+        function atualizarParcCad() { return sb.from('parceiros').select('*').order('nome').then(function(r) { if (!r.error) { PARC_CAD = r.data || []; PARC_CAD_OK = true; } }, function() {}); }
+        function parcNomes() { return ['PLS EMPILHADEIRAS'].concat(PARC_CAD.map(function(p) { return p.nome; })); }
+        function donoOk(d, orig) { d = String(d || '').trim().toUpperCase(); if (!d || !PARC_CAD_OK || d === String(orig || '').trim().toUpperCase()) return true; return parcNomes().some(function(n) { return n.toUpperCase() === d; }); }
+        var MSG_DONO = 'O dono precisa estar no cadastro de parceiros (Parceiros → Cadastro). Escolha da lista ou cadastre o parceiro antes.';
+        function parcOptsDono(donos) { var o = {}; Object.keys(donos || {}).forEach(function(n) { o[n] = 1; }); parcNomes().forEach(function(n) { o[n] = 1; }); return Object.keys(o).sort().map(function(n) { return '<option value="' + esc(n) + '">'; }).join(''); }
 
         // ---------- FROTA ----------
         var F = { itens: [], st: '', q: '' };
@@ -7955,7 +7963,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div id="fr-kpis" class="kpi-grid"></div><div class="table-container" id="fr-tabela"></div>';
         }
         function entrarFrota() {
-          montarFrota(); renderFrota();
+          atualizarParcCad(); montarFrota(); renderFrota();
           carregarFrota().then(renderFrota).catch(function(e) { console.error(e); showToast('Não foi possível carregar a frota: ' + (e.message || e), 5000); });
         }
         function carregarFrota() { return chk(sb.rpc('frota_listar')).then(function(r) { F.itens = r.data || []; }); }
@@ -7984,12 +7992,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function montarParc() {
           var el = $('setor-parceiros'); if (!el || el.getAttribute('data-ok')) return; el.setAttribute('data-ok', '1');
           el.innerHTML = '<div class="sx-toolbar"><span id="pa-titulo" style="font-weight:800"></span><select id="pa-sel" class="form-control sx-w" style="display:none"></select>' +
-            '<button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="equip">🚜 Equipamentos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="orc">📝 Orçamentos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="contr">📑 Contratos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="com">💰 Comissões e acertos</button></div>' +
+            '<button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="equip">🚜 Equipamentos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="orc">📝 Orçamentos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="contr">📑 Contratos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="com">💰 Comissões e acertos</button><button type="button" class="sx-subbtn" data-sx="pa-sub" data-v="cad" id="pa-btn-cad">🤝 Cadastro</button></div>' +
             '<div id="pa-kpis" class="kpi-grid"></div><div class="table-container" id="pa-tabela"></div>';
         }
         var TODOS = '__todos__';
         function entrarParc() {
-          montarParc(); renderParc();
+          atualizarParcCad().then(function() { if (PA.sub === 'cad') renderParc(); }); montarParc(); renderParc();
           chk(sb.rpc('parceiros_nomes')).then(function(r) {
             PA.nomes = r.data || []; var multi = PA.nomes.length > 1;
             if (!PA.sel || (PA.sel !== TODOS && PA.nomes.indexOf(PA.sel) < 0) || (PA.sel === TODOS && !multi)) PA.sel = multi ? TODOS : (PA.nomes[0] || '');
@@ -8021,6 +8029,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var todos = PA.sel === TODOS, thP = todos ? '<th>Parceiro</th>' : '', tdP = function(x) { return todos ? '<td><b>' + esc(x._p || '') + '</b></td>' : ''; };
           $('pa-titulo').textContent = todos ? 'Todos os parceiros' : 'Parceiro: ' + (PA.sel || (eu ? perfilAtual.parceiro : '—'));
           document.querySelectorAll('#setor-parceiros [data-sx=pa-sub]').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === PA.sub); });
+          var bc = $('pa-btn-cad'); if (bc) bc.style.display = eu ? 'none' : '';
+          if (PA.sub === 'cad' && !eu) { $('pa-kpis').innerHTML = ''; $('pa-tabela').innerHTML = parcCadHtml(); return; }
           if (!d) { $('pa-kpis').innerHTML = ''; $('pa-tabela').innerHTML = '<div class="sx-vazio">' + (eu ? 'Carregando…' : 'Cadastre equipamentos na Frota com o nome do parceiro em “Dono do equipamento”.') + '</div>'; return; }
           var eq = d.equipamentos || [], pr = (d.propostas || []).filter(function(x) { return x.status !== 'RASCUNHO'; }), lc = d.lancamentos || [];
           var cont = eq.filter(function(i) { return i.status === 'LOCADA'; }), n = function(st) { return eq.filter(function(i) { return i.status === st; }).length; };
@@ -8106,6 +8116,20 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return chk(sb.from('parceiro_lancamentos').insert(novos).select()).then(function() { return carregarParc(); }).then(function() { renderParc(); showToast(novos.length + ' lançamento(s) gerado(s) ✔'); });
           });
         }
+        function parcCadHtml() {
+          var sit = function(p) { var er = /^erro/.test(p.gc_resp || ''); return p.gc_id ? '<span style="color:#16a34a;font-weight:700">✔ vinculado</span> <span class="sx-muted">(cliente ' + esc(p.gc_id) + ')</span>' : (er ? '<span style="color:#dc2626;font-size:.8rem">❌ ' + esc(String(p.gc_resp).replace(/^erro:\s*/, '')) + '</span> <button type="button" class="btn-row" data-sx="pa-cad-tentar" data-id="' + esc(p.id) + '">Tentar de novo</button>' : '<span class="sx-muted">⏳ enviando ao GestãoClick…</span>'); };
+          return '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-sx="pa-cad-novo">➕ Novo parceiro</button><span class="sx-muted" style="font-size:.78rem">No GestãoClick o parceiro é um cliente. Ao cadastrar, o sistema procura pelo CNPJ/CPF lá e vincula; se não achar, cria.</span></div>' +
+            (PARC_CAD.length ? '<table class="table-pls"><thead><tr><th>Parceiro (nome no sistema)</th><th>Razão social</th><th>CNPJ / CPF</th><th>GestãoClick</th></tr></thead><tbody>' + PARC_CAD.map(function(p) { return '<tr><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.razao_social || '—') + '</td><td>' + esc(p.cnpj || '—') + '</td><td>' + sit(p) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum parceiro cadastrado.</div>');
+        }
+        function novoParcCad() {
+          abrirModal('Novo parceiro', '<div class="form-grid"><div class="form-group full-width"><label class="form-label">Nome do parceiro (como aparece em Frota e Locações) <span class="req-star">*</span></label><input id="pc-nome" class="form-control" placeholder="ex.: JOEL FARIAS"></div>' +
+            '<div class="form-group full-width"><label class="form-label">Razão social / nome completo</label><input id="pc-razao" class="form-control"></div>' +
+            '<div class="form-group"><label class="form-label">CNPJ / CPF (recomendado: é por ele que acho o cadastro no GestãoClick)</label><input id="pc-doc" class="form-control" inputmode="numeric"></div></div>', 'Cadastrar', function() {
+            var nome = $('pc-nome').value.trim().toUpperCase(); if (!nome) throw new Error('Informe o nome do parceiro.');
+            if (PARC_CAD.some(function(p) { return p.nome.toUpperCase() === nome; })) throw new Error('Já existe um parceiro com esse nome.');
+            return chk(sb.from('parceiros').insert({ nome: nome, razao_social: $('pc-razao').value.trim() || null, cnpj: $('pc-doc').value.trim() || null }).select()).then(function() { return atualizarParcCad(); }).then(function() { renderParc(); showToast('Parceiro cadastrado ✔ — vinculando ao GestãoClick…', 5000); setTimeout(function() { atualizarParcCad().then(function() { if (PA.sub === 'cad') renderParc(); }); }, 6000); });
+          });
+        }
         function novoLancParc() {
           var todos = PA.sel === TODOS;
           abrirModal('Novo lançamento' + (todos ? '' : ' — ' + PA.sel), '<div class="form-grid">' + (todos ? '<div class="form-group full-width"><label class="form-label">Parceiro <span class="req-star">*</span></label><select id="pa-n-par" class="form-control">' + opts(PA.nomes) + '</select></div>' : '') + '<div class="form-group full-width"><label class="form-label">Quem paga</label><select id="pa-n-sen" class="form-control">' + opts([{ v: 'RECEBER', t: 'Parceiro paga à PLS (comissão / acerto)' }, { v: 'PAGAR', t: 'PLS paga ao parceiro (repasse)' }], 'RECEBER') + '</select></div>' +
@@ -8160,7 +8184,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var locada = it.status === 'LOCADA';
           return '<div class="form-grid">' +
             '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="fr-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>' +
-            '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="fr-m-dono" class="form-control" list="fr-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="fr-dl-dono">' + Object.keys(donos).map(function(n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>' +
+            '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="fr-m-dono" class="form-control" list="fr-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="fr-dl-dono">' + parcOptsDono(donos) + '</datalist></div>' +
             '<div class="form-group"><label class="form-label">Status</label>' + (locada ? '<input class="form-control" value="LOCADA (encerre a locação em Locações para mudar)" disabled><input type="hidden" id="fr-m-status" value="LOCADA">' :
               '<select id="fr-m-status" class="form-control">' + opts([{ v: 'DISPONÍVEL', t: 'DISPONÍVEL' }, { v: 'EM MANUTENÇÃO', t: 'EM MANUTENÇÃO' }, { v: 'BAIXADO', t: 'VENDIDO / BAIXADO' }], it.status) + '</select>') + '</div>' +
             '<div class="form-group full-width" id="fr-m-baixa" style="display:' + (it.status === 'BAIXADO' ? 'block' : 'none') + '"><div class="form-grid"><div class="form-group"><label class="form-label">Motivo da baixa <span class="req-star">*</span></label><input id="fr-m-motivo" class="form-control" placeholder="Ex.: vendido para Fulano, sucata, roubo…" value="' + esc(it.baixa_motivo || '') + '"></div>' +
@@ -8177,6 +8201,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var st = $('fr-m-status').value, equip = $('fr-m-equip').value.trim();
             if (!equip) throw new Error('Informe o equipamento.');
             if (st === 'BAIXADO' && !$('fr-m-motivo').value.trim()) throw new Error('Informe o motivo da baixa (vendido, sucata…).');
+            if (!donoOk($('fr-m-dono').value, it && it.dono)) throw new Error(MSG_DONO);
             var pay = { id: it ? it.id : null, equipamento: equip, dono: $('fr-m-dono').value.trim(), status: st, anotacoes: $('fr-m-obs').value.trim(),
               ficha: fichaLinhas($('fr-m-ficha').value).length ? $('fr-m-ficha').value.trim() : '', baixa_motivo: st === 'BAIXADO' ? $('fr-m-motivo').value.trim() : '', baixa_em: st === 'BAIXADO' ? ($('fr-m-baixaem').value || hoje()) : '' };
             var arq = $('fr-m-foto').files[0], tirar = $('fr-m-fotodel') && $('fr-m-fotodel').checked, fotoAntiga = it ? it.foto_path : null, passo = Promise.resolve();
@@ -8471,7 +8496,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<select id="lo-m-trocar" class="form-control"><option value="">' + esc(it.equipamento || '') + ' (equipamento atual)</option>' + (disp.length ? '<optgroup label="Trocar por um equipamento DISPONÍVEL da Frota">' + disp.map(function(i) { return '<option value="' + esc(i.id) + '" data-dono="' + esc(i.dono || '') + '">' + esc(i.equipamento) + (i.dono ? ' — ' + esc(i.dono) : '') + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
                 '<div class="sx-muted" style="font-size:0.72rem;margin-top:2px">' + (disp.length ? 'Para trocar a máquina, escolha uma DISPONÍVEL da Frota: ela assume esta locação (cliente, valor, vencimento, prazo, faturas e anexos) e a atual volta para DISPONÍVEL.' : 'Nenhum outro equipamento DISPONÍVEL na Frota para trocar. Cadastre ou libere um no setor Frota.') + ' Para corrigir o nome do equipamento, edite-o no setor Frota.</div></div>';
             })() : '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="lo-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>') +
-              '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="lo-m-dono" class="form-control" list="lo-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="lo-dl-dono">' + Object.keys(donos).map(function(n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>') +
+              '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="lo-m-dono" class="form-control" list="lo-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="lo-dl-dono">' + parcOptsDono(donos) + '</datalist></div>') +
             '<div class="form-group"><label class="form-label">Status</label><select id="lo-m-status" class="form-control">' + opts(serv ? ['ATIVO', 'ENCERRADO'] : ['LOCADA', 'EM MANUTENÇÃO', 'DISPONÍVEL'], it.status) + '</select></div>' +
             '<div class="form-group"><label class="form-label">Valor mensal (R$)</label><input id="lo-m-valor" class="form-control" inputmode="decimal" value="' + numStr(it.valor) + '"></div>' +
             '<div class="form-group"><label class="form-label">Enviar a fatura quantos dias ANTES do vencimento?</label><input id="lo-m-envio" type="number" min="0" max="180" class="form-control" value="' + (it.dias_antes != null ? it.dias_antes : 30) + '"></div>' +
@@ -8514,6 +8539,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (!it && tipo === 'locacao') { abrirNovaLocacao(); return; }
           abrirModal((it ? 'Editar ' : 'Novo ') + (tipo === 'servico' ? 'contrato de serviço' : 'equipamento / locação'), formItem(it, tipo), 'Salvar', function() {
             var serv = tipo === 'servico';
+            if (!serv && !donoOk($('lo-m-dono').value, it && it.dono)) throw new Error(MSG_DONO);
             var d = {
               tipo: tipo,
               cliente: $('lo-m-cliente').value.trim() || null,
@@ -11273,6 +11299,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div id="cm-editor" style="display:none"></div>';
         }
         function entrarCom() {
+          atualizarParcCad();
           montarCom(); renderCom();
           Promise.all([carregarCom(), carregarLoc()]).then(renderCom)
             .catch(function(e) { console.error(e); showToast('Não foi possível carregar o Comercial: ' + (e.message || e), 5000); });
@@ -11673,13 +11700,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               return '<div class="form-group full-width vn-un" data-x="' + x + '" style="border:1px solid #e2e8f0;border-radius:8px;padding:.6rem;margin-bottom:.5rem"><label class="form-label"><b>' + esc(u.i.equipamento.slice(0, 110)) + (u.i.equipamento.length > 110 ? '…' : '') + '</b>' + (u.tot > 1 ? ' — unidade ' + (u.n + 1) + ' de ' + u.tot : '') + (u.i.local ? '<br><span class="sx-muted">' + esc(u.i.local.slice(0, 90)) + '</span>' : '') + '</label>' +
                 '<select class="form-control vn-sel" onchange="this.parentNode.querySelector(\'.vn-novo\').style.display=this.value?\'none\':\'\'"><option value="">➕ Cadastrar como novo equipamento da frota</option>' + livres.map(function(f) { return '<option value="' + f.id + '">' + esc(f.equipamento) + (f.dono ? ' — ' + esc(f.dono) : '') + '</option>'; }).join('') + '</select>' +
                 '<div class="vn-novo form-grid" style="margin-top:.4rem"><div class="form-group"><label class="form-label">Nome na frota</label><input class="form-control vn-nome" value="' + esc(nomeSug) + '"></div><div class="form-group"><label class="form-label">Dono da máquina</label><input class="form-control vn-dono" list="vn-dl-dono" value="PLS EMPILHADEIRAS"></div></div></div>';
-            }).join('') + '<datalist id="vn-dl-dono">' + Object.keys(donos).sort().map(function(n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+            }).join('') + '<datalist id="vn-dl-dono">' + parcOptsDono(donos) + '</datalist>';
           abrirModal('Vincular equipamentos à frota — ' + p.codigo, corpo, 'Vincular e continuar', function() {
             var esc2 = {}, sel = [];
             document.querySelectorAll('#modal-generico-corpo .vn-un').forEach(function(box, x) {
               var v = box.querySelector('.vn-sel').value, nome = box.querySelector('.vn-nome').value.trim(), dono = box.querySelector('.vn-dono').value.trim();
               if (v) { if (esc2[v]) throw new Error('A mesma máquina da frota foi escolhida duas vezes.'); esc2[v] = 1; }
               else if (!nome) throw new Error('Informe o nome do equipamento a cadastrar na frota.');
+              if (!v && !donoOk(dono)) throw new Error(MSG_DONO);
               sel.push({ v: v, nome: nome, dono: dono || 'PLS EMPILHADEIRAS' });
             });
             var novos = [], seq = Promise.resolve();
@@ -15311,6 +15339,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'pa-ver-eq': verEqParc(id); break;
             case 'pa-gerar': gerarComissoes(); break;
             case 'pa-novo': novoLancParc(); break;
+            case 'pa-cad-novo': novoParcCad(); break;
+            case 'pa-cad-tentar': a.disabled = true; sb.functions.invoke('gestaoclick', { body: { acao: 'enviar', tabela: 'parceiros', id: id } }).then(function(r) { showToast(r.error || (r.data && r.data.erro) ? '❌ ' + ((r.data && r.data.erro) || r.error.message) : 'Vinculado ✔', 6000); return atualizarParcCad(); }).then(function() { renderParc(); }); break;
             case 'pa-pago': pagoLancParc(id); break;
             case 'pa-del': delLancParc(id); break;
             case 'fr-editar': abrirFrota(id); break;
@@ -15835,7 +15865,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         }).catch(function() { el.textContent = ''; });
       }
       document.addEventListener('click', function(ev) { var t = ev.target.closest && ev.target.closest('[data-tab="config"],[data-setor="gerencial"]'); if (t) setTimeout(gcAutoCarregar, 700); });
-      var GC_TAB = { rh_decimo: '13º salário', rh_lancamentos: 'Vale', rh_recibos: 'Folha', rh_rescisoes: 'Rescisão', rh_pj_pagamentos: 'Pagamento PJ', rh_diarista_pag: 'Diaristas', parceiro_lancamentos: 'Repasse parceiro' }; // o que já existia foi lançado à mão (gc_id = manual): só entra o 13º e o que for criado daqui para frente
+      var GC_TAB = { rh_decimo: '13º salário', rh_lancamentos: 'Vale', rh_recibos: 'Folha', rh_rescisoes: 'Rescisão', rh_pj_pagamentos: 'Pagamento PJ', rh_diarista_pag: 'Diaristas', parceiro_lancamentos: 'Repasse parceiro', clientes: 'Cliente', parceiros: 'Parceiro (cadastro)' }; // o que já existia foi lançado à mão (gc_id = manual): só entra o 13º e o que for criado daqui para frente
       document.addEventListener('click', function(ev) {
         var t = ev.target; if (!t || !t.getAttribute) return;
         if (t.id === 'gc-auto-btn') {
@@ -15851,7 +15881,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         }
         if (t.id === 'gc-listar') {
           var el = document.getElementById('gc-lista'); el.textContent = 'Carregando…'; gcAutoCarregar();
-          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk((k === 'rh_lancamentos' ? sb.from(k).select('*').eq('categoria', 'vale').eq('natureza', 'desconto') : (k === 'parceiro_lancamentos' ? sb.from(k).select('*').eq('sentido', 'PAGAR') : sb.from(k).select('*').eq('pago', true))).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
+          Promise.all(Object.keys(GC_TAB).map(function(k) { return chk((k === 'rh_lancamentos' ? sb.from(k).select('*').eq('categoria', 'vale').eq('natureza', 'desconto') : ((k === 'clientes' || k === 'parceiros') ? sb.from(k).select('*') : (k === 'parceiro_lancamentos' ? sb.from(k).select('*').eq('sentido', 'PAGAR') : sb.from(k).select('*').eq('pago', true)))).is('gc_id', null)).then(function(r) { return (r.data || []).map(function(x) { x._tab = k; return x; }); }); }).concat([chk(sb.from('rh_colaboradores').select('id,nome,gestaoclick')), chk(sb.from('rh_prestadores').select('id,nome'))])).then(function(r) {
             var nm = {}; var nt = Object.keys(GC_TAB).length; (r[nt].data || []).concat(r[nt + 1].data || []).forEach(function(x) { nm[x.id] = x.nome; });
             var fora = {}; (r[nt].data || []).forEach(function(x) { if (x.gestaoclick === false) fora[x.id] = 1; });
             var l = [].concat.apply([], r.slice(0, nt)).filter(function(x) { return !fora[x.colaborador_id]; }).sort(function(a, b) { var ea = /^erro/.test(a.gc_resp || '') ? 0 : 1, eb = /^erro/.test(b.gc_resp || '') ? 0 : 1; return ea - eb || String(b.data_pagamento || b.data || b.vencimento || '').localeCompare(String(a.data_pagamento || a.data || a.vencimento || '')); });
@@ -15859,9 +15889,17 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             el.innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Pessoa</th><th>Data</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(function(x) {
               var v = (x._tab === 'rh_lancamentos' || x._tab === 'parceiro_lancamentos') ? x.valor : (x.liquido != null ? x.liquido : (x.total != null ? x.total : x.total_vencimentos)), er = /^erro/.test(x.gc_resp || ''), parcial = er && /parcial/.test(x.gc_resp);
               var sit = er ? '<span style="color:#dc2626;font-size:.8rem">❌ ' + escapeHtml(String(x.gc_resp).replace(/^erro:\s*/, '')) + '</span>' : (x.gc_resp === 'enviando' ? '<span class="sx-muted">enviando…</span>' : '<span class="sx-muted">aguardando</span>');
-              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(x.parceiro || nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + ((x.data_pagamento || x.data || x.vencimento) ? String(x.data_pagamento || x.data || x.vencimento).split('-').reverse().join('/') : '—') + '</td><td>' + brl(v) + '</td><td>' + sit + '</td><td class="sx-acoes">' + (parcial ? '' : '<button type="button" class="btn-pls-secondary" data-gc="montar" data-tab="' + x._tab + '" data-id="' + x.id + '">' + (er ? 'Tentar de novo' : 'Ver / enviar') + '</button> ') + '<button type="button" class="btn-pls-secondary" data-gc="excluir" data-tab="' + x._tab + '" data-id="' + x.id + '" title="Não enviar este lançamento ao GestãoClick">🗑 Excluir da fila</button></td></tr>';
+              return '<tr><td>' + GC_TAB[x._tab] + '</td><td>' + escapeHtml(x.parceiro || ((x._tab === 'clientes' || x._tab === 'parceiros') ? x.nome : '') || nm[x.colaborador_id || x.prestador_id] || '?') + '</td><td>' + ((x.data_pagamento || x.data || x.vencimento || String(x.created_at || '').slice(0, 10)) ? String(x.data_pagamento || x.data || x.vencimento || String(x.created_at || '').slice(0, 10)).split('-').reverse().join('/') : '—') + '</td><td>' + ((x._tab === 'clientes' || x._tab === 'parceiros') ? '—' : brl(v)) + '</td><td>' + sit + '</td><td class="sx-acoes">' + (parcial ? '' : '<button type="button" class="btn-pls-secondary" data-gc="' + ((x._tab === 'clientes' || x._tab === 'parceiros') ? 'enviar-cad' : 'montar') + '" data-tab="' + x._tab + '" data-id="' + x.id + '">' + (er ? 'Tentar de novo' : 'Ver / enviar') + '</button> ') + '<button type="button" class="btn-pls-secondary" data-gc="excluir" data-tab="' + x._tab + '" data-id="' + x.id + '" title="Não enviar este lançamento ao GestãoClick">🗑 Excluir da fila</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div style="color:#64748b">Nenhuma pendência. Tudo que foi pago já está no GestãoClick.</div>';
           }).catch(function(e) { el.textContent = '❌ ' + (e.message || e); });
+        }
+        if (t.getAttribute('data-gc') === 'enviar-cad') {
+          var tabc = t.getAttribute('data-tab'), idc = t.getAttribute('data-id'); t.disabled = true;
+          sb.functions.invoke('gestaoclick', { body: { acao: 'enviar', tabela: tabc, id: idc } }).then(function(r) {
+            var m = r.error ? r.error.message : (r.data && r.data.erro); showToast(m ? '❌ ' + m : (r.data && r.data.vinculado ? 'Vinculado ao cadastro do GestãoClick ✔' : 'Criado no GestãoClick ✔'), 7000);
+            var lb = document.getElementById('gc-listar'); if (lb) lb.click();
+          });
+          return;
         }
         if (t.getAttribute('data-gc') === 'montar') {
           var tab = t.getAttribute('data-tab'), id = t.getAttribute('data-id');
