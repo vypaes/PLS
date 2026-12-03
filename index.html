@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v120 — 02/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v121 — 02/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -7947,6 +7947,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function parcNomes() { return ['PLS EMPILHADEIRAS'].concat(PARC_CAD.map(function(p) { return p.nome; })); }
         function donoOk(d, orig) { d = String(d || '').trim().toUpperCase(); if (!d || !PARC_CAD_OK || d === String(orig || '').trim().toUpperCase()) return true; return parcNomes().some(function(n) { return n.toUpperCase() === d; }); }
         var MSG_DONO = 'O dono precisa estar no cadastro de parceiros (Parceiros → Cadastro). Escolha da lista ou cadastre o parceiro antes.';
+        function parcSelDono(atual, padrao) { var cur = atual != null && atual !== '' ? String(atual) : (padrao || ''), nomes = parcNomes().slice(); if (cur && nomes.indexOf(cur) < 0) nomes.push(cur); nomes.sort(function(a, b) { return String(a).localeCompare(String(b), 'pt-BR'); }); return '<option value=""' + (cur ? '' : ' selected') + '>(sem dono)</option>' + nomes.map(function(n) { return '<option value="' + esc(n) + '"' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
         function parcOptsDono(donos) { var o = {}; Object.keys(donos || {}).forEach(function(n) { o[n] = 1; }); parcNomes().forEach(function(n) { o[n] = 1; }); return Object.keys(o).sort().map(function(n) { return '<option value="' + esc(n) + '">'; }).join(''); }
 
         // ---------- FROTA ----------
@@ -8119,13 +8120,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function parcCadHtml() {
           var sit = function(p) { var er = /^erro/.test(p.gc_resp || ''); return p.gc_id ? '<span style="color:#16a34a;font-weight:700">✔ vinculado</span> <span class="sx-muted">(cliente ' + esc(p.gc_id) + ')</span>' : (er ? '<span style="color:#dc2626;font-size:.8rem">❌ ' + esc(String(p.gc_resp).replace(/^erro:\s*/, '')) + '</span> <button type="button" class="btn-row" data-sx="pa-cad-tentar" data-id="' + esc(p.id) + '">Tentar de novo</button>' : '<span class="sx-muted">⏳ enviando ao GestãoClick…</span>'); };
           return '<div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-sx="pa-cad-novo">➕ Novo parceiro</button><span class="sx-muted" style="font-size:.78rem">No GestãoClick o parceiro é um cliente. Ao cadastrar, o sistema procura pelo CNPJ/CPF lá e vincula; se não achar, cria.</span></div>' +
-            (PARC_CAD.length ? '<table class="table-pls"><thead><tr><th>Parceiro (nome no sistema)</th><th>Razão social</th><th>CNPJ / CPF</th><th>GestãoClick</th></tr></thead><tbody>' + PARC_CAD.map(function(p) { return '<tr><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.razao_social || '—') + '</td><td>' + esc(p.cnpj || '—') + '</td><td>' + sit(p) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum parceiro cadastrado.</div>');
+            (PARC_CAD.length ? '<table class="table-pls"><thead><tr><th>Parceiro (nome no sistema)</th><th>Razão social</th><th>CNPJ / CPF</th><th>GestãoClick</th><th></th></tr></thead><tbody>' + PARC_CAD.map(function(p) { return '<tr><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.razao_social || '—') + '</td><td>' + esc(p.cnpj || '—') + '</td><td>' + sit(p) + '</td><td class="sx-acoes"><button type="button" class="btn-row" data-sx="pa-cad-edit" data-id="' + esc(p.id) + '">Editar</button> <button type="button" class="btn-row" data-sx="pa-cad-del" data-id="' + esc(p.id) + '">Excluir</button></td></tr>'; }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum parceiro cadastrado.</div>');
         }
-        function novoParcCad() {
-          abrirModal('Novo parceiro', '<div class="form-grid"><div class="form-group full-width"><label class="form-label">Nome do parceiro (como aparece em Frota e Locações) <span class="req-star">*</span></label><input id="pc-nome" class="form-control" placeholder="ex.: JOEL FARIAS"></div>' +
-            '<div class="form-group full-width"><label class="form-label">Razão social / nome completo</label><input id="pc-razao" class="form-control"></div>' +
-            '<div class="form-group"><label class="form-label">CNPJ / CPF (recomendado: é por ele que acho o cadastro no GestãoClick)</label><input id="pc-doc" class="form-control" inputmode="numeric"></div></div>', 'Cadastrar', function() {
+        function novoParcCad(ed) {
+          ed = ed || null; var par0 = ed ? PARC_CAD.filter(function(p) { return p.id === ed; })[0] : null; if (ed && !par0) return;
+          abrirModal(par0 ? 'Editar parceiro' : 'Novo parceiro', '<div class="form-grid"><div class="form-group full-width"><label class="form-label">Nome do parceiro (como aparece em Frota e Locações) <span class="req-star">*</span></label><input id="pc-nome" class="form-control" placeholder="ex.: JOEL FARIAS" value="' + esc(par0 ? par0.nome : '') + '">' + (par0 ? '<div class="sx-muted" style="font-size:.72rem;margin-top:2px">Se mudar o nome, ele também é trocado nos equipamentos, repasses e acessos de parceiro que usam este nome. Use o mesmo nome do cliente no GestãoClick.</div>' : '') + '</div>' +
+            '<div class="form-group full-width"><label class="form-label">Razão social / nome completo</label><input id="pc-razao" class="form-control" value="' + esc(par0 ? par0.razao_social || '' : '') + '"></div>' +
+            '<div class="form-group"><label class="form-label">CNPJ / CPF (recomendado: é por ele que acho o cadastro no GestãoClick)</label><input id="pc-doc" class="form-control" inputmode="numeric" value="' + esc(par0 ? par0.cnpj || '' : '') + '"></div></div>', par0 ? 'Salvar' : 'Cadastrar', function() {
             var nome = $('pc-nome').value.trim().toUpperCase(); if (!nome) throw new Error('Informe o nome do parceiro.');
+            if (par0) return chk(sb.rpc('parceiro_salvar', { p_id: par0.id, p_nome: nome, p_razao: $('pc-razao').value.trim(), p_cnpj: $('pc-doc').value.trim() })).then(function() { return atualizarParcCad(); }).then(function() { renderParc(); showToast('Parceiro atualizado ✔', 5000); setTimeout(function() { atualizarParcCad().then(function() { if (PA.sub === 'cad') renderParc(); }); }, 6000); });
             if (PARC_CAD.some(function(p) { return p.nome.toUpperCase() === nome; })) throw new Error('Já existe um parceiro com esse nome.');
             return chk(sb.from('parceiros').insert({ nome: nome, razao_social: $('pc-razao').value.trim() || null, cnpj: $('pc-doc').value.trim() || null }).select()).then(function() { return atualizarParcCad(); }).then(function() { renderParc(); showToast('Parceiro cadastrado ✔ — vinculando ao GestãoClick…', 5000); setTimeout(function() { atualizarParcCad().then(function() { if (PA.sub === 'cad') renderParc(); }); }, 6000); });
           });
@@ -8184,7 +8187,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var locada = it.status === 'LOCADA';
           return '<div class="form-grid">' +
             '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="fr-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>' +
-            '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="fr-m-dono" class="form-control" list="fr-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="fr-dl-dono">' + parcOptsDono(donos) + '</datalist></div>' +
+            '<div class="form-group"><label class="form-label">Dono do equipamento</label><select id="fr-m-dono" class="form-control">' + parcSelDono(it.dono) + '</select></div>' +
             '<div class="form-group"><label class="form-label">Status</label>' + (locada ? '<input class="form-control" value="LOCADA (encerre a locação em Locações para mudar)" disabled><input type="hidden" id="fr-m-status" value="LOCADA">' :
               '<select id="fr-m-status" class="form-control">' + opts([{ v: 'DISPONÍVEL', t: 'DISPONÍVEL' }, { v: 'EM MANUTENÇÃO', t: 'EM MANUTENÇÃO' }, { v: 'BAIXADO', t: 'VENDIDO / BAIXADO' }], it.status) + '</select>') + '</div>' +
             '<div class="form-group full-width" id="fr-m-baixa" style="display:' + (it.status === 'BAIXADO' ? 'block' : 'none') + '"><div class="form-grid"><div class="form-group"><label class="form-label">Motivo da baixa <span class="req-star">*</span></label><input id="fr-m-motivo" class="form-control" placeholder="Ex.: vendido para Fulano, sucata, roubo…" value="' + esc(it.baixa_motivo || '') + '"></div>' +
@@ -8496,7 +8499,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<select id="lo-m-trocar" class="form-control"><option value="">' + esc(it.equipamento || '') + ' (equipamento atual)</option>' + (disp.length ? '<optgroup label="Trocar por um equipamento DISPONÍVEL da Frota">' + disp.map(function(i) { return '<option value="' + esc(i.id) + '" data-dono="' + esc(i.dono || '') + '">' + esc(i.equipamento) + (i.dono ? ' — ' + esc(i.dono) : '') + '</option>'; }).join('') + '</optgroup>' : '') + '</select>' +
                 '<div class="sx-muted" style="font-size:0.72rem;margin-top:2px">' + (disp.length ? 'Para trocar a máquina, escolha uma DISPONÍVEL da Frota: ela assume esta locação (cliente, valor, vencimento, prazo, faturas e anexos) e a atual volta para DISPONÍVEL.' : 'Nenhum outro equipamento DISPONÍVEL na Frota para trocar. Cadastre ou libere um no setor Frota.') + ' Para corrigir o nome do equipamento, edite-o no setor Frota.</div></div>';
             })() : '<div class="form-group full-width"><label class="form-label">Equipamento <span class="req-star">*</span></label><input id="lo-m-equip" class="form-control" value="' + esc(it.equipamento || '') + '"></div>') +
-              '<div class="form-group"><label class="form-label">Dono do equipamento</label><input id="lo-m-dono" class="form-control" list="lo-dl-dono" value="' + esc(it.dono || '') + '"><datalist id="lo-dl-dono">' + parcOptsDono(donos) + '</datalist></div>') +
+              '<div class="form-group"><label class="form-label">Dono do equipamento</label><select id="lo-m-dono" class="form-control">' + parcSelDono(it.dono) + '</select></div>') +
             '<div class="form-group"><label class="form-label">Status</label><select id="lo-m-status" class="form-control">' + opts(serv ? ['ATIVO', 'ENCERRADO'] : ['LOCADA', 'EM MANUTENÇÃO', 'DISPONÍVEL'], it.status) + '</select></div>' +
             '<div class="form-group"><label class="form-label">Valor mensal (R$)</label><input id="lo-m-valor" class="form-control" inputmode="decimal" value="' + numStr(it.valor) + '"></div>' +
             '<div class="form-group"><label class="form-label">Enviar a fatura quantos dias ANTES do vencimento?</label><input id="lo-m-envio" type="number" min="0" max="180" class="form-control" value="' + (it.dias_antes != null ? it.dias_antes : 30) + '"></div>' +
@@ -11699,8 +11702,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var nomeSug = String(u.i.equipamento || '').split(/[\n.]/)[0].trim().slice(0, 120);
               return '<div class="form-group full-width vn-un" data-x="' + x + '" style="border:1px solid #e2e8f0;border-radius:8px;padding:.6rem;margin-bottom:.5rem"><label class="form-label"><b>' + esc(u.i.equipamento.slice(0, 110)) + (u.i.equipamento.length > 110 ? '…' : '') + '</b>' + (u.tot > 1 ? ' — unidade ' + (u.n + 1) + ' de ' + u.tot : '') + (u.i.local ? '<br><span class="sx-muted">' + esc(u.i.local.slice(0, 90)) + '</span>' : '') + '</label>' +
                 '<select class="form-control vn-sel" onchange="this.parentNode.querySelector(\'.vn-novo\').style.display=this.value?\'none\':\'\'"><option value="">➕ Cadastrar como novo equipamento da frota</option>' + livres.map(function(f) { return '<option value="' + f.id + '">' + esc(f.equipamento) + (f.dono ? ' — ' + esc(f.dono) : '') + '</option>'; }).join('') + '</select>' +
-                '<div class="vn-novo form-grid" style="margin-top:.4rem"><div class="form-group"><label class="form-label">Nome na frota</label><input class="form-control vn-nome" value="' + esc(nomeSug) + '"></div><div class="form-group"><label class="form-label">Dono da máquina</label><input class="form-control vn-dono" list="vn-dl-dono" value="PLS EMPILHADEIRAS"></div></div></div>';
-            }).join('') + '<datalist id="vn-dl-dono">' + parcOptsDono(donos) + '</datalist>';
+                '<div class="vn-novo form-grid" style="margin-top:.4rem"><div class="form-group"><label class="form-label">Nome na frota</label><input class="form-control vn-nome" value="' + esc(nomeSug) + '"></div><div class="form-group"><label class="form-label">Dono da máquina</label><select class="form-control vn-dono">' + parcSelDono('', 'PLS EMPILHADEIRAS') + '</select></div></div></div>';
+            }).join('') ;
           abrirModal('Vincular equipamentos à frota — ' + p.codigo, corpo, 'Vincular e continuar', function() {
             var esc2 = {}, sel = [];
             document.querySelectorAll('#modal-generico-corpo .vn-un').forEach(function(box, x) {
@@ -15340,6 +15343,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'pa-gerar': gerarComissoes(); break;
             case 'pa-novo': novoLancParc(); break;
             case 'pa-cad-novo': novoParcCad(); break;
+            case 'pa-cad-edit': novoParcCad(id); break;
+            case 'pa-cad-del': if (confirm('Excluir este parceiro do cadastro? (Só é possível se ele não for dono de nenhum equipamento. O cliente no GestãoClick não é apagado.)')) chk(sb.rpc('parceiro_excluir', { p_id: id })).then(function() { return atualizarParcCad(); }).then(function() { renderParc(); showToast('Parceiro excluído ✔'); }).catch(function(e) { showToast('❌ ' + (e.message || e), 6000); }); break;
             case 'pa-cad-tentar': a.disabled = true; sb.functions.invoke('gestaoclick', { body: { acao: 'enviar', tabela: 'parceiros', id: id } }).then(function(r) { showToast(r.error || (r.data && r.data.erro) ? '❌ ' + ((r.data && r.data.erro) || r.error.message) : 'Vinculado ✔', 6000); return atualizarParcCad(); }).then(function() { renderParc(); }); break;
             case 'pa-pago': pagoLancParc(id); break;
             case 'pa-del': delLancParc(id); break;
