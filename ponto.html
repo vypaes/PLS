@@ -66,6 +66,13 @@ video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .btn{background:#1e293bcc;color:#e2e8f0;border:1px solid #64748b;border-radius:14px;padding:13px 20px;font-size:18px;cursor:pointer}
 .btn.pri{background:#f59e0b;color:#111;border-color:#f59e0b;font-weight:800}
 #adm{position:fixed;right:10px;bottom:36px;opacity:.4;font-size:15px;padding:8px 12px;z-index:5}
+#frase.aniv{font-style:normal;font-weight:900;color:#fff;font-size:min(6.2vw,34px);padding:10px 22px;border-radius:999px;background:linear-gradient(90deg,#ec4899,#f59e0b,#22c55e,#3b82f6);background-size:300% 100%;animation:arco 6s linear infinite,pulsa 1.8s ease-in-out infinite;text-shadow:0 2px 8px #0008;box-shadow:0 6px 28px #0007}
+@keyframes arco{to{background-position:300% 0}}@keyframes pulsa{50%{transform:scale(1.04)}}
+#res .aniv-t{font-size:min(7.4vw,50px);font-weight:900;color:#fde047;text-shadow:0 3px 14px #000a;text-align:center}
+#festa{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden}
+#festa canvas{position:absolute;inset:0;width:100%;height:100%}
+.bal{position:absolute;bottom:-14vh;font-size:min(13vw,78px);animation:subir linear forwards;filter:drop-shadow(0 5px 6px #0006)}
+@keyframes subir{to{transform:translateY(-130vh) rotate(var(--r))}}
 #res{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:20;padding:20px}
 #res.on{display:flex}#res.verde{background:linear-gradient(160deg,#14532d,#166534)}#res.laranja{background:linear-gradient(160deg,#7c2d12,#c2410c)}
 #res .nome{font-size:min(10vw,72px);font-weight:900}#res .tipo{font-size:min(7vw,48px);font-weight:800}#res .hora{font-size:min(16vw,120px);font-weight:900}#res .extra{font-size:min(4.4vw,26px);opacity:.9}
@@ -180,7 +187,29 @@ document.addEventListener('DOMContentLoaded',function(){filaBadge();syncHora();s
 
 var FRASES=['Faça valer a pena!','Cada dia é uma nova chance de fazer bem feito.','Quem faz o seu melhor hoje constrói o amanhã.','Equipe unida, resultado garantido.','Capricho no pequeno detalhe faz a grande diferença.','Hoje é dia de superar o ontem.','Segurança em primeiro lugar: volte inteiro para casa.','Trabalho bem feito é o melhor cartão de visita.','Um passo de cada vez, sempre pra frente.','O sucesso é a soma de pequenos esforços repetidos todo dia.','Faça hoje o que o seu eu do futuro vai agradecer.','Com dedicação, nenhuma máquina para.','Respeito, compromisso e boa vontade: a nossa marca.','Quem cuida do equipamento cuida do próprio futuro.','Comece o dia com foco e termine com orgulho.','Juntos a gente vai mais longe.','Disciplina vence o talento quando o talento não se esforça.','Seu trabalho move a empresa — e a empresa move você.','Sorria: o dia rende mais quando começa leve.','Cada serviço entregue é uma promessa cumprida.','Pontualidade é respeito com o time.','Não existe tarefa pequena quando é feita com orgulho.','Persistência transforma dificuldade em conquista.','Foque no que dá pra fazer bem agora.','Atitude positiva abre portas.','Quem sabe o que quer, encontra o caminho.','Trabalhe com alegria e o dia passa mais bonito.','Errar faz parte; aprender e melhorar é a escolha.','Gratidão por mais um dia de trabalho e de vitórias.','Faça o simples bem feito, todos os dias.','A confiança do cliente se constrói com cada entrega.','Energia boa contagia o time inteiro.','Hoje você é parte da solução.','Dê o seu melhor, o resto o tempo traz.','Resultado vem de quem não desiste no meio do caminho.','Prevenir é melhor que consertar: olhe com atenção.','Seja a razão do bom dia de alguém.','O que você faz hoje faz diferença amanhã.','Orgulho de vestir a camisa da PLS!','Tenha calma, foco e vá com tudo.'];
 function fraseDoDia(){var d=agora(),n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);return FRASES[n%FRASES.length];}
-function tickFrase(){var f=fraseDoDia();if($('frase').textContent!==f)$('frase').textContent=f;}
+var TESTE_ANIV=(function(){try{return (new URLSearchParams(location.search).get('testeaniv')||'').toLowerCase().trim();}catch(e){return '';}})();
+function semAcento(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function mdHoje(){var d=agora();try{return d.toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'}).slice(5);}catch(e){return pad(d.getMonth()+1)+'-'+pad(d.getDate());}}
+function ehAniv(p){return !!p&&((!!TESTE_ANIV&&semAcento(p.nome).indexOf(TESTE_ANIV)===0)||(!!p.nd&&p.nd===mdHoje()));}
+function nomeAniv(p){var t=String(p.nome||'').trim().split(/\s+/);return t.length>1&&!/^(d[aeo]s?|e)$/i.test(t[1])?t[0]+' '+t[1]:t[0];}
+function tickFrase(){
+  var el=$('frase'),a=(pessoas||[]).filter(ehAniv);
+  if(a.length){var nm=a.map(nomeAniv),t=nm.length>1?nm.slice(0,-1).join(', ')+' e '+nm[nm.length-1]:nm[0],h='🎂 Hoje é aniversário de <b>'+esc(t)+'</b>! Dê os parabéns! 🎉';if(el.getAttribute('data-a')!==h){el.innerHTML=h;el.setAttribute('data-a',h);el.className='aniv';}return;}
+  if(el.className||el.getAttribute('data-a')){el.className='';el.removeAttribute('data-a');el.textContent='';}
+  var f=fraseDoDia();if(el.textContent!==f)el.textContent=f;
+}
+// festa para quem faz aniversário: balões subindo + confete
+function festa(ms){
+  var old=$('festa');if(old)old.remove();
+  var w=document.createElement('div');w.id='festa';var i,b;
+  for(i=0;i<16;i++){b=document.createElement('div');b.className='bal';b.textContent='🎈';b.style.left=(Math.random()*92)+'vw';b.style.animationDuration=(5+Math.random()*4)+'s';b.style.animationDelay=(Math.random()*2.5)+'s';b.style.filter='hue-rotate('+Math.floor(Math.random()*360)+'deg) drop-shadow(0 5px 6px #0006)';b.style.setProperty('--r',(Math.random()*40-20)+'deg');w.appendChild(b);}
+  var cv=document.createElement('canvas');w.appendChild(cv);document.body.appendChild(w);
+  var W=cv.width=window.innerWidth,H=cv.height=window.innerHeight,g=cv.getContext('2d'),cores=['#f43f5e','#f59e0b','#22c55e','#3b82f6','#a855f7','#fde047'],ps=[];
+  for(i=0;i<110;i++)ps.push({x:Math.random()*W,y:-Math.random()*H,vx:Math.random()*2-1,vy:2+Math.random()*3.5,r:4+Math.random()*6,a:Math.random()*6,va:Math.random()*.3-.15,c:cores[i%cores.length]});
+  var t0=Date.now(),vivo=true;
+  (function q(){if(!vivo||!$('festa'))return;g.clearRect(0,0,W,H);ps.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.a+=p.va;if(p.y>H+10){p.y=-10;p.x=Math.random()*W;}g.save();g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);g.restore();});requestAnimationFrame(q);})();
+  setTimeout(function(){vivo=false;var f=$('festa');if(f)f.remove();},ms||9000);
+}
 var TZ='America/Sao_Paulo';
 function hmSP(d){try{return d.toLocaleTimeString('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});}catch(e){return pad(d.getHours())+':'+pad(d.getMinutes());}}
 function tick(){tickFrase();var d=agora();$('relogio').textContent=hmSP(d);try{$('data').textContent=d.toLocaleDateString('pt-BR',{timeZone:TZ,weekday:'long',day:'numeric',month:'long'});}catch(e){$('data').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});}}
@@ -349,10 +378,12 @@ function bater(p,fPre,obsPre){
 }
 function mostrar(x,f){
   var d=new Date(x.hora),hh=hmSP(d),n=primeiro(x.nome),T=TIPOS[x.tipo]||TIPOS.entrada;
+  var pa=(pessoas||[]).filter(function(p){return p.nome===x.nome;})[0],ani=ehAniv(pa);
   var el=$('res');el.className='on '+T.cor;
-  el.innerHTML='<img src="'+f+'" alt=""><div class="nome">'+esc(n)+'</div><div class="tipo">'+T.t+'</div><div class="hora">'+hh+'</div>';
-  falar(T.fala(n));fecharCamera();
-  setTimeout(function(){el.className='';ocupado=false;irIdle('');},4500);
+  el.innerHTML='<img src="'+f+'" alt=""><div class="nome">'+esc(n)+'</div>'+(ani?'<div class="aniv-t">🎉 Feliz aniversário, '+esc(n)+'! 🎂</div>':'')+'<div class="tipo">'+T.t+'</div><div class="hora">'+hh+'</div>';
+  falar(T.fala(n)+(ani?' Feliz aniversário! Parabéns!':''));fecharCamera();
+  if(ani)festa(9000);
+  setTimeout(function(){el.className='';ocupado=false;irIdle('');},ani?9000:4500);
 }
 
 function abrirNomes(){
