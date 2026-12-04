@@ -3755,7 +3755,9 @@ window.__M={RH:RH,D:D,render:render,ir:ir,set perfil(v){perfil=v;},get tab(){ret
 (function(){
   if(!/^https?:$/.test(location.protocol))return;
   var INT=window.PLS_UPD_INT||90000, CD=window.PLS_UPD_CD||10, base=null, cand=null, ativo=false;
-  function marca(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.ok?(r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length')):null;}).catch(function(){return null;});}
+  function head(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.ok?(r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length')):null;}).catch(function(){return null;});}
+  // principal: arquivo de versão (pequeno, sempre buscado do servidor); reserva: cabeçalho da própria página
+  function marca(){return fetch('/versao.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(t){t=t&&t.trim();return (t&&t.length<200&&t.charAt(0)==='{')?'v:'+t:head();}).catch(function(){return head();});}
   function avisar(){
     if(ativo)return;ativo=true;var n=CD;
     var w=document.createElement('div');w.id='pls-upd';
