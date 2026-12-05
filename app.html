@@ -888,7 +888,7 @@ function osItem(o){var c=o.condicao||'';return '<div class="card" data-osabrir="
   +(c?'<div class="task"><span class="badge '+(/pend/i.test(c)?'org':/fora/i.test(c)?'red':'grn')+'">'+esc(c.replace(/\.$/,''))+'</span></div>':'')+'</div>';}
 function enItem(o){var r=PLSENT.resumoItens(o);return '<div class="card" data-enabrir="'+o.id+'"><div class="t1"><div class="cli">'+esc(o.cliente)+'</div><span class="badge blu">📦 Entrega '+o.numero+'</span></div>'
   +'<div class="sub">📦 '+esc(r.ent||'—')+'</div>'+(r.rec?'<div class="sub">↩ '+esc(r.rec)+'</div>':'')+'<div class="sub">'+br(o.data)+(o.hora?' '+esc(o.hora):'')+' · recebido por '+esc(o.recebido_por||'—')+'</div><div class="sub">Entregue por '+esc(o.entregue_por||'')+'</div></div>';}
-function mvItem(o){var t=PLSMOV.tipos[o.tipo]||PLSMOV.tipos.transporte,c=o.tipo==='carga';return '<div class="card" data-mvabrir="'+o.id+'"><div class="t1"><div class="cli">'+esc(o.cliente)+'</div><span class="badge blu">'+t.ic+' '+(c?(o.operacao==='descarga'?'Descarga':'Carga'):'Transporte')+' '+o.numero+'</span></div>'
+function mvItem(o){var t=PLSMOV.tipos[o.tipo]||PLSMOV.tipos.transporte,c=o.tipo==='carga';return '<div class="card" data-mvabrir="'+o.id+'"><div class="t1"><div class="cli">'+esc(o.cliente)+'</div><span class="badge blu">'+t.ic+' '+(c?PLSMOV.opNome(o.operacao):'Transporte')+' '+o.numero+'</span></div>'
   +'<div class="sub">'+esc(o.veiculo||'—')+'</div>'+((o.origem||o.destino)?'<div class="sub">'+esc(o.origem||'…')+(o.destino?' ➜ '+esc(o.destino):'')+'</div>':'')+'<div class="sub">'+br(o.data)+(o.hora?' '+esc(o.hora):'')+' · '+esc(o.responsavel||'')+'</div></div>';}
 function eqItem(e){return '<div class="card" data-eqabrir="'+e.id+'"><div class="mnrow">'+(e.foto_mini?'<img class="mnimg" data-eqfoto="'+e.id+'" src="'+e.foto_mini+'" alt="" loading="lazy">':'<div class="mnimg">'+(e.tem_foto?'📷':'🚜')+'</div>')+'<div style="flex:1;min-width:0"><div class="cli">'+esc(e.cliente)+'</div>'+(e.loc_item_id?'<span class="badge org">🏷 Frota PLS'+(e.cliente==='PLS EMPILHADEIRAS'?' · na base':' · locada')+'</span>':'')+'<div class="sub">'+esc(PLSEQ.nomeEquip(e))+'</div><div class="sub">'+(e.serie?'Série '+esc(e.serie)+' · ':'')+(e.pecas||[]).length+' peça(s)'+(e.horimetro!=null?' · '+esc(String(e.horimetro).replace('.',','))+' h':'')+'</div></div></div></div>';}
 function pcItem(x){var p=x.p,e=x.e;var l1=[p.p?'Cód. PLS '+esc(p.p):'',p.m?'Modelo '+esc(p.m):'',p.q?'Qtd '+esc(p.q):'',p.t?'Revisão '+esc(p.t):''].filter(Boolean).join(' · ');
@@ -924,7 +924,7 @@ function dcLista(){
   var q=DCF.q.trim().toLowerCase(),l=[];
   if(OSL)OSL.forEach(function(o){l.push({t:'os',d:String(o.entrada_data||'').slice(0,10),ca:o.created_at,cli:o.cliente,s:[o.cliente,o.numero,o.equipamento,o.marca,o.modelo,o.serie,o.tecnico].join(' '),o:o});});
   if(ENL)ENL.forEach(function(o){l.push({t:'en',d:String(o.data||'').slice(0,10),ca:o.created_at,cli:o.cliente,s:[o.cliente,o.numero,o.recebido_por,o.entregue_por,o.documento,(o.itens||[]).map(function(i){return i.n;}).join(' ')].join(' '),o:o});});
-  if(MVL)MVL.forEach(function(o){l.push({t:o.tipo==='carga'?'cg':'tr',d:String(o.data||'').slice(0,10),ca:o.created_at,cli:o.cliente,s:[o.cliente,o.numero,o.veiculo,o.origem,o.destino,o.responsavel,o.relato].join(' '),o:o});});
+  if(MVL)MVL.forEach(function(o){l.push({t:o.tipo==='carga'?'cg':'tr',d:String(o.data||'').slice(0,10),ca:o.created_at,cli:o.cliente,s:[o.cliente,o.numero,o.veiculo,o.origem,o.destino,o.responsavel,o.acompanhante,o.relato].join(' '),o:o});});
   if(CKL)CKL.forEach(function(c){l.push({t:'ck',d:String(c.data||'').slice(0,10),ca:c.created_at,cli:c.cliente,s:[c.cliente,c.equipamento,c.fabricante_modelo,c.inspecionado_por].join(' '),o:c});});
   l=l.filter(function(x){return(!DCF.cli||x.cli===DCF.cli)&&PLSU.noMes(x.d,DCF.mes)&&(!q||x.s.toLowerCase().indexOf(q)>=0);});
   l.sort(function(a,b){return(b.d+(b.ca||'')).localeCompare(a.d+(a.ca||''));});
@@ -945,7 +945,7 @@ function dcCarregar(){
 function telaDocs(){
   setTimeout(function(){dcPintar();dcCarregar();},0);
   var nb=function(a,ic,t,d){return '<button type="button" class="btn" '+a+' style="margin:0 0 8px;text-align:left;display:flex;gap:10px;align-items:center"><span style="font-size:22px">'+ic+'</span><span>'+t+'<br><small style="font-weight:500;opacity:.85">'+d+'</small></span></button>';};
-  return '<div class="sec" style="margin-top:4px">Novo documento</div>'+nb('data-osnovo="1"','🧾','Ordem de serviço','Manutenção / serviço no equipamento')+nb('data-ennovo="1"','📦','Entrega de material','Material entregue ou recolhido no cliente')+nb('data-mvnovo="transporte"','🚚','Transporte','Veículo ou equipamento transportado')+nb('data-mvnovo="carga"','🏗️','Carga e descarga','Carga ou descarga de equipamento, gaiola, power pack…')+nb('data-ck="novo"','✅','Checklist de entrada / saída','Vistoria do equipamento')
+  return '<div class="sec" style="margin-top:4px">Novo documento</div>'+nb('data-osnovo="1"','🧾','Ordem de serviço','Manutenção / serviço no equipamento')+nb('data-ennovo="1"','📦','Entrega de material','Material entregue ou recolhido no cliente')+nb('data-mvnovo="transporte"','🚚','Transporte','Veículo ou equipamento transportado')+nb('data-mvnovo="carga"','🏗️','Carga e descarga','Carga, descarga ou os dois · equipamento, gaiola, power pack…')+nb('data-ck="novo"','✅','Checklist de entrada / saída','Vistoria do equipamento')
    +'<div class="sec">Histórico dos clientes</div><div class="fld"><label>Cliente</label><select id="dc-cli"><option value="">Todos os clientes</option>'+D.clientes.map(function(n){return '<option'+(n===DCF.cli?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></div>'
    +'<div class="fld"><label>Mês</label><select id="dc-mes">'+PLSU.mesesOpts(DCF.mes)+'</select></div>'
    +'<input class="q" id="dc-q" placeholder="Buscar nº, equipamento, material, técnico" value="'+esc(DCF.q)+'"><div class="chips" id="dc-tipos"></div><div id="dc-lista"></div>';
@@ -1008,7 +1008,7 @@ function render(){
   $('h-sub').textContent=perfil?perfil.nome:'';
   var fn={painel:telaPainel,demandas:telaDemandas,lancar:telaLancar,calendario:telaCal,rh:telaRh,checklist:telaChecklist,parceiros:telaParc,comercial:PLSCOM.tela,ponto:telaPonto}[tab];
   if(tab==='lancar'&&document.getElementById('f-lanc'))return; /* não apaga o formulário em edição */
-  m.innerHTML=(tab==='painel'&&pode('lancar')?'<button type="button" class="btn" data-golancar="1" style="margin-bottom:10px">＋ Lançar demanda</button>':'')+fn();m.scrollTop=sc;
+  m.innerHTML=(tab==='painel'&&pode('lancar')?'<button type="button" class="btn" data-golancar="1" style="margin-bottom:10px">＋ Lançar demanda</button>':'')+fn();if(tab==='checklist'){mnPintar();dcPintar();}m.scrollTop=sc;
   if(foco==='busca'){var b=$('busca');if(b){b.focus();var v=b.value;b.value='';b.value=v;}}
   [].forEach.call(document.querySelectorAll('#nav button'),function(b){b.classList.toggle('on',b.getAttribute('data-t')===(tab==='lancar'||tab==='demandas'?'painel':tab));});
 }
@@ -1757,9 +1757,10 @@ function entrar(session){
     $('login').classList.add('off');$('app').classList.add('on');render();ligarTempoReal();if(!ehParc()&&temRh())setTimeout(function(){PLSANIV.aviso();},2500);
   });
 }
+var ULT_TOQUE=0;['touchstart','pointerdown','scroll'].forEach(function(ev){document.addEventListener(ev,function(){ULT_TOQUE=Date.now();},{capture:true,passive:true});});
 function ligarTempoReal(){
   if(rtLigado)return;rtLigado=true;
-  function recarregar(){clearTimeout(rtTimer);rtTimer=setTimeout(function(){atualizarTudo().then(function(){if(!document.querySelector('#sheet-bg.on'))render();}).catch(function(){});},800);}
+  function recarregar(){clearTimeout(rtTimer);rtTimer=setTimeout(function(){atualizarTudo().then(function pintar(){if(document.querySelector('#sheet-bg.on'))return;if(Date.now()-ULT_TOQUE<1500){setTimeout(pintar,800);return;}render();}).catch(function(){});},800);}
   sb.channel('pls-mobile').on('postgres_changes',{event:'*',schema:'public'},recarregar).subscribe();
   document.addEventListener('visibilitychange',function(){if(!document.hidden)recarregar();});
   /* parceiro não recebe eventos em tempo real (o banco não deixa ver as tabelas) — confere a cada 25 s */
@@ -3720,13 +3721,13 @@ var PLSDOC = (function() {
     }).then(pinta).catch(function(e) { C.toast(e.message || String(e)); fechar(); });
   }
   // seletor de equipamento do cliente (usado no checklist e na entrega): cards com foto; toque escolhe / toque de novo desmarca
-  function seletorEquip(box, cliente, selId, onPick, rotulo) {
+  function seletorEquip(box, cliente, selId, onPick, rotulo, vazioMsg) {
     if (!box) return; if (!cliente) { box.innerHTML = ''; return; }
     box.innerHTML = '<div style="font-size:13px;color:#64748b;margin:4px 0">Carregando equipamentos do cliente…</div>';
     var nc = function(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); };
     C.chk(C.sb.from('man_equip').select('id,cliente,tag,marca,modelo,serie,horimetro,foto_mini,ativo,loc_item_id').eq('ativo', true).order('tag')).then(function(r) {
       var l = (r.data || []).filter(function(e) { return nc(e.cliente) === nc(cliente); });
-      if (!l.length) { box.innerHTML = '<div style="font-size:13px;color:#64748b;margin:4px 0 10px">Este cliente ainda não tem equipamento cadastrado. Preencha os campos abaixo: o equipamento será cadastrado sozinho ao salvar e da próxima vez já aparece aqui.</div>'; return; }
+      if (!l.length) { box.innerHTML = '<div style="font-size:13px;color:#64748b;margin:4px 0 10px">' + (vazioMsg || 'Este cliente ainda não tem equipamento cadastrado. Preencha os campos abaixo: o equipamento será cadastrado sozinho ao salvar e da próxima vez já aparece aqui.') + '</div>'; return; }
       if (!selId && l.length === 1) { selId = l[0].id; setTimeout(function() { onPick(l[0]); }, 0); }
       function pinta() {
         box.innerHTML = '<div style="font-size:13px;font-weight:700;color:#334155;margin:4px 0 6px">' + (rotulo || 'Equipamento do cliente (toque para escolher):') + '</div>' + l.map(function(e) {
@@ -3762,7 +3763,9 @@ var PLSMOV = (function() {
   var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
   var C = { sb: null, chk: function(p) { return p.then(function(r) { if (r.error) throw r.error; return r; }); }, nome: function() { return ''; }, tecnicos: function() { return []; }, clientes: function() { return []; }, toast: function(m) { alert(m); }, onSaved: null, onClose: null, admin: function() { return false; } };
   var TP = { transporte: { ic: '🚚', nome: 'Transporte', novo: 'Novo transporte', oque: 'Veículo / equipamento transportado *', oqueph: 'Ex.: Empilhadeira Hyster 2,5 t · Caminhão placa ABC1D23', de: 'Saiu de', para: 'Foi para', relph: 'O que aconteceu: carregamento, trajeto, ocorrências, quem recebeu…' },
-             carga: { ic: '🏗️', nome: 'Carga e descarga', novo: 'Nova carga / descarga', oque: 'O que foi carregado / descarregado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, quem acompanhou, ocorrências…' } };
+             carga: { ic: '🏗️', nome: 'Carga e descarga', novo: 'Nova carga / descarga', oque: 'O que foi carregado / descarregado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, ocorrências…' } };
+  var OPN = { carga: 'Carga', descarga: 'Descarga', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', ambos: '⬆⬇ Carga e descarga' };
+  function opNome(o, ic) { var m = ic ? OPI : OPN; return m[o] || m.carga; }
   var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos';
   function stor() { return C.sb.storage.from(BUCKET); }
   function novoId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now() + Math.random().toString(16).slice(2); }
@@ -3780,10 +3783,10 @@ var PLSMOV = (function() {
     ROOT.innerHTML = '<div class="pk-top"><b>' + esc(titulo) + '</b><button type="button" id="pk-x">' + (fechaTxt || 'Fechar') + '</button></div><div class="pk-main" id="pk-main"><div class="pk-c">' + corpo + '</div></div>' + (rodape ? '<div class="pk-foot">' + rodape + '</div>' : '');
     $('pk-x').onclick = fechaFn || fechar;
   }
-  function novoEstado(tipo, cli) { return { tipo: tipo, cliente: cli || '', data: U.hojeISO(), hora: U.agora(), veiculo: '', equip_id: null, operacao: 'carga', origem: '', destino: '', resp: (C.tecnicos().indexOf(C.nome()) >= 0 ? C.nome() : ''), relato: '', fotos: [] }; }
+  function novoEstado(tipo, cli) { return { tipo: tipo, cliente: cli || '', data: U.hojeISO(), hora: U.agora(), veiculo: '', equip_id: null, operacao: 'carga', origem: '', destino: '', acomp: '', resp: (C.tecnicos().indexOf(C.nome()) >= 0 ? C.nome() : ''), relato: '', fotos: [] }; }
   function colher() {
     if (!$('m-cli')) return; var g = function(id) { var x = $(id); return x ? x.value.trim() : ''; };
-    S.data = g('m-d'); S.hora = g('m-h'); S.veiculo = g('m-vei'); S.origem = g('m-de'); S.destino = g('m-para'); S.resp = g('m-resp'); S.relato = g('m-rel');
+    S.data = g('m-d'); S.hora = g('m-h'); S.veiculo = g('m-vei'); S.origem = g('m-de'); S.destino = g('m-para'); S.resp = g('m-resp'); S.acomp = g('m-acomp'); S.relato = g('m-rel');
     var on = ROOT.querySelector('#m-op button.on'); if (on) S.operacao = on.getAttribute('data-op');
     [].forEach.call(ROOT.querySelectorAll('#m-fotos .th'), function(t, i) { if (S.fotos[i]) S.fotos[i].leg = t.querySelector('input').value.trim(); });
   }
@@ -3795,21 +3798,21 @@ var PLSMOV = (function() {
     $('m-fotos').innerHTML = S.fotos.length ? '<div class="thumbs">' + S.fotos.map(function(f, i) { return '<div class="th"><button type="button" class="x" data-a="fdel" data-i="' + i + '">✕</button><img loading="lazy" src="' + f.src + '" alt=""><input type="text" placeholder="Legenda (opcional)" value="' + esc(f.leg || '') + '"></div>'; }).join('') + '</div>' : '<div class="sub">Tire foto do equipamento carregado / da operação.</div>';
   }
   function eqSel() {
-    var el = $('m-eqsel'); if (!el || !window.PLSDOC || !PLSDOC.seletorEquip || !window.PLSEQ) return;
-    var l = PLSEQ.lista(); if (l === null || l === undefined) { PLSEQ.carregar().then(eqSel).catch(function() {}); return; }
-    if (!l.some(function(e) { return e.cliente === S.cliente; })) { el.innerHTML = ''; return; }
-    eqSel2();
+    if (!window.PLSDOC || !PLSDOC.seletorEquip) return;
+    PLSDOC.seletorEquip($('m-eqsel'), S.cliente, S.equip_id, function(e) {
+      S.equip_id = e ? e.id : null; var v = $('m-vei'); if (!v) return;
+      if (e) v.value = PLSEQ.nomeEquip(e) + (e.serie ? ' — série ' + e.serie : '');
+    }, 'Equipamento do cliente (toque para escolher — o registro vai para a pasta dele):', 'Este cliente ainda não tem equipamento cadastrado. Descreva abaixo o que foi ' + (S.tipo === 'carga' ? 'carregado / descarregado.' : 'transportado.'));
   }
-  function eqSel2() { if (window.PLSDOC && PLSDOC.seletorEquip) PLSDOC.seletorEquip($('m-eqsel'), S.cliente, S.equip_id, function(e) { S.equip_id = e ? e.id : null; if (e && !$('m-vei').value.trim() && window.PLSEQ) { $('m-vei').value = PLSEQ.nomeEquip(e); } }, 'Equipamento da pasta do cliente (opcional):'); }
   function telaForm() {
     abrirRoot(); var t = TP[S.tipo];
     var f = function(id, rot, v, ph) { return '<div class="fld"><label>' + rot + '</label><input type="text" id="' + id + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; };
     var corpo =
       '<div class="hd">CLIENTE</div><div class="fld"><label>Cliente cadastrado *</label><input type="text" id="m-cli" value="' + esc(S.cliente) + '" placeholder="Digite para buscar o cliente" autocomplete="off"><div id="m-clilist"></div><div id="m-cliaviso"></div></div><div id="m-resto">' +
       '<div class="hd">' + t.nome.toUpperCase() + '</div><div class="row2"><div class="fld"><label>Data *</label><input type="date" id="m-d" value="' + esc(S.data) + '"></div><div class="fld"><label>Horário *</label><input type="time" id="m-h" value="' + esc(S.hora) + '"></div></div>' +
-      (S.tipo === 'carga' ? '<div class="fld"><label>Operação *</label><div class="seg" id="m-op" style="grid-template-columns:1fr 1fr"><button type="button" data-op="carga" class="' + (S.operacao !== 'descarga' ? 'on' : '') + '">⬆ Carga</button><button type="button" data-op="descarga" class="' + (S.operacao === 'descarga' ? 'on' : '') + '">⬇ Descarga</button></div></div>' : '') +
-      f('m-vei', t.oque, S.veiculo, t.oqueph) + '<div id="m-eqsel"></div>' + f('m-de', t.de, S.origem, S.tipo === 'carga' ? 'Onde foi feita a operação' : 'Endereço / local de saída') + (t.para ? f('m-para', t.para, S.destino, 'Endereço / local de destino') : '') +
-      '<div class="fld"><label>Responsável (PLS) *</label>' + selTec(S.resp) + '</div>' + (C.tecnicos().length ? '' : '<div class="avcli">⚠ Nenhum técnico cadastrado. Cadastre em <b>Gerencial → Cadastro de Técnicos</b>.</div>') +
+      (S.tipo === 'carga' ? '<div class="fld"><label>Operação *</label><div class="seg" id="m-op" style="grid-template-columns:1fr 1fr 1.5fr">' + ['carga', 'descarga', 'ambos'].map(function(o) { return '<button type="button" data-op="' + o + '" class="' + ((S.operacao || 'carga') === o ? 'on' : '') + '">' + opNome(o, true) + '</button>'; }).join('') + '</div></div>' : '') +
+      '<div id="m-eqsel"></div>' + f('m-vei', t.oque, S.veiculo, t.oqueph) + f('m-de', t.de, S.origem, S.tipo === 'carga' ? 'Onde foi feita a operação' : 'Endereço / local de saída') + (t.para ? f('m-para', t.para, S.destino, 'Endereço / local de destino') : '') +
+      f('m-acomp', 'Acompanhante do serviço', S.acomp, 'Quem acompanhou (nome do cliente / responsável no local)') + '<div class="fld"><label>Responsável (PLS) *</label>' + selTec(S.resp) + '</div>' + (C.tecnicos().length ? '' : '<div class="avcli">⚠ Nenhum técnico cadastrado. Cadastre em <b>Gerencial → Cadastro de Técnicos</b>.</div>') +
       '<div class="hd">FOTOS</div><div id="m-fotos"></div><label class="btn2" style="display:block;text-align:center">📷 Adicionar fotos<input type="file" accept="image/*" multiple id="m-fi" style="display:none"></label>' +
       '<div class="hd">RELATO</div><div class="fld"><textarea id="m-rel" rows="5" placeholder="' + esc(t.relph) + '">' + esc(S.relato) + '</textarea></div></div>';
     shell(S.id ? 'Editar ' + t.nome.toLowerCase() + ' nº ' + S.numero : t.novo, corpo, '<button type="button" class="pk-btn v" id="m-save">' + (S.id ? 'Salvar alterações' : 'Salvar') + '</button>', '✕ Cancelar', function() { if (confirm('Cancelar? O que foi preenchido será perdido.')) { if (S.id && REG) telaPronto(REG, false); else fechar(); } });
@@ -3834,7 +3837,7 @@ var PLSMOV = (function() {
   }
   function linha() {
     return { tipo: S.tipo, cliente: S.cliente, data: S.data || U.hojeISO(), hora: S.hora || null, veiculo: S.veiculo || null, equip_id: S.equip_id || null, operacao: S.tipo === 'carga' ? (S.operacao || 'carga') : null,
-      origem: S.origem || null, destino: S.tipo === 'transporte' ? (S.destino || null) : null, responsavel: S.resp || null, relato: S.relato || null, fotos: S.fotos.map(function(f) { return { path: f.path, leg: f.leg || '' }; }), updated_at: new Date().toISOString() };
+      origem: S.origem || null, destino: S.tipo === 'transporte' ? (S.destino || null) : null, responsavel: S.resp || null, acompanhante: S.acomp || null, relato: S.relato || null, fotos: S.fotos.map(function(f) { return { path: f.path, leg: f.leg || '' }; }), updated_at: new Date().toISOString() };
   }
   function salvar() {
     colher(); var t = TP[S.tipo];
@@ -3854,16 +3857,16 @@ var PLSMOV = (function() {
   }
   function resumoTxt(r) {
     var t = TP[r.tipo] || TP.transporte;
-    return 'PLS Empilhadeiras — ' + t.nome + ' nº ' + r.numero + '\nCliente: ' + r.cliente + '\nData: ' + br(r.data) + (r.hora ? ' às ' + r.hora : '') + (r.tipo === 'carga' ? '\nOperação: ' + (r.operacao === 'descarga' ? 'Descarga' : 'Carga') : '') + '\n' + (r.tipo === 'carga' ? 'Item' : 'Veículo/equipamento') + ': ' + (r.veiculo || '—') +
-      (r.origem ? '\n' + (r.tipo === 'carga' ? 'Local' : 'Saiu de') + ': ' + r.origem : '') + (r.destino ? '\nFoi para: ' + r.destino : '') + '\nResponsável: ' + (r.responsavel || '—') + (r.relato ? '\n\n' + r.relato : '');
+    return 'PLS Empilhadeiras — ' + t.nome + ' nº ' + r.numero + '\nCliente: ' + r.cliente + '\nData: ' + br(r.data) + (r.hora ? ' às ' + r.hora : '') + (r.tipo === 'carga' ? '\nOperação: ' + opNome(r.operacao) : '') + '\n' + (r.tipo === 'carga' ? 'Item' : 'Veículo/equipamento') + ': ' + (r.veiculo || '—') +
+      (r.origem ? '\n' + (r.tipo === 'carga' ? 'Local' : 'Saiu de') + ': ' + r.origem : '') + (r.destino ? '\nFoi para: ' + r.destino : '') + (r.acompanhante ? '\nAcompanhante do serviço: ' + r.acompanhante : '') + '\nResponsável: ' + (r.responsavel || '—') + (r.relato ? '\n\n' + r.relato : '');
   }
   function telaPronto(r, novo) {
     REG = r; var t = TP[r.tipo] || TP.transporte, fotos = r.fotos || [];
     var kv = function(a, b) { return b ? '<div class="kv"><span>' + a + '</span><span>' + esc(b) + '</span></div>' : ''; };
     var acoes = '<div style="margin:0 0 14px;display:grid;gap:8px"><button type="button" class="pk-btn w" id="m-wpp">📲 Enviar no WhatsApp</button>' + (PODE_EXC ? '<button type="button" class="pk-btn r" id="m-del">🗑 Excluir</button>' : '') + '</div>';
     var corpo = (novo ? '<div class="ok">✔ ' + t.nome + ' nº ' + r.numero + ' salvo em nome de ' + esc(r.cliente) + '!</div>' : '') + acoes +
-      kv('Nº', String(r.numero)) + kv('Cliente', r.cliente) + kv('Data / horário', br(r.data) + ' ' + (r.hora || '')) + (r.tipo === 'carga' ? kv('Operação', r.operacao === 'descarga' ? '⬇ Descarga' : '⬆ Carga') : '') +
-      kv(r.tipo === 'carga' ? 'Item' : 'Veículo / equipamento', r.veiculo) + kv(r.tipo === 'carga' ? 'Local' : 'Saiu de', r.origem) + kv('Foi para', r.destino) + kv('Responsável', r.responsavel) + kv('Relato', r.relato) +
+      kv('Nº', String(r.numero)) + kv('Cliente', r.cliente) + kv('Data / horário', br(r.data) + ' ' + (r.hora || '')) + (r.tipo === 'carga' ? kv('Operação', opNome(r.operacao, true)) : '') +
+      kv(r.tipo === 'carga' ? 'Item' : 'Veículo / equipamento', r.veiculo) + kv(r.tipo === 'carga' ? 'Local' : 'Saiu de', r.origem) + kv('Foi para', r.destino) + kv('Acompanhante do serviço', r.acompanhante) + kv('Responsável', r.responsavel) + kv('Relato', r.relato) +
       (fotos.length ? '<div class="gh">FOTOS</div><div class="thumbs" style="margin-top:6px">' + fotos.map(function(f) { return '<div class="th"><img loading="lazy" src="' + (f.src || '') + '" alt="">' + (f.leg ? '<div style="font-size:12px;margin-top:4px">' + esc(f.leg) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '');
     shell(t.nome + ' nº ' + r.numero + ' · ' + r.cliente, corpo, '<button type="button" class="pk-btn" id="m-ok2">' + (novo ? 'Concluído' : 'Fechar') + '</button><button type="button" class="pk-btn g" id="m-edt">✏ Editar</button>');
     $('m-ok2').onclick = fechar; $('m-edt').onclick = function() { editar(r); };
@@ -3872,13 +3875,13 @@ var PLSMOV = (function() {
   }
   function editar(r) {
     S = novoEstado(r.tipo); S.id = r.id; S.numero = r.numero; S.cliente = r.cliente; S.data = String(r.data || '').slice(0, 10); S.hora = r.hora || ''; S.veiculo = r.veiculo || ''; S.equip_id = r.equip_id || null;
-    S.operacao = r.operacao || 'carga'; S.origem = r.origem || ''; S.destino = r.destino || ''; S.resp = r.responsavel || ''; S.relato = r.relato || '';
+    S.operacao = r.operacao || 'carga'; S.origem = r.origem || ''; S.destino = r.destino || ''; S.resp = r.responsavel || ''; S.acomp = r.acompanhante || ''; S.relato = r.relato || '';
     S.fotos = (r.fotos || []).map(function(f) { return { src: f.src, path: f.path, leg: f.leg || '' }; }); S.origPaths = pathsDe(r.fotos);
     resolverFotos(S.fotos).then(telaForm);
   }
   return {
     init: function(o) { for (var k in o) C[k] = o[k]; },
-    tipos: TP,
+    tipos: TP, opNome: opNome,
     novo: function(tipo, cli) { PODE_EXC = !!C.admin(); S = novoEstado(tipo, cli); abrirRoot(); telaForm(); },
     listar: function() { return C.chk(C.sb.from('man_movimentos').select('*').order('data', { ascending: false }).order('created_at', { ascending: false }).limit(1500)).then(function(r) { return r.data || []; }); },
     abrir: function(id, podeExcluir) {
