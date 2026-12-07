@@ -1,0 +1,130 @@
+{
+ "tipo": "mensal",
+ "periodo": "Novembro de 2026 · primeiro relatório",
+ "comparacao": "novembro de 2025 (Perfil no Google). Busca e site ainda sem histórico",
+ "preheader": "Novembro: 298 pessoas viram a PLS no Google, 7 ligações e 10 cliques no WhatsApp pelo perfil.",
+ "destaques": [
+  "Ligações pelo perfil do Google subiram 40% e os cliques no WhatsApp dobraram em relação a novembro de 2025.",
+  "O perfil apareceu em 110 pesquisas (4 vezes mais que há um ano) e foi visto por 298 pessoas.",
+  "O site novo já aparece em média na 4ª posição do Google; quem pesquisa \"pls empilhadeiras\" encontra a PLS e clica."
+ ],
+ "site": {
+  "disponivel": false,
+  "aviso": "<b>Google Analytics instalado hoje (07/12/2026).</b> A contagem de visitantes, páginas vistas, origem das visitas e contatos pelo site começa agora e entra a partir do próximo relatório semanal."
+ },
+ "google": {
+  "cliques": 10,
+  "cliques_ant": null,
+  "impressoes": 70,
+  "impressoes_ant": null,
+  "ctr": 14.3,
+  "ctr_ant": null,
+  "posicao": 4.6,
+  "posicao_ant": null,
+  "termos": [
+   [
+    "pls empilhadeiras",
+    8,
+    29,
+    null
+   ],
+   [
+    "empilhadeira",
+    0,
+    7,
+    null
+   ],
+   [
+    "paleteira",
+    0,
+    3,
+    null
+   ],
+   [
+    "locação de empilhadeira",
+    0,
+    null,
+    null
+   ],
+   [
+    "empilhadeira elétrica",
+    0,
+    null,
+    null
+   ]
+  ],
+  "nota": "dados disponíveis desde 03/12/2026"
+ },
+ "perfil": {
+  "visualizacoes": 298,
+  "visualizacoes_ant": 221,
+  "ligacoes": 7,
+  "ligacoes_ant": 5,
+  "chat": 10,
+  "chat_ant": 5,
+  "rotas": 52,
+  "rotas_ant": 83,
+  "cliques_site": 9,
+  "cliques_site_ant": 9,
+  "interacoes": 78,
+  "interacoes_ant": 102,
+  "pesquisas": 110,
+  "pesquisas_ant": 27
+ },
+ "analise": {
+  "bom": [
+   "<b>Mais gente entrando em contato pelo Google:</b> 7 ligações (+40%) e 10 cliques no WhatsApp (o dobro de novembro de 2025).",
+   "<b>A PLS está aparecendo mais:</b> o perfil apareceu em 110 pesquisas, 4 vezes mais que há um ano, e foi visto por 298 pessoas (+34,8%).",
+   "<b>Site novo bem posicionado:</b> quem pesquisa \"pls empilhadeiras\" encontra o site no topo e clica (8 cliques em 29 aparições)."
+  ],
+  "atencao": [
+   "<b>Pedidos de rota caíram 37%</b> (52 contra 83). Menos gente traçando o caminho até a empresa pelo Maps; o perfil ainda não tem foto da fachada/entrada (o próprio Google sugere incluir).",
+   "<b>Buscas genéricas não viram cliques:</b> o site apareceu para \"empilhadeira\" e \"paleteira\", mas ninguém clicou. Hoje quem chega é quem já conhece a PLS pelo nome.",
+   "<b>Informação antiga no Instagram:</b> há post da PLS que ainda aparece no Google com o telefone antigo (22) 99989-2079.",
+   "<b>Sem posts no perfil do Google</b> e sem horário de fim de ano cadastrado (Natal/Ano Novo)."
+  ],
+  "manter": [
+   "Responder rápido no WhatsApp: é o canal que mais cresceu.",
+   "Manter telefones, horários e serviços do perfil sempre iguais aos do site.",
+   "Continuar postando no Instagram (mais de 660 seguidores), principalmente vídeos de entregas e equipamentos."
+  ],
+  "fazer": [
+   [
+    "Pedir avaliação no Google a cada cliente atendido (botão \"Solicitar avaliações\" no painel)",
+    "5 avaliações novas",
+    "Google"
+   ],
+   [
+    "Publicar 1 post por semana no perfil do Google (equipamento à venda, entrega, serviço)",
+    "4 posts no mês",
+    "Google"
+   ],
+   [
+    "Adicionar fotos: fachada/entrada, pátio, oficina e equipamentos",
+    "10 fotos novas",
+    "Google Maps"
+   ],
+   [
+    "Cadastrar o horário de Natal e Ano Novo no perfil",
+    "até 20/12",
+    "Google"
+   ],
+   [
+    "Trocar o telefone antigo (99989-2079) nas legendas/bio e colocar o link do site na bio",
+    "esta semana",
+    "Instagram"
+   ],
+   [
+    "Postar 3 vezes por semana, com 1 reels de operação (carreta prancha, porto, offshore)",
+    "12 posts no mês",
+    "Instagram"
+   ],
+   [
+    "Criar páginas no site para \"aluguel de empilhadeira em Macaé\" e \"manutenção de empilhadeira em Macaé\" (eu posso fazer)",
+    "aparecer no top 10 dessas buscas",
+    "Site"
+   ]
+  ],
+  "meta_mes": "Chegar a <b>22 contatos em dezembro</b> (ligações + WhatsApp + site), 30% a mais que os 17 de novembro, e <b>5 avaliações novas</b> no Google."
+ }
+}

@@ -93,6 +93,25 @@ def outlookify(html):
     return re.sub(r"<(?:td|th|table)\b[^>]*>", fix, html)
 
 
+def analise_block(a):
+    """a = {bom:[...], atencao:[...], manter:[...], fazer:[[tarefa, meta, onde], ...], meta_mes: str}"""
+    def lista(titulo, cor, icone, itens):
+        if not itens:
+            return ""
+        li = "".join(f'<tr><td valign="top" style="padding:5px 8px 5px 0;color:{cor};font-size:14px;line-height:1.4;font-weight:700;">{icone}</td><td style="padding:5px 0;font-family:{FONT};font-size:13px;color:{GR};line-height:1.5;">{t}</td></tr>' for t in itens)
+        return f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:10px;background:#ffffff;border:1px solid #e4e4e0;border-left:4px solid {cor};" bgcolor="#ffffff"><tr><td style="padding:12px 14px;">
+<div style="font-family:{HFONT};font-size:15px;font-weight:700;color:{cor};text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px;">{titulo}</div>
+<table role="presentation" cellpadding="0" cellspacing="0">{li}</table></td></tr></table>'''
+    out = lista("O que foi bom", UP, "✓", a.get("bom")) + lista("O que precisa de atenção", DOWN, "!", a.get("atencao")) + lista("Continue fazendo", OR, "↻", a.get("manter"))
+    if a.get("fazer"):
+        rows = [(f"<b>{t}</b>", m, o) for t, m, o in a["fazer"]]
+        out += '<div style="font-family:%s;font-size:15px;font-weight:700;color:%s;text-transform:uppercase;letter-spacing:.03em;margin:14px 0 6px;">Tarefas e metas para o próximo mês</div>' % (HFONT, GR)
+        out += table(["O que fazer", "Meta", "Onde"], rows, ["left", "left", "left"])
+    if a.get("meta_mes"):
+        out += f'''<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;background:{GR};" bgcolor="{GR}"><tr><td style="padding:14px 16px;font-family:{FONT};font-size:13px;color:#e9e9e6;line-height:1.5;"><span style="font-family:{HFONT};font-size:12px;font-weight:700;color:{OR};text-transform:uppercase;letter-spacing:.06em;">Meta principal do mês</span><br>{a["meta_mes"]}</td></tr></table>'''
+    return out
+
+
 def build(d, logo_src):
     mensal = d["tipo"] == "mensal"
     titulo = "Relatório mensal" if mensal else "Relatório semanal"
@@ -145,6 +164,10 @@ def build(d, logo_src):
         extra = section(4, "Semana a semana", "Como o mês se distribuiu", table(
             ["Semana", "Visitantes do site", "Cliques no Google", "Contatos (site + perfil)"],
             [(w, fmt(a), fmt(c), fmt(e)) for w, a, c, e in d["semanas"]], ["left", "right", "right", "right"]))
+
+    if d.get("analise"):
+        n = 5 if extra else 4
+        extra += section(n, "Análise do mês", "O que funcionou, o que melhorar e o que fazer agora", analise_block(d["analise"]))
 
     destaques = "".join(f'<tr><td valign="top" style="padding:4px 8px 4px 0;color:{OR};font-size:16px;line-height:1;">■</td><td style="padding:4px 0;font-family:{FONT};font-size:14px;color:#e9e9e6;line-height:1.5;">{t}</td></tr>' for t in d["destaques"])
 
