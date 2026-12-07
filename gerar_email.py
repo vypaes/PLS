@@ -188,7 +188,7 @@ def build(d, logo_src):
 
 if __name__ == "__main__":
     d = json.load(open(sys.argv[1], encoding="utf-8"))
-    logo = "https://plsempilhadeiras.com.br/img/logo-branca.png"
+    logo = "cid:att0"  # Gmail só mostra imagens anexadas inline: anexe logo-branca.png como 1º anexo, inline=true
     if "--logo-inline" in sys.argv:
         p = sys.argv[sys.argv.index("--logo-inline") + 1]
         logo = "data:image/png;base64," + base64.b64encode(open(p, "rb").read()).decode()

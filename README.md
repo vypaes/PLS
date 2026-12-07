@@ -6,3 +6,6 @@
 - GA4: conta "PLS Empilhadeiras", propriedade plsempilhadeiras.com.br, ID G-FEDC1M1DGD (tag GTM-WDNJN3GR), conta Google vypaes@gmail.com.
 - Search Console: propriedade https://plsempilhadeiras.com.br/
 - Perfil da empresa: pesquisar "PLS EMPILHADEIRAS" no Google logado como vypaes@gmail.com → Desempenho.
+
+## Envio pelo Gmail
+O conector do Gmail remove imagens externas. O HTML usa `cid:att0` para o logo: no send_message, passe `logo-branca.png` como PRIMEIRO anexo, com `inline: true` e mimeType `image/png`.
