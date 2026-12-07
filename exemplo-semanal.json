@@ -1,0 +1,117 @@
+{
+ "tipo": "semanal",
+ "periodo": "30/11 a 06/12/2026",
+ "comparacao": "a semana anterior (23 a 29/11)",
+ "preheader": "Semana 30/11 a 06/12: 5 ligações e WhatsApp pelo perfil, 19 cliques no Google.",
+ "destaques": [
+  "Cliques no WhatsApp pelo perfil do Google: 3 nesta semana.",
+  "O site novo já aparece em 4º lugar, em média, nas buscas.",
+  "Página mais vista: Equipamentos."
+ ],
+ "site": {
+  "visitantes": 118,
+  "visitantes_ant": 97,
+  "sessoes": 149,
+  "sessoes_ant": 126,
+  "paginas_vistas": 402,
+  "paginas_vistas_ant": 340,
+  "contatos": 7,
+  "contatos_ant": 5,
+  "top_paginas": [
+   [
+    "Equipamentos",
+    131
+   ],
+   [
+    "Início",
+    120
+   ],
+   [
+    "Serviços",
+    71
+   ],
+   [
+    "Contato",
+    48
+   ],
+   [
+    "Trabalhe conosco",
+    32
+   ]
+  ],
+  "origens": [
+   [
+    "Google (busca)",
+    66
+   ],
+   [
+    "Direto / digitou o endereço",
+    28
+   ],
+   [
+    "Instagram",
+    21
+   ],
+   [
+    "Perfil no Google Maps",
+    12
+   ],
+   [
+    "Outros",
+    22
+   ]
+  ]
+ },
+ "google": {
+  "cliques": 19,
+  "cliques_ant": 15,
+  "impressoes": 140,
+  "impressoes_ant": 118,
+  "ctr": 13.6,
+  "ctr_ant": 12.7,
+  "posicao": 4.6,
+  "posicao_ant": 5.0,
+  "termos": [
+   [
+    "pls empilhadeiras",
+    12,
+    44,
+    1.1
+   ],
+   [
+    "empilhadeira macaé",
+    3,
+    21,
+    4.9
+   ],
+   [
+    "locação de empilhadeira",
+    2,
+    18,
+    7.0
+   ],
+   [
+    "empilhadeira elétrica",
+    1,
+    12,
+    8.8
+   ]
+  ]
+ },
+ "perfil": {
+  "visualizacoes": 74,
+  "visualizacoes_ant": 66,
+  "ligacoes": 2,
+  "ligacoes_ant": 1,
+  "chat": 3,
+  "chat_ant": 2,
+  "rotas": 12,
+  "rotas_ant": 14,
+  "cliques_site": 3,
+  "cliques_site_ant": 2,
+  "interacoes": 20,
+  "interacoes_ant": 19,
+  "pesquisas": 29,
+  "pesquisas_ant": 24
+ }
+}

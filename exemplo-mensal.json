@@ -1,0 +1,41 @@
+{
+ "tipo": "mensal",
+ "periodo": "1 a 30 de novembro de 2026",
+ "comparacao": "outubro de 2026",
+ "preheader": "Novembro: 298 pessoas viram a PLS no Google, 17 ligações e WhatsApp pelo perfil.",
+ "destaques": [
+  "Ligações pelo perfil do Google subiram 40% e cliques no WhatsApp dobraram.",
+  "298 pessoas viram o perfil da empresa (+34,8%).",
+  "\"pls empilhadeiras\" continua sendo a busca que mais traz gente ao site."
+ ],
+ "site": {
+  "visitantes": 412, "visitantes_ant": 355,
+  "sessoes": 538, "sessoes_ant": 470,
+  "paginas_vistas": 1384, "paginas_vistas_ant": 1190,
+  "contatos": 23, "contatos_ant": 18,
+  "top_paginas": [["Início", 512], ["Equipamentos", 301], ["Serviços", 244], ["Contato", 168], ["Trabalhe conosco", 92]],
+  "origens": [["Google (busca)", 236], ["Direto / digitou o endereço", 118], ["Instagram", 74], ["Perfil no Google Maps", 41], ["Outros", 69]]
+ },
+ "google": {
+  "cliques": 64, "cliques_ant": 51,
+  "impressoes": 520, "impressoes_ant": 430,
+  "ctr": 12.3, "ctr_ant": 11.9,
+  "posicao": 4.6, "posicao_ant": 5.2,
+  "termos": [["pls empilhadeiras", 41, 160, 1.2], ["empilhadeira macaé", 8, 74, 4.8], ["locação de empilhadeira", 5, 61, 7.1], ["manutenção de empilhadeira", 3, 40, 8.3], ["paleteira", 2, 33, 9.4]]
+ },
+ "perfil": {
+  "visualizacoes": 298, "visualizacoes_ant": 221,
+  "ligacoes": 7, "ligacoes_ant": 5,
+  "chat": 10, "chat_ant": 5,
+  "rotas": 52, "rotas_ant": 83,
+  "cliques_site": 9, "cliques_site_ant": 9,
+  "interacoes": 78, "interacoes_ant": 102,
+  "pesquisas": 110, "pesquisas_ant": 27
+ },
+ "semanas": [
+  ["03 a 09/11", 88, 13, 9],
+  ["10 a 16/11", 104, 17, 11],
+  ["17 a 23/11", 97, 15, 8],
+  ["24 a 30/11", 123, 19, 12]
+ ]
+}
