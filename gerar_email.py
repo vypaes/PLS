@@ -1,7 +1,7 @@
 """Gera o e-mail de relatorio PLS Empilhadeiras (semanal ou mensal) a partir de um JSON de dados.
-Uso: python gerar_email.py dados.json saida.html [--logo-inline caminho.png]
+Uso: python gerar_email.py dados.json saida.html [--pdf relatorio.pdf] [--logo-inline caminho.png]
 """
-import json, sys, base64
+import json, sys, base64, re
 
 OR = "#ee6723"; GR = "#1b1d20"; GR2 = "#25282b"; MUT = "#5c6167"; LI = "#f4f4f2"
 UP = "#1e8e3e"; DOWN = "#d93025"
@@ -82,6 +82,17 @@ def note(text):
     return f'<div style="margin-top:10px;padding:10px 12px;background:#fff6f0;border-left:3px solid {OR};font-family:{FONT};font-size:12px;color:{GR};border-radius:4px;">{text}</div>'
 
 
+def outlookify(html):
+    """Outlook ignora background em CSS: repete a cor como atributo bgcolor em table/td/th."""
+    def fix(m):
+        tag = m.group(0)
+        if "bgcolor=" in tag:
+            return tag
+        c = re.search(r"background:(#[0-9a-fA-F]{3,6})", tag)
+        return tag[:-1] + f' bgcolor="{c.group(1)}">' if c else tag
+    return re.sub(r"<(?:td|th|table)\b[^>]*>", fix, html)
+
+
 def build(d, logo_src):
     mensal = d["tipo"] == "mensal"
     titulo = "Relatório mensal" if mensal else "Relatório semanal"
@@ -139,7 +150,7 @@ def build(d, logo_src):
 
     total_contatos = (s.get("contatos") or 0) + b["ligacoes"] + b["chat"]
 
-    return f'''<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    return outlookify(f'''<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{titulo} · PLS Empilhadeiras</title>
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@600;700&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
 </head><body style="margin:0;padding:0;background:{LI};">
@@ -152,7 +163,7 @@ def build(d, logo_src):
  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
   <td valign="middle"><img src="{logo_src}" alt="PLS Empilhadeiras" width="170" style="display:block;width:170px;height:auto;border:0;"></td>
   <td valign="middle" align="right" style="font-family:{FONT};">
-   <div style="display:inline-block;background:{OR};color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:20px;">{titulo}</div>
+   <table role="presentation" cellpadding="0" cellspacing="0" align="right"><tr><td bgcolor="{OR}" style="background:{OR};color:#ffffff;font-family:{FONT};font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:20px;">{titulo}</td></tr></table><div style="clear:both;height:0;"></div>
    <div style="color:#c9cac6;font-size:13px;margin-top:8px;">{d["periodo"]}</div>
   </td></tr></table>
 </td></tr>
@@ -171,7 +182,7 @@ def build(d, logo_src):
 
 <tr><td style="background:{LI};"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 {section(1, "Site", "plsempilhadeiras.com.br · Google Analytics", body1)}
-{section(2, "Google Pesquisa", "Como o site aparece nas buscas · Search Console", body2)}
+{section(2, "Google Pesquisa", "Como o site aparece nas buscas · Search Console" + (" · " + g["nota"] if g.get("nota") else ""), body2)}
 {section(3, "Perfil no Google", "Google Maps e painel da empresa na pesquisa", body3)}
 {extra}
 </table></td></tr>
@@ -180,10 +191,10 @@ def build(d, logo_src):
 <tr><td style="padding:24px 28px 8px;"></td></tr>
 <tr><td style="background:{GR};border-radius:0 0 14px 14px;padding:20px 28px;font-family:{FONT};font-size:12px;color:#a9aba7;line-height:1.6;">
  <b style="color:#fff;">PLS Empilhadeiras</b> · Macaé/RJ · (22) 99221-5454 · <a href="https://plsempilhadeiras.com.br" style="color:{OR};text-decoration:none;">plsempilhadeiras.com.br</a><br>
- Relatório automático gerado {"todo dia 1º" if mensal else "toda segunda-feira"} com dados do Google Analytics, Google Search Console e Perfil da Empresa no Google.
+ Relatório automático com dados do Google Analytics, Google Search Console e Perfil da Empresa no Google.
 </td></tr>
 
-</table></td></tr></table></body></html>'''
+</table></td></tr></table></body></html>''')
 
 
 if __name__ == "__main__":
@@ -193,3 +204,16 @@ if __name__ == "__main__":
         p = sys.argv[sys.argv.index("--logo-inline") + 1]
         logo = "data:image/png;base64," + base64.b64encode(open(p, "rb").read()).decode()
     open(sys.argv[2], "w", encoding="utf-8").write(build(d, logo))
+    if "--pdf" in sys.argv:
+        # PDF para anexar: mesmo layout, logo embutido, fundo escuro preservado
+        pdf = sys.argv[sys.argv.index("--pdf") + 1]
+        here = __file__.rsplit("/", 1)[0] if "/" in __file__ else "."
+        lg = "data:image/png;base64," + base64.b64encode(open(here + "/logo-branca.png", "rb").read()).decode()
+        html = build(d, lg).replace("<body style=\"margin:0;padding:0;background:#f4f4f2;\">", "<body style=\"margin:0;padding:0;background:#f4f4f2;-webkit-print-color-adjust:exact;print-color-adjust:exact;\">")
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            b = p.chromium.launch(); pg = b.new_page(viewport={"width": 700, "height": 1000})
+            pg.set_content(html); pg.wait_for_timeout(400)
+            h = pg.evaluate("document.documentElement.scrollHeight")
+            pg.pdf(path=pdf, width="700px", height=f"{h+2}px", print_background=True, margin={"top": "0", "bottom": "0", "left": "0", "right": "0"})
+            b.close()

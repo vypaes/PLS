@@ -8,4 +8,5 @@
 - Perfil da empresa: pesquisar "PLS EMPILHADEIRAS" no Google logado como vypaes@gmail.com → Desempenho.
 
 ## Envio pelo Gmail
+Gere sempre com `--pdf Relatorio-PLS-<periodo>.pdf` e anexe o PDF (segundo anexo, application/pdf). O HTML já leva `bgcolor` para o Outlook não perder o fundo escuro.
 O conector do Gmail remove imagens externas. O HTML usa `cid:att0` para o logo: no send_message, passe `logo-branca.png` como PRIMEIRO anexo, com `inline: true` e mimeType `image/png`.
