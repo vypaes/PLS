@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v126 — 05/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v126 — 08/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -7792,7 +7792,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // =================================================================
         // LOCAÇÕES
         // =================================================================
-        var L = { itens: [], fat: {}, props: {}, anex: {}, ren: {}, comp: compAtual(), fTipo: '', fSit: '', fBusca: '', cStatus: '', cBusca: '', sBusca: '' };
+        var L = { itens: [], fat: {}, props: {}, anex: {}, ren: {}, pf: {}, cProp: '', comp: compAtual(), fTipo: '', fSit: '', fBusca: '', cStatus: '', cBusca: '', sBusca: '' };
         var STATUS_LOC = ['LOCADA', 'EM MANUTENÇÃO', 'DISPONÍVEL', 'BAIXADO'];
 
         function carregarLoc() {
@@ -7802,8 +7802,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('loc_faturas').select('*').gte('competencia', de)),
             chk(sb.from('com_propostas').select('id,codigo,tipo,status,assinado_path,assinado_nome')).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_anexos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
-            chk(sb.from('loc_renovacoes').select('*').order('created_at')).catch(function() { return { data: [] }; })
+            chk(sb.from('loc_renovacoes').select('*').order('created_at')).catch(function() { return { data: [] }; }),
+            chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; })
           ]).then(function(res) {
+            L.pf = {}; (res[5].data || []).forEach(function(a) { (L.pf[a.proposta_id] = L.pf[a.proposta_id] || []).push(a); });
             L.anex = {}; (res[3].data || []).forEach(function(a) { (L.anex[a.item_id] = L.anex[a.item_id] || []).push(a); });
             L.ren = {}; (res[4].data || []).forEach(function(a) { (L.ren[a.item_id] = L.ren[a.item_id] || []).push(a); });
             L.itens = res[0].data || [];
@@ -8330,7 +8332,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function cellContrato(i) {
           var pr = i.proposta_id && L.props[i.proposta_id], na = (L.anex[i.id] || []).length, nr = (L.ren[i.id] || []).length;
-          var b1 = pr ? '<button type="button" class="btn-pls-secondary" data-sx="lo-contrato" data-id="' + pr.id + '" title="' + (pr.assinado_path ? 'Abrir contrato assinado' : 'Contrato ainda sem arquivo assinado') + '">📄 ' + esc(pr.codigo) + (pr.assinado_path ? ' ✔' : '') + '</button> ' : '';
+          var npf = pr ? (L.pf[pr.id] || []).length : 0;
+          var b1 = pr ? '<button type="button" class="btn-pls-secondary" data-sx="lo-contrato" data-id="' + pr.id + '" title="' + (npf ? 'Ver os ' + npf + ' documento(s) assinados do contrato' : 'Contrato ainda sem documento assinado') + '">📄 ' + esc(pr.codigo) + (npf ? ' ✔' + (npf > 1 ? ' ' + npf : '') : '') + '</button> ' : '';
           return b1 + '<button type="button" class="btn-pls-secondary" data-sx="lo-docs" data-id="' + i.id + '" title="Anexar contrato / ordem de compra e registrar renovações">📎 ' + na + ' · 🔁 ' + nr + '</button>';
         }
         function celPrazo(i) {
@@ -8351,7 +8354,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var it = L.itens.filter(function(x) { return x.id === id; })[0]; if (!it) return '';
           var pr = it.proposta_id && L.props[it.proposta_id], an = L.anex[id] || [], rn = (L.ren[id] || []).slice().sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
           var linhasDoc = [];
-          if (pr && pr.assinado_path) linhasDoc.push('<tr><td>Contrato assinado</td><td>' + esc(pr.assinado_nome || 'arquivo') + ' <span class="sx-muted">(anexado na proposta ' + esc(pr.codigo) + ')</span></td><td></td><td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-contrato" data-id="' + pr.id + '">Abrir</button></td></tr>');
+          if (pr) (L.pf[pr.id] || []).forEach(function(a) { linhasDoc.push('<tr><td>' + esc(a.tipo) + '</td><td>' + esc(a.nome) + ' <span class="sx-muted">(contrato ' + esc(pr.codigo) + ')</span></td><td>' + fd(String(a.created_at).slice(0, 10)) + '</td><td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-cm="pd-open" data-id="' + a.id + '">Abrir</button></td></tr>'); });
           an.forEach(function(a) { linhasDoc.push('<tr><td>' + esc(a.tipo) + '</td><td>' + esc(a.nome) + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '</td><td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-doc-open" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="lo-doc-del" data-id="' + a.id + '">Remover</button></td></tr>'); });
           var h = '<div class="sx-muted" style="margin-bottom:0.6rem">' + (it.data_inicio ? 'Início: <b>' + fd(it.data_inicio) + '</b> · ' + esc(tempoTxt(it.data_inicio)) + ' de locação · ' : '') + (it.prazo_indeterminado ? 'prazo indeterminado' : it.data_fim ? 'fim atual: <b>' + fd(it.data_fim) + '</b>' : 'sem prazo definido') + '</div>' +
             '<h4 style="margin:0.4rem 0">📎 Documentos</h4>' +
@@ -8409,36 +8412,40 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (!confirm('Apagar este registro do histórico? (o fim atual da locação não muda)')) return;
           chk(sb.from('loc_renovacoes').delete().eq('id', rid).select()).then(carregarLoc).then(function() { repintarDocs(iid); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
+        function bannerProp() {
+          return L.cProp ? '<div class="sx-dica" style="margin-bottom:0.6rem;display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap">Mostrando só a locação do contrato <b>' + esc(L.cPropTxt || '') + '</b> <button type="button" class="btn-pls-secondary" data-sx="lo-todas">✕ Mostrar todas</button></div>' : '';
+        }
         function renderContratos() {
           var todos = rowsContratos('locacao'), q = norm(L.cBusca);
           var n = { LOCADA: 0, 'EM MANUTENÇÃO': 0, 'DISPONÍVEL': 0 }, rec = 0;
           todos.forEach(function(i) { n[i.status] = (n[i.status] || 0) + 1; if (i.status === 'LOCADA') rec += Number(i.valor || 0); });
           $('lo-c-kpis').innerHTML = kpi('Locadas', n.LOCADA, '', '#16a34a') + kpi('Receita mensal de locação', brl(rec), 'equipamentos locados', '#334155') + kpi('Disponíveis para locar', n['DISPONÍVEL'], 'cadastro em Frota', '#2563eb');
           var lista = todos.filter(function(i) {
-            if (i.status !== 'LOCADA') return false;
+            if (L.cProp && i.proposta_id !== L.cProp) return false;
+            if (!L.cProp && i.status !== 'LOCADA') return false;
             return !q || norm(i.cliente + ' ' + i.equipamento + ' ' + i.dono).indexOf(q) >= 0;
           }).sort(function(a, b) {
             return STATUS_LOC.indexOf(a.status) - STATUS_LOC.indexOf(b.status) || String(a.cliente || 'zzz').localeCompare(String(b.cliente || 'zzz'));
           });
-          $('lo-c-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
+          $('lo-c-tabela').innerHTML = bannerProp() + (lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
             lista.map(function(i) {
               return '<tr><td>' + badgeStatus(i.status) + '</td><td><b>' + esc(i.cliente || '—') + '</b></td><td>' + esc(i.equipamento) + (i.contrato_modelo === 'PARCEIRO' ? ' <span class="sx-pill sx-st-disp" title="Contrato do grupo PLS + parceiro">GRUPO</span>' : '') + '</td><td>' + esc(i.dono || '—') + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + brl(i.valor) + '</td><td>' + (i.cliente && i.dias_antes != null ? i.dias_antes + ' dias antes' : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-editar" data-id="' + i.id + '">Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="lo-excluir" data-id="' + i.id + '">Excluir</button></td></tr>';
-            }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma locação ativa. Use “Nova locação” (o equipamento precisa estar DISPONÍVEL na Frota).</div>';
+            }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma locação ativa. Use “Nova locação” (o equipamento precisa estar DISPONÍVEL na Frota).</div>');
         }
         function renderServicos() {
           var todos = rowsContratos('servico'), q = norm(L.sBusca), rec = 0, ativos = 0;
           todos.forEach(function(i) { if (i.status !== 'ENCERRADO') { ativos++; rec += Number(i.valor || 0); } });
           $('lo-s-kpis').innerHTML = kpi('Contratos ativos', ativos, '', '#16a34a') + kpi('Receita mensal de serviços', brl(rec), '', '#334155');
-          var lista = todos.filter(function(i) { return !q || norm(i.cliente).indexOf(q) >= 0; })
+          var lista = todos.filter(function(i) { return (!L.cProp || i.proposta_id === L.cProp) && (!q || norm(i.cliente).indexOf(q) >= 0); })
             .sort(function(a, b) { return String(a.cliente).localeCompare(String(b.cliente)); });
-          $('lo-s-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
+          $('lo-s-tabela').innerHTML = bannerProp() + (lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
             lista.map(function(i) {
               return '<tr><td>' + badgeStatus(i.status) + '</td><td><b>' + esc(i.cliente) + '</b></td><td style="text-align:right;font-weight:700">' + brl(i.valor) + '</td>' +
                 '<td>' + (i.cliente && i.dias_antes != null ? i.dias_antes + ' dias antes' : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-editar" data-id="' + i.id + '">Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="lo-excluir" data-id="' + i.id + '">Excluir</button></td></tr>';
-            }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum contrato de serviço.</div>';
+            }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum contrato de serviço.</div>');
         }
 
         function nomesClientes() {
@@ -10814,7 +10821,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           email: 'pls@plsempilhadeiras.com.br', site: 'plsempilhadeiras.com.br', insta: '@pls_empilhadeiras',
           end: 'Avenida Lacerda Agostinho, 110 | linha azul km 03 – Virgem Santa – Macaé RJ'
         };
-        var C = { props: [], cfg: {}, carregado: false, sub: 'propostas', fTipo: '', fSt: '', fBusca: '', cBusca: '', ed: null, urls: {}, mdTipo: 'locacao' };
+        var C = { props: [], pf: {}, cfg: {}, carregado: false, sub: 'propostas', fTipo: '', fSt: '', fBusca: '', cBusca: '', ed: null, urls: {}, mdTipo: 'locacao' };
         var FICHA_PADRAO = 'Marca: \nModelo: \nCapacidade Nominal de Carga: \nTorre: \nGarfo: \nCombustível: \nMotor: \nPneus: \nItens de Segurança: ';
         var ST_COM = { RASCUNHO: 'Rascunho', ENVIADA: 'Enviada', APROVADA: 'Aprovada', RECUSADA: 'Recusada', CANCELADA: 'Cancelada' };
 
@@ -11256,8 +11263,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function carregarCom() {
           return Promise.all([
             chk(sb.from('com_propostas').select('*').order('created_at', { ascending: false })),
-            chk(sb.from('com_config').select('chave,valor'))
+            chk(sb.from('com_config').select('chave,valor')),
+            chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; })
           ]).then(function(res) {
+            C.pf = {}; (res[2].data || []).forEach(function(a) { (C.pf[a.proposta_id] = C.pf[a.proposta_id] || []).push(a); });
             C.props = res[0].data || [];
             if (ehAdmin()) sincronizarClientes(C.props.map(function(p) { return p.cliente_nome; }));
             C.cfg = {}; (res[1].data || []).forEach(function(r) { C.cfg[r.chave] = r.valor; });
@@ -11362,19 +11371,20 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td style="text-align:right;font-weight:700">' + brl(p.valor_mensal) + (ehDiaria(p) ? '<br><span class="sx-muted">' + p.dados.dias + ' diária(s) × ' + brl(totaisDe(p).porDia) + '</span>' : '<br><span class="sx-muted">/mês</span>') + '</td><td>' + badgeCom(p) + (p.motivo && st === 'RECUSADA' ? '<br><span class="sx-muted">' + esc(p.motivo) + '</span>' : '') + '</td><td class="sx-acoes" style="white-space:normal">' + b + '</td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma proposta ainda. Clique em “Proposta de locação” ou “Proposta de manutenção”.</div>';
         }
+        var PD_TIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo / renovação', 'Outro'];
         function renderContratosCom() {
           var q = norm(C.cBusca), ap = C.props.filter(function(p) { return p.status === 'APROVADA'; });
-          var rec = 0, semAss = 0; ap.forEach(function(p) { if (!ehDiaria(p)) rec += Number(p.valor_mensal || 0); if (!p.assinado_path) semAss++; });
-          $('cm-c-kpis').innerHTML = kpi('Contratos', ap.length, '', '#16a34a') + kpi('Receita mensal contratada', brl(rec), 'sem as locações por diária', '#334155') + kpi('Sem contrato assinado anexado', semAss, '', semAss ? 'var(--accent)' : '#16a34a');
+          var rec = 0, semAss = 0; ap.forEach(function(p) { if (!ehDiaria(p)) rec += Number(p.valor_mensal || 0); if (!(C.pf[p.id] || []).length) semAss++; });
+          $('cm-c-kpis').innerHTML = kpi('Contratos', ap.length, '', '#16a34a') + kpi('Receita mensal contratada', brl(rec), 'sem as locações por diária', '#334155') + kpi('Sem documento assinado anexado', semAss, '', semAss ? 'var(--accent)' : '#16a34a');
           var lista = ap.filter(function(p) { return !q || norm(p.cliente_nome + ' ' + p.codigo).indexOf(q) >= 0; });
-          $('cm-c-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Nº</th><th>Tipo</th><th>Cliente</th><th>Equipamentos</th><th>Aprovado em</th><th style="text-align:right">Valor</th><th>Assinado</th><th></th></tr></thead><tbody>' +
+          $('cm-c-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Nº</th><th>Tipo</th><th>Cliente</th><th>Equipamentos</th><th>Aprovado em</th><th style="text-align:right">Valor</th><th>Documentos assinados</th><th></th></tr></thead><tbody>' +
             lista.map(function(p) {
-              var ass = p.assinado_path ? '<span class="sx-pill sx-st-ok">📎 ' + esc(p.assinado_nome || 'anexado') + '</span>' : '<span class="sx-pill sx-hoje">Falta anexar</span>';
+              var fs = C.pf[p.id] || [];
+              var ass = fs.length ? fs.slice(0, 3).map(function(a) { return '<a href="#" class="sx-pill sx-st-ok" style="display:block;margin-bottom:3px;text-decoration:none" data-cm="pd-open" data-id="' + a.id + '" title="' + esc(a.nome) + '">📎 ' + esc(a.tipo) + '</a>'; }).join('') + (fs.length > 3 ? '<span class="sx-muted">+ ' + (fs.length - 3) + ' documento(s)</span>' : '') : '<span class="sx-pill sx-hoje">Falta anexar</span>';
               return '<tr><td><b>' + esc(p.codigo) + '</b></td><td>' + (p.tipo === 'locacao' ? 'Locação' : 'Manutenção') + '</td><td><b>' + esc(p.cliente_nome) + '</b></td><td>' + esc(resumoProp(p)) + '</td><td>' + fd(p.aprovada_em) + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + brl(p.valor_mensal) + (ehDiaria(p) ? '<br><span class="sx-muted">total (diária)</span>' : '') + '</td><td>' + ass + '</td><td class="sx-acoes" style="white-space:normal">' +
                 '<button type="button" class="btn-pls-secondary" data-cm="pdf" data-id="' + p.id + '">🖨 PDF</button> ' + (p.tipo === 'locacao' && !ehDiaria(p) ? '<button type="button" class="btn-pls-secondary" data-cm="contrato" data-id="' + p.id + '" title="Imprime com todas as cláusulas, como contrato">📜 Contrato</button> ' : '') +
-                '<button type="button" class="btn-pls-primary" data-cm="anexar" data-id="' + p.id + '">' + (p.assinado_path ? 'Trocar assinado' : '📎 Anexar assinado') + '</button> ' +
-                (p.assinado_path ? '<button type="button" class="btn-pls-secondary" data-cm="abrir-ass" data-id="' + p.id + '">Abrir assinado</button> ' : '') +
+                '<button type="button" class="btn-pls-primary" data-cm="docs" data-id="' + p.id + '" title="Anexar, abrir, trocar ou excluir os documentos assinados">📎 Documentos' + (fs.length ? ' (' + fs.length + ')' : '') + '</button> ' +
                 '<button type="button" class="btn-pls-secondary" data-cm="ver-loc" data-id="' + p.id + '">Ver em Locações</button> ' +
                 '<button type="button" class="btn-pls-secondary sx-del" data-cm="reverter" data-id="' + p.id + '">Reverter</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum contrato aprovado ainda.</div>';
@@ -11843,25 +11853,57 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             .catch(function(e) { showToast('Erro: ' + (e.message || e), 6000); });
         }
 
-        // ---------- contrato assinado ----------
-        function abrirAnexo(id) {
-          var p = propPorId(id); if (!p) return;
-          abrirModal('📎 Contrato assinado — ' + p.codigo + ' · ' + p.cliente_nome, '<div class="form-group"><label class="form-label">Arquivo escaneado ou foto (PDF, JPG ou PNG, até 15 MB)</label><input id="cm-ass-file" type="file" class="form-control" accept="image/*,application/pdf"></div>' +
-            (p.assinado_path ? '<div class="sx-muted">Já existe um arquivo anexado (' + esc(p.assinado_nome || '') + '). Ele será substituído.</div>' : ''), 'Guardar', function() {
-            var f = $('cm-ass-file').files[0]; if (!f) throw new Error('Escolha o arquivo.');
-            return comprimirImagem(f).then(function(o) {
-              if (o.blob.size > 15 * 1048576) throw new Error('O arquivo passa de 15 MB.');
-              var caminho = 'contratos/' + p.id + '/' + novoUUID() + '-' + nomeSeguro(o.nome);
-              return chk(sb.storage.from('com-arquivos').upload(caminho, o.blob, { contentType: o.mime || 'application/octet-stream', upsert: false })).then(function() {
-                return chk(sb.from('com_propostas').update({ assinado_path: caminho, assinado_nome: o.nome, assinado_em: new Date().toISOString() }).eq('id', p.id).select());
-              }).then(function() { if (p.assinado_path) sb.storage.from('com-arquivos').remove([p.assinado_path]); });
-            }).then(carregarCom).then(function() { renderCom(); renderLoc && L.itens && setorAtual === 'locacoes' && renderLoc(); showToast('Contrato assinado guardado ✔'); });
+        // ---------- documentos assinados do contrato (vários arquivos: proposta assinada, ordem de compra…) ----------
+        function pdAchar(aid) { var r = null; [C.pf, L.pf].forEach(function(m) { Object.keys(m || {}).forEach(function(k) { m[k].forEach(function(x) { if (x.id === aid) r = x; }); }); }); return r; }
+        function pdCorpo(pid) {
+          var fs = C.pf[pid] || [];
+          var h = fs.length ? '<table class="table-pls"><thead><tr><th>Tipo</th><th>Arquivo</th><th>Anexado em</th><th></th></tr></thead><tbody>' + fs.map(function(a) {
+            return '<tr><td><b>' + esc(a.tipo) + '</b></td><td>' + esc(a.nome) + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '<br><span class="sx-muted">' + esc(a.criado_por || '') + '</span></td>' +
+              '<td class="sx-acoes" style="white-space:normal"><button type="button" class="btn-pls-secondary" data-cm="pd-open" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-cm="pd-troca" data-id="' + a.id + '">Trocar arquivo</button> <button type="button" class="btn-pls-secondary sx-del" data-cm="pd-del" data-id="' + a.id + '">Excluir</button></td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum documento anexado ainda.</div>';
+          return h + '<h4 style="margin:1rem 0 0.4rem">➕ Anexar mais documentos</h4><div class="form-grid"><div class="form-group"><label class="form-label">Tipo</label><select id="pd-tipo" class="form-control">' + PD_TIPOS.map(function(t) { return '<option>' + t + '</option>'; }).join('') + '</select></div>' +
+            '<div class="form-group"><label class="form-label">Arquivos (PDF, JPG ou PNG, até 15 MB cada) — pode escolher vários</label><input id="pd-file" type="file" multiple class="form-control" accept="image/*,application/pdf"></div></div>' +
+            '<button type="button" class="btn-pls-primary" data-cm="pd-add" data-id="' + pid + '">📎 Anexar</button>';
+        }
+        function abrirDocsProp(pid) {
+          var p = propPorId(pid) || (L.props && L.props[pid]); if (!p) return;
+          abrirModal('📎 Documentos assinados — ' + p.codigo + (p.cliente_nome ? ' · ' + p.cliente_nome : ''), '<div id="pd-corpo">' + pdCorpo(pid) + '</div>', 'Fechar', function() {});
+          var ok = document.getElementById('modal-generico-ok'); if (ok) ok.dataset.pd = pid;
+        }
+        function pdRepintar(pid) {
+          return Promise.all([carregarCom(), carregarLoc()]).then(function() { var el = $('pd-corpo'); if (el) el.innerHTML = pdCorpo(pid); renderCom(); if (setorAtual === 'locacoes') renderLoc(); });
+        }
+        function pdSubir(pid, f) {
+          return comprimirImagem(f).then(function(o) {
+            if (o.blob.size > 15 * 1048576) throw new Error('“' + f.name + '” passa de 15 MB.');
+            var caminho = 'contratos/' + pid + '/' + novoUUID() + '-' + nomeSeguro(o.nome);
+            return chk(sb.storage.from('com-arquivos').upload(caminho, o.blob, { contentType: o.mime || 'application/octet-stream', upsert: false })).then(function() { return { nome: o.nome, caminho: caminho }; });
           });
         }
-        function abrirAssinado(id) {
-          var p = id && typeof id === 'object' ? id : propPorId(id); if (!p || !p.assinado_path) { showToast('Ainda não há contrato assinado anexado.', 4000); return; }
-          var w = window.open('', '_blank');
-          urlStorage('com-arquivos', p.assinado_path).then(function(u) { if (!u) { if (w) w.close(); showToast('Não foi possível abrir o arquivo.', 4000); return; } if (w) w.location.href = u; else window.location.href = u; });
+        function pdAdd(pid) {
+          var fl = [].slice.call($('pd-file').files || []), tipo = $('pd-tipo').value; if (!fl.length) { showToast('Escolha pelo menos um arquivo.', 3500); return; }
+          showToast('Enviando ' + fl.length + ' arquivo(s)…', 2500);
+          fl.reduce(function(pr, f) { return pr.then(function() { return pdSubir(pid, f).then(function(r) { return chk(sb.from('com_proposta_arquivos').insert({ proposta_id: pid, tipo: tipo, nome: r.nome, caminho: r.caminho, criado_por: nomeUsuario() }).select()); }); }); }, Promise.resolve())
+            .then(function() { return pdRepintar(pid); }).then(function() { showToast('Documento(s) anexado(s) ✔'); }).catch(function(e) { pdRepintar(pid); showToast('Erro: ' + (e.message || e), 6000); });
+        }
+        function pdAbrir(aid) {
+          var a = pdAchar(aid); if (!a) return; var w = window.open('', '_blank');
+          urlStorage('com-arquivos', a.caminho).then(function(u) { if (!u) { if (w) w.close(); showToast('Não foi possível abrir o arquivo.', 4000); return; } if (w) w.location.href = u; else window.location.href = u; });
+        }
+        function pdExcluir(aid) {
+          var a = pdAchar(aid); if (!a || !confirm('Excluir o documento “' + a.nome + '” (' + a.tipo + ')?')) return;
+          chk(sb.from('com_proposta_arquivos').delete().eq('id', aid).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); sb.storage.from('com-arquivos').remove([a.caminho]); return pdRepintar(a.proposta_id); })
+            .then(function() { showToast('Documento excluído.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+        }
+        function pdTrocar(aid) {
+          var a = pdAchar(aid); if (!a) return;
+          var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf';
+          inp.onchange = function() {
+            var f = inp.files[0]; if (!f) return; showToast('Enviando…', 2500);
+            pdSubir(a.proposta_id, f).then(function(r) { return chk(sb.from('com_proposta_arquivos').update({ nome: r.nome, caminho: r.caminho }).eq('id', aid).select()).then(function() { sb.storage.from('com-arquivos').remove([a.caminho]); }); })
+              .then(function() { return pdRepintar(a.proposta_id); }).then(function() { showToast('Arquivo trocado ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 6000); });
+          };
+          inp.click();
         }
 
         // ---------- eventos do Comercial ----------
@@ -11881,9 +11923,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             case 'reverter': reverterAprovacao(id); break;
             case 'pdf': { var p = propPorId(id); if (p) imprimirProposta(p); break; }
             case 'contrato': { var pc = propPorId(id); if (pc) { var pc2 = JSON.parse(JSON.stringify(pc)); pc2.dados = pc2.dados || {}; pc2.dados.formato = 'completa'; pc2.dados._contrato = true; pc2.dados.capa = false; imprimirProposta(pc2); } break; }
-            case 'anexar': abrirAnexo(id); break;
-            case 'abrir-ass': abrirAssinado(id); break;
-            case 'ver-loc': setSetor('locacoes', 'locacoes'); break;
+            case 'docs': abrirDocsProp(id); break;
+            case 'pd-add': pdAdd(id); break;
+            case 'pd-open': evt.preventDefault(); pdAbrir(id); break;
+            case 'pd-del': pdExcluir(id); break;
+            case 'pd-troca': pdTrocar(id); break;
+            case 'ver-loc': { var pv = propPorId(id); L.cProp = id; L.cBusca = ''; L.cPropTxt = pv ? pv.codigo + ' · ' + pv.cliente_nome : ''; setSetor('locacoes', pv && pv.tipo === 'locacao' ? 'locacoes' : 'servicos'); subLoc = pv && pv.tipo === 'locacao' ? 'locacoes' : 'servicos'; renderLoc(); break; }
             case 'md-salvar': salvarModelo(); break;
             case 'md-restaurar': restaurarModelo(); break;
             case 'md-capa-del': removerCapa(); break;
@@ -15337,7 +15382,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           if (a.tagName === 'INPUT' && a.type === 'checkbox') return; // tratado em 'change'
           switch (k) {
             case 'setor': setSetor(a.getAttribute('data-setor')); break;
-            case 'lo-sub': subLoc = a.getAttribute('data-v'); renderLoc(); break;
+            case 'lo-sub': subLoc = a.getAttribute('data-v'); L.cProp = ''; renderLoc(); break;
             case 'lo-mes': { var d = parseInt(a.getAttribute('data-d'), 10); L.comp = d === 0 ? compAtual() : addMes(L.comp, d); if (L.comp < '2026-10') L.comp = '2026-10'; carregarLoc().then(renderFaturas); renderFaturas(); break; }
             case 'lo-novo': abrirItem(null, a.getAttribute('data-tipo')); break;
             case 'fr-novo': abrirFrota(null); break;
@@ -15359,7 +15404,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'fr-baixar': abrirFrota(id, true); break;
             case 'lo-editar': abrirItem(id); break;
             case 'lo-excluir': excluirItem(id); break;
-            case 'lo-contrato': abrirAssinado(L.props[id]); break;
+            case 'lo-todas': L.cProp = ''; L.cPropTxt = ''; renderLoc(); break;
+            case 'lo-contrato': abrirDocsProp(id); break;
             case 'lo-docs': abrirDocs(id); break;
             case 'lo-doc-add': docAdd(id); break;
             case 'lo-doc-open': docAbrir(id); break;
