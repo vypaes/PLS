@@ -3766,7 +3766,8 @@ var PLSMOV = (function() {
              carga: { ic: '🏗️', nome: 'Carga e descarga', novo: 'Nova carga / descarga', oque: 'O que foi carregado / descarregado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, ocorrências…' } };
   var OPN = { carga: 'Carga', descarga: 'Descarga', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', ambos: '⬆⬇ Carga e descarga' };
   function opNome(o, ic) { var m = ic ? OPI : OPN; return m[o] || m.carga; }
-  var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos';
+  var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos', PDFB = null, PDFN = '';
+  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22)2006-0763 - (22)99979-7662' };
   function stor() { return C.sb.storage.from(BUCKET); }
   function novoId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now() + Math.random().toString(16).slice(2); }
   function subirDataUrl(d) { var p = 'mov/' + novoId() + '.jpg'; return fetch(d).then(function(r) { return r.blob(); }).then(function(b) { return stor().upload(p, b, { contentType: 'image/jpeg', upsert: false }); }).then(function(r) { if (r.error) throw r.error; return p; }); }
@@ -3860,17 +3861,90 @@ var PLSMOV = (function() {
     return 'PLS Empilhadeiras — ' + t.nome + ' nº ' + r.numero + '\nCliente: ' + r.cliente + '\nData: ' + br(r.data) + (r.hora ? ' às ' + r.hora : '') + (r.tipo === 'carga' ? '\nOperação: ' + opNome(r.operacao) : '') + '\n' + (r.tipo === 'carga' ? 'Item' : 'Veículo/equipamento') + ': ' + (r.veiculo || '—') +
       (r.origem ? '\n' + (r.tipo === 'carga' ? 'Local' : 'Saiu de') + ': ' + r.origem : '') + (r.destino ? '\nFoi para: ' + r.destino : '') + (r.acompanhante ? '\nAcompanhante do serviço: ' + r.acompanhante : '') + '\nResponsável: ' + (r.responsavel || '—') + (r.relato ? '\n\n' + r.relato : '');
   }
+  function nomeArq(r) { var t = TP[r.tipo] || TP.transporte; return (t.nome + ' ' + r.numero + ' - ' + r.cliente + ' - ' + String(r.data || '').slice(0, 10)).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf'; }
+  function fotoBlobUrl(f) {
+    if (f.path) return stor().download(f.path).then(function(x) { return x.data ? URL.createObjectURL(x.data) : f.src; }).catch(function() { return f.src; });
+    return Promise.resolve(f.src);
+  }
+  // PDF no mesmo padrão visual da OS / Entrega (laranja, preto e logo PLS)
+  function gerarPdf(r) {
+    var fotos = r.fotos || [], t = TP[r.tipo] || TP.transporte, titulo = (r.tipo === 'carga' ? 'CARGA E DESCARGA' : 'TRANSPORTE');
+    return Promise.all(fotos.map(fotoBlobUrl)).then(function(urls) {
+      return Promise.all([U.carregarImg(C.logo)].concat(urls.map(U.carregarImg)));
+    }).then(function(imgs) {
+      var logo = imgs[0], fim = imgs.slice(1);
+      var W = 1240, H = 1754, M = 56, IW = W - 2 * M, pages = [], cv, g, y, F = 'Arial, Helvetica, sans-serif', OR = '#ea580c', DK = '#111827', GR = '#cbd5e1', TX = '#111';
+      var cliTxt = String(r.cliente || '').toUpperCase();
+      function rr(x, yy, w, h, rad) { g.beginPath(); g.moveTo(x + rad, yy); g.arcTo(x + w, yy, x + w, yy + h, rad); g.arcTo(x + w, yy + h, x, yy + h, rad); g.arcTo(x, yy + h, x, yy, rad); g.arcTo(x, yy, x + w, yy, rad); g.closePath(); g.fill(); }
+      function pill(txt, xr, yy, sz) { g.font = 'italic 800 ' + sz + 'px ' + F; var w = Math.min(g.measureText(txt).width + sz * 1.6, IW * 0.62), h = sz * 1.9; g.fillStyle = DK; rr(xr - w, yy, w, h, 8); g.fillStyle = '#fff'; g.textAlign = 'center'; var tt = txt; while (g.measureText(tt).width > w - sz && tt.length > 4) tt = tt.slice(0, -2); g.fillText(tt === txt ? tt : tt + '…', xr - w / 2, yy + h * 0.68); g.textAlign = 'left'; return h; }
+      function nova(cont) {
+        cv = document.createElement('canvas'); cv.width = W; cv.height = H; g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); pages.push(cv); g.textBaseline = 'alphabetic'; y = 44;
+        var lh = cont ? 62 : 108;
+        if (logo) g.drawImage(logo, M, y, logo.width * lh / logo.height, lh);
+        g.textAlign = 'right'; g.fillStyle = TX;
+        if (!cont) {
+          g.font = '900 50px ' + F; g.fillText(titulo, W - M, y + 44);
+          g.fillStyle = OR; g.font = '800 29px ' + F; g.fillText('Nº ' + r.numero + '  ·  ' + br(r.data), W - M, y + 82);
+          g.textAlign = 'left'; pill(cliTxt, W - M, y + 96, 22); y += 150;
+        } else {
+          g.font = '900 30px ' + F; g.fillText(titulo + ' Nº ' + r.numero + ' (cont.)', W - M, y + 30);
+          g.fillStyle = OR; g.font = '800 20px ' + F; g.fillText(cliTxt.slice(0, 50), W - M, y + 56); g.textAlign = 'left'; y += 80;
+        }
+        g.fillStyle = OR; g.fillRect(M, y, IW, 3); y += 22;
+      }
+      function wrap(txt, maxw, font) { g.font = font; var out = []; String(txt || '').split('\n').forEach(function(par) { var lin = ''; par.split(' ').forEach(function(w) { var tt = lin ? lin + ' ' + w : w; if (g.measureText(tt).width > maxw && lin) { out.push(lin); lin = w; } else lin = tt; }); out.push(lin); }); return out; }
+      function need(h) { if (y + h > H - 80) nova(true); }
+      function sec(n, txt) { need(80); g.fillStyle = DK; g.fillRect(M, y, IW, 42); g.fillStyle = '#fff'; g.font = '800 22px ' + F; g.fillText(n + '. ' + txt, M + 16, y + 29); y += 42; }
+      var x0 = M, colW = IW;
+      function bl(tit, linhas) {
+        g.fillStyle = OR; g.fillRect(x0, y + 4, 16, 16); g.fillStyle = TX; g.font = '800 23px ' + F; g.fillText(tit, x0 + 28, y + 21); var yy = y + 36;
+        linhas.forEach(function(l) { if (!l) return; g.fillStyle = TX; g.font = (l.b ? '800 ' : '') + '19px ' + F; wrap(l.t || l, colW - 28, g.font).forEach(function(tx) { g.fillText(tx, x0 + 28, yy + 14); yy += 25; }); });
+        return yy + 12;
+      }
+      nova(false);
+      y = bl('CLIENTE', [{ t: r.cliente, b: 1 }]);
+      var yI = y; colW = IW / 2 - 12;
+      var y1 = bl(r.tipo === 'carga' ? 'OPERAÇÃO' : 'TRANSPORTE', ['Data: ' + br(r.data) + (r.hora ? ' às ' + r.hora : ''), r.tipo === 'carga' ? 'Operação: ' + opNome(r.operacao) : '', (r.tipo === 'carga' ? 'Item: ' : 'Veículo/equipamento: ') + (r.veiculo || '—')]);
+      y = yI; x0 = M + IW / 2 + 12;
+      var y2 = bl(r.tipo === 'carga' ? 'LOCAL E EQUIPE' : 'TRAJETO E EQUIPE', [r.origem ? (r.tipo === 'carga' ? 'Local: ' : 'Saiu de: ') + r.origem : '', r.destino ? 'Foi para: ' + r.destino : '', r.acompanhante ? 'Acompanhante do serviço: ' + r.acompanhante : '', 'Responsável: ' + (r.responsavel || '—')]);
+      x0 = M; colW = IW; y = Math.max(y1, y2) + 4;
+      var n = 1;
+      sec(n++, 'RELATO'); var ol = wrap(r.relato || '', IW - 36, '19px ' + F), oh = Math.max(64, ol.length * 26 + 26); need(oh); g.strokeStyle = GR; g.strokeRect(M, y, IW, oh); g.fillStyle = TX; g.font = '19px ' + F; ol.forEach(function(l, k) { g.fillText(l, M + 16, y + 34 + k * 26); }); y += oh + 24;
+      var com = []; fotos.forEach(function(f, i) { if (fim[i]) com.push({ f: f, im: fim[i] }); });
+      if (com.length) {
+        var cw = (IW - 24) / 2, chh = 360; need(80 + chh + 60); sec(n++, 'FOTOS'); y += 16;
+        for (var k = 0; k < com.length; k += 2) {
+          need(chh + 60); [0, 1].forEach(function(col) {
+            var c2 = com[k + col]; if (!c2) return; var x = M + col * (cw + 24), k2 = Math.min(cw / c2.im.width, chh / c2.im.height), dw = c2.im.width * k2, dh = c2.im.height * k2;
+            g.strokeStyle = GR; g.lineWidth = 1; g.strokeRect(x, y, cw, chh + 38); g.drawImage(c2.im, x + (cw - dw) / 2, y + (chh - dh) / 2 + 4, dw, dh); g.fillStyle = TX; g.font = '17px ' + F; g.textAlign = 'center'; g.fillText(String(c2.f.leg || ('Foto ' + (k + col + 1))).slice(0, 60), x + cw / 2, y + chh + 27); g.textAlign = 'left';
+          }); y += chh + 54;
+        }
+      }
+      pages.forEach(function(pg, i) { var q = pg.getContext('2d'); q.fillStyle = OR; q.fillRect(M, H - 62, IW, 2); q.fillStyle = '#6b7280'; q.font = '15px ' + F; q.textAlign = 'center'; q.fillText('PLS EMPILHADEIRAS · CNPJ ' + EMP.cnpj + ' · ' + EMP.l1 + ' · ' + EMP.l2 + ' · ' + EMP.tel, W / 2, H - 36); q.fillText(t.nome + ' nº ' + r.numero + ' · página ' + (i + 1) + ' de ' + pages.length, W / 2, H - 16); });
+      return U.montarPdf(pages);
+    });
+  }
   function telaPronto(r, novo) {
     REG = r; var t = TP[r.tipo] || TP.transporte, fotos = r.fotos || [];
     var kv = function(a, b) { return b ? '<div class="kv"><span>' + a + '</span><span>' + esc(b) + '</span></div>' : ''; };
-    var acoes = '<div style="margin:0 0 14px;display:grid;gap:8px"><button type="button" class="pk-btn w" id="m-wpp">📲 Enviar no WhatsApp</button>' + (PODE_EXC ? '<button type="button" class="pk-btn r" id="m-del">🗑 Excluir</button>' : '') + '</div>';
+    var acoes = '<div style="margin:0 0 14px;display:grid;gap:8px"><button type="button" class="pk-btn w" id="pk-wpdf" disabled>Gerando PDF…</button><button type="button" class="pk-btn g" id="pk-ver" disabled>👁 Ver PDF</button><button type="button" class="pk-btn g" id="pk-dl" disabled>⬇ Baixar PDF</button>' + (PODE_EXC ? '<button type="button" class="pk-btn r" id="m-del">🗑 Excluir</button>' : '') + '</div>';
     var corpo = (novo ? '<div class="ok">✔ ' + t.nome + ' nº ' + r.numero + ' salvo em nome de ' + esc(r.cliente) + '!</div>' : '') + acoes +
       kv('Nº', String(r.numero)) + kv('Cliente', r.cliente) + kv('Data / horário', br(r.data) + ' ' + (r.hora || '')) + (r.tipo === 'carga' ? kv('Operação', opNome(r.operacao, true)) : '') +
       kv(r.tipo === 'carga' ? 'Item' : 'Veículo / equipamento', r.veiculo) + kv(r.tipo === 'carga' ? 'Local' : 'Saiu de', r.origem) + kv('Foi para', r.destino) + kv('Acompanhante do serviço', r.acompanhante) + kv('Responsável', r.responsavel) + kv('Relato', r.relato) +
       (fotos.length ? '<div class="gh">FOTOS</div><div class="thumbs" style="margin-top:6px">' + fotos.map(function(f) { return '<div class="th"><img loading="lazy" src="' + (f.src || '') + '" alt="">' + (f.leg ? '<div style="font-size:12px;margin-top:4px">' + esc(f.leg) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '');
     shell(t.nome + ' nº ' + r.numero + ' · ' + r.cliente, corpo, '<button type="button" class="pk-btn" id="m-ok2">' + (novo ? 'Concluído' : 'Fechar') + '</button><button type="button" class="pk-btn g" id="m-edt">✏ Editar</button>');
     $('m-ok2').onclick = fechar; $('m-edt').onclick = function() { editar(r); };
-    $('m-wpp').onclick = function() { var tx = resumoTxt(r); if (navigator.share) navigator.share({ title: t.nome + ' nº ' + r.numero, text: tx }).catch(function() {}); else window.open('https://wa.me/?text=' + encodeURIComponent(tx), '_blank'); };
+    PDFB = null;
+    gerarPdf(r).then(function(blob) {
+      PDFB = blob; PDFN = nomeArq(r); var w = $('pk-wpdf'); if (!w) return; w.disabled = false; w.textContent = '📲 Enviar PDF no WhatsApp'; $('pk-ver').disabled = false; $('pk-dl').disabled = false;
+      var url = URL.createObjectURL(blob);
+      w.onclick = function() {
+        var fl = new File([blob], PDFN, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [fl] })) navigator.share({ files: [fl], title: PDFN, text: resumoTxt(r) }).catch(function() {});
+        else { U.baixar(url, PDFN); window.open('https://wa.me/?text=' + encodeURIComponent(resumoTxt(r) + '\n\n(PDF baixado no aparelho: anexe aqui)'), '_blank'); }
+      };
+      $('pk-ver').onclick = function() { window.open(url, '_blank'); }; $('pk-dl').onclick = function() { U.baixar(url, PDFN); };
+    }).catch(function(e) { var w = $('pk-wpdf'); if (w) w.textContent = 'Erro ao gerar PDF'; console.error(e); });
     var del = $('m-del'); if (del) del.onclick = function() { if (!confirm('Excluir ' + t.nome.toLowerCase() + ' nº ' + r.numero + ' de ' + r.cliente + '?')) return; C.chk(C.sb.from('man_movimentos').delete().eq('id', r.id).select('id')).then(function(x) { if (!x.data || !x.data.length) throw new Error('Sem permissão para excluir.'); var ps = pathsDe(r.fotos); if (ps.length) stor().remove(ps).then(function() {}, function() {}); if (C.onSaved) C.onSaved(null); fechar(); }).catch(function(e) { C.toast('Erro: ' + (e.message || e)); }); };
   }
   function editar(r) {
@@ -3896,7 +3970,7 @@ PLSEQ.init({sb:sb,chk:chk,clientes:function(){return D.clientes;},toast:function
 PLSOS.init({sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},tecnicos:function(){return D.tecnicos.slice();},clientes:function(){return D.clientesFull||D.clientes;},logo:LOGO_FULL,toast:function(m){toast(m,4500);},onSaved:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},onClose:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},admin:ehAdmin});
 PLSDOC.init({sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},admin:ehAdmin,toast:function(m){toast(m,4500);},onEditar:function(id){PLSEQ.abrir(id);},onClose:function(){if(tab==='checklist'&&(mnSub==='eq'||mnSub==='pc'))mnPintar();}});
 PLSENT.init({sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},tecnicos:function(){return D.tecnicos.slice();},clientes:function(){return D.clientesFull||D.clientes;},logo:LOGO_FULL,toast:function(m){toast(m,4500);},onSaved:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},onClose:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},admin:ehAdmin});
-PLSMOV.init({sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},tecnicos:function(){return D.tecnicos.slice();},clientes:function(){return D.clientesFull||D.clientes;},toast:function(m){toast(m,4500);},onSaved:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},onClose:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},admin:ehAdmin});
+PLSMOV.init({logo:LOGO_FULL,sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},tecnicos:function(){return D.tecnicos.slice();},clientes:function(){return D.clientesFull||D.clientes;},toast:function(m){toast(m,4500);},onSaved:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},onClose:function(){if(tab==='checklist'&&mnSub==='docs')dcCarregar();},admin:ehAdmin});
 PLSCOM.init({sb:sb,chk:chk,nome:function(){return perfil?perfil.nome:'';},clientes:function(){return D.clientesFull||D.clientes;},toast:function(m){toast(m,4500);},repaint:function(){if(tab==='comercial')render();},admin:ehAdmin});
 /* vira o dia com o app aberto */
 var diaAtual=hoje();setInterval(function(){if(hoje()!==diaAtual){diaAtual=hoje();render();}},60000);
