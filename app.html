@@ -282,6 +282,17 @@ var PLSCK = (function() {
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + cor + '" stroke-width="3.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="' + cor + '"/>' +
       '<text x="9" y="61" font-size="11" font-weight="700" fill="#64748b">E</text><text x="85" y="61" font-size="11" font-weight="700" fill="#64748b">F</text></svg>';
   }
+  // marcador de combustível desenhado no PDF (mesmo desenho do app)
+  function gaugeCv(g, x, y, w, k) {
+    var sc = w / 100, a = (NANG[k] * 180 - 90) * Math.PI / 180;
+    g.save(); g.translate(x, y); g.scale(sc, sc); g.lineCap = 'round';
+    g.strokeStyle = '#cbd5e1'; g.lineWidth = 7; g.beginPath(); g.arc(50, 52, 38, Math.PI, 2 * Math.PI); g.stroke();
+    g.strokeStyle = '#ea580c'; g.beginPath(); g.arc(50, 52, 38, Math.PI, Math.PI + (NANG[k] * Math.PI)); g.stroke();
+    g.lineWidth = 3.5; g.beginPath(); g.moveTo(50, 52); g.lineTo(50 + 34 * Math.sin(a), 52 - 34 * Math.cos(a)); g.stroke();
+    g.fillStyle = '#ea580c'; g.beginPath(); g.arc(50, 52, 4.5, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = '#64748b'; g.font = 'bold 11px Arial'; g.textAlign = 'left'; g.fillText('E', 9, 61); g.fillText('F', 85, 61);
+    g.restore();
+  }
   function ruimCount() { return S.itens.filter(function(i) { return i.s === 'ruim'; }).length; }
   function telaItem() {
     V = 'item'; var it = S.itens[IDX], n = S.itens.length, lb = it.sim ? ['Sim', 'Não', 'N.A.'] : ['Bom', 'Ruim', 'N.A.'];
@@ -561,16 +572,20 @@ var PLSCK = (function() {
         g.fillText('ITENS VISTORIADOS', (XI + XB) / 2, y + 27); g.fillText('BOM', (XB + XR) / 2, y + 27); g.fillText('RUIM', (XR + XN) / 2, y + 27); g.fillText('N.A', (XN + XO) / 2, y + 27); g.fillText('OBSERVAÇÕES', (XO + XE) / 2, y + 27); g.textAlign = 'left'; y += 40;
       }
       cab(); var ult = '';
-      itens.forEach(function(it) {
+      itens.forEach(function(it, ii) {
         if (it.sec !== ult) {
           if (y > H - 200) { nova(true); cab(); }
           g.fillStyle = '#e2e8f0'; g.fillRect(M, y, XE - M, 34); g.fillStyle = '#111'; g.font = 'bold 18px ' + F; g.fillText(it.sec, XI + 10, y + 24); y += 34; ult = it.sec;
         }
-        var ol = wrap(obsDe(it), XE - XO - 14, '17px ' + F), il = wrap(it.t, XB - XI - 20, '19px ' + F), h = Math.max(36, ol.length * 22 + 12, il.length * 24 + 10);
+        var tg = it.comb && it.nivel && NANG[it.nivel] != null, tf = it.foto && fotos[ii], rw = (tg ? 112 : 0) + (tf ? 76 : 0);
+        var ol = wrap(obsDe(it), XE - XO - 14 - rw, '17px ' + F), il = wrap(it.t, XB - XI - 20, '19px ' + F), h = Math.max(36, ol.length * 22 + 12, il.length * 24 + 10, tg ? 76 : 0, tf ? 76 : 0);
         if (y + h > H - 120) { nova(true); cab(); g.fillStyle = '#e2e8f0'; g.fillRect(M, y, XE - M, 34); g.fillStyle = '#111'; g.font = 'bold 18px ' + F; g.fillText(it.sec + ' (cont.)', XI + 10, y + 24); y += 34; }
         g.strokeStyle = '#cbd5e1'; g.lineWidth = 1; g.strokeRect(M, y, XE - M, h); [XB, XR, XN, XO].forEach(function(x) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + h); g.stroke(); });
         g.fillStyle = '#111'; g.font = '19px ' + F; il.forEach(function(l, k) { g.fillText(l, XI + 10, y + 25 + k * 24); });
         g.font = '17px ' + F; g.fillStyle = '#7f1d1d'; ol.forEach(function(l, k) { g.fillText(l, XO + 8, y + 24 + k * 22); });
+        var rx = XE - 6;
+        if (tg) { rx -= 106; gaugeCv(g, rx, y + (h - 66) / 2, 106, it.nivel); rx -= 6; }
+        if (tf) { var im = fotos[ii], kk = Math.min(66 / im.width, 66 / im.height), dw = im.width * kk, dh = im.height * kk; rx -= 66; g.drawImage(im, rx + (66 - dw) / 2, y + (h - dh) / 2, dw, dh); g.strokeStyle = '#94a3b8'; g.strokeRect(rx + (66 - dw) / 2, y + (h - dh) / 2, dw, dh); g.strokeStyle = '#cbd5e1'; }
         var cx = it.s === 'bom' ? (XB + XR) / 2 : it.s === 'ruim' ? (XR + XN) / 2 : it.s === 'na' ? (XN + XO) / 2 : 0;
         if (cx) { g.textAlign = 'center'; g.font = 'bold 26px ' + F; g.fillStyle = it.s === 'ruim' ? '#dc2626' : it.s === 'bom' ? '#16a34a' : '#475569'; g.fillText('X', cx, y + h / 2 + 9); g.textAlign = 'left'; }
         y += h;
