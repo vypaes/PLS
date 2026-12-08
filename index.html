@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v129 — 08/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v130 — 08/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -13149,11 +13149,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               if (S.id) { telaLista(); return; } var p = S.itens.findIndex(function(i) { return !i.s; }); IDX = p < 0 ? 0 : p; salvarRascunho(); telaItem();
             };
           }
-          var NIVEIS = { minimo: 'Mínimo', quarto: '¼', meio: 'Meio', tresquartos: '¾', cheio: 'Cheio', maximo: 'Máximo' }, NANG = { minimo: -60, quarto: -30, meio: 0, tresquartos: 30, cheio: 60, maximo: 60 };
+          var NIVEIS = { minimo: 'Mínimo', oitavo: '⅛', quarto: '¼', trescasas: '⅜', meio: 'Meio', cincocasas: '⅝', tresquartos: '¾', setecasas: '⅞', cheio: 'Cheio', maximo: 'Cheio' }, NANG = { minimo: 0.06, oitavo: 0.125, quarto: 0.25, trescasas: 0.375, meio: 0.5, cincocasas: 0.625, tresquartos: 0.75, setecasas: 0.875, cheio: 1, maximo: 1 }, NIV_ORD = ['minimo', 'oitavo', 'quarto', 'trescasas', 'meio', 'cincocasas', 'tresquartos', 'setecasas', 'cheio'];
   function nivelTxt(it) { return it && it.nivel ? 'Nível: ' + (NIVEIS[it.nivel] || it.nivel) : ''; }
   function obsDe(it) { return [nivelTxt(it), it.valor ? 'Leitura: ' + it.valor : '', it.obs].filter(Boolean).join(' — '); }
   function gaugeSvg(k, on) {
-    var a = NANG[k] * Math.PI / 180, cx = 50, cy = 52, r = 34, x = cx + r * Math.sin(a), y = cy - r * Math.cos(a), cor = on ? '#ea580c' : '#475569';
+    var a = (NANG[k] * 180 - 90) * Math.PI / 180, cx = 50, cy = 52, r = 34, x = cx + r * Math.sin(a), y = cy - r * Math.cos(a), cor = on ? '#ea580c' : '#475569';
     return '<svg viewBox="0 0 100 62" width="100%" style="max-width:92px"><path d="M12 52 A38 38 0 0 1 88 52" fill="none" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"/><path d="M12 52 A38 38 0 0 1 ' + (cx + 38 * Math.sin(a)).toFixed(1) + ' ' + (cy - 38 * Math.cos(a)).toFixed(1) + '" fill="none" stroke="' + cor + '" stroke-width="7" stroke-linecap="round"/>' +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + cor + '" stroke-width="3.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="' + cor + '"/>' +
       '<text x="9" y="61" font-size="11" font-weight="700" fill="#64748b">E</text><text x="85" y="61" font-size="11" font-weight="700" fill="#64748b">F</text></svg>';
@@ -13163,14 +13163,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             V = 'item'; var it = S.itens[IDX], n = S.itens.length, lb = it.sim ? ['Sim', 'Não', 'N.A.'] : ['Bom', 'Ruim', 'N.A.'];
             var corpo = '<div class="sec">' + esc(it.sec) + ' · item ' + (IDX + 1) + ' de ' + n + '</div>' +
               (it.livre ? '<div class="fld"><label>Descreva o item (deixe em branco se não houver)</label><input type="text" id="pk-livre" value="' + esc(it.t) + '"></div>' : '<div class="tit">' + esc(it.t) + '</div>') +
-              (it.comb ? '<div class="fld"><label>Nível do marcador de combustível agora</label></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">' + ['minimo', 'quarto', 'meio', 'tresquartos', 'cheio'].map(function(k) { return '<button type="button" data-nv="' + k + '" style="border:2px solid ' + (it.nivel === k ? '#ea580c' : '#e2e8f0') + ';background:' + (it.nivel === k ? '#fff7ed' : '#fff') + ';border-radius:12px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;font-weight:700;color:#0f172a">' + gaugeSvg(k, it.nivel === k) + NIVEIS[k] + '</button>'; }).join('') + '</div><div class="st"><button type="button" class="na ' + (it.s === 'na' ? 'on' : '') + '" data-s="na" style="grid-column:1/-1">N.A. (não tem marcador)</button></div>' :
+              (it.comb ? '<div class="fld"><label>Nível do marcador de combustível agora</label></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px">' + NIV_ORD.map(function(k) { return '<button type="button" data-nv="' + k + '" style="border:2px solid ' + (it.nivel === k ? '#ea580c' : '#e2e8f0') + ';background:' + (it.nivel === k ? '#fff7ed' : '#fff') + ';border-radius:12px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;font-weight:700;color:#0f172a">' + gaugeSvg(k, it.nivel === k) + NIVEIS[k] + '</button>'; }).join('') + '</div><div class="st"><button type="button" class="na ' + (it.s === 'na' ? 'on' : '') + '" data-s="na" style="grid-column:1/-1">N.A. (não tem marcador)</button></div>' :
       '<div class="st"><button type="button" class="bom ' + (it.s === 'bom' ? 'on' : '') + '" data-s="bom">' + lb[0] + '</button><button type="button" class="ruim ' + (it.s === 'ruim' ? 'on' : '') + '" data-s="ruim">' + lb[1] + '</button><button type="button" class="na ' + (it.s === 'na' ? 'on' : '') + '" data-s="na">' + lb[2] + '</button></div>');
     if (it.hk) { if (!it.valor && S.hor) it.valor = S.hor; corpo = corpo.replace('<div class="st">', '<div class="fld"><label>Leitura atual (horas ou KM) *</label><input type="text" id="pk-valor" inputmode="decimal" placeholder="Ex.: 3.245 h  ou  58.100 km" value="' + esc(it.valor) + '"></div><div class="st">'); }
-    if (it.s === 'ruim') {
-      corpo += '<div class="box"><div class="fld"><label>O que está errado? *</label><textarea id="pk-obs" rows="3" placeholder="Descreva o problema">' + esc(it.obs) + '</textarea></div>' +
-                '<button type="button" class="pk-btn g" id="pk-foto">📷 ' + (it.foto ? 'Trocar foto' : 'Tirar / anexar foto (opcional)') + '</button>' +
+    if (it.s || it.comb) {
+      corpo += '<div class="box"' + (it.s === 'ruim' ? '' : ' style="background:#f8fafc;border-color:#e2e8f0"') + '><div class="fld"><label>' + (it.s === 'ruim' ? 'O que está errado? *' : 'Observação (opcional)') + '</label><textarea id="pk-obs" rows="' + (it.s === 'ruim' ? 3 : 2) + '" placeholder="' + (it.s === 'ruim' ? 'Descreva o problema' : 'Escreva se quiser registrar algo') + '">' + esc(it.obs) + '</textarea></div>' +
+                '<button type="button" class="pk-btn g" id="pk-foto">📷 ' + (it.foto ? 'Trocar foto' : (it.comb ? 'Foto do marcador (opcional)' : 'Tirar / anexar foto (opcional)')) + '</button>' +
                 '<input type="file" id="pk-file" accept="image/*" capture="environment" style="display:none">' +
-                (it.foto ? '<img class="ph" src="' + it.foto + '" alt=""><button type="button" class="pk-btn g" id="pk-fotox" style="margin-top:4px">Remover foto</button>' : '') + '</div>';
+                (it.foto ? '<img class="ph" data-big="1" src="' + it.foto + '" alt="" style="max-height:90px;max-width:140px;cursor:zoom-in"><button type="button" class="pk-btn g" id="pk-fotox" style="margin-top:4px">Remover foto</button>' : '') + '</div>';
             }
             shell((S.tipo === 'entrada' ? 'Entrada' : 'Saída') + ' · ' + S.cliente, Math.round(IDX / n * 100), corpo,
               '<button type="button" class="pk-btn g" id="pk-ant"' + (IDX === 0 ? ' disabled' : '') + '>← Anterior</button><button type="button" class="pk-btn g" id="pk-lst" style="flex:.6">☰</button><button type="button" class="pk-btn" id="pk-prox">' + (IDX === n - 1 ? 'Concluir →' : 'Próximo →') + '</button>', true);
@@ -13190,11 +13190,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             }
             ROOT.querySelectorAll('.st button').forEach(function(b) {
               b.onclick = function() {
-                guardar(); it.s = b.getAttribute('data-s'); if (it.s !== 'ruim') { it.obs = ''; it.foto = ''; } if (it.comb) it.nivel = ''; salvarRascunho();
-                if (it.s === 'ruim' || (it.hk && it.s === 'bom' && !it.valor)) telaItem(); else setTimeout(avancar, 180);
+                guardar(); it.s = b.getAttribute('data-s'); if (it.comb && it.s === 'na') it.nivel = ''; salvarRascunho();
+                telaItem();
               };
             });
-            ROOT.querySelectorAll('[data-nv]').forEach(function(b) { b.onclick = function() { it.nivel = b.getAttribute('data-nv'); it.s = 'bom'; it.obs = ''; it.foto = ''; salvarRascunho(); telaItem(); setTimeout(avancar, 220); }; });
+            ROOT.querySelectorAll('[data-nv]').forEach(function(b) { b.onclick = function() { guardar(); it.nivel = b.getAttribute('data-nv'); it.s = 'bom'; salvarRascunho(); telaItem(); }; });
     $('pk-ant').onclick = function() { guardar(); if (IDX > 0) { IDX--; telaItem(); } };
             $('pk-prox').onclick = avancar;
             $('pk-lst').onclick = function() { guardar(); telaLista(); };
@@ -13207,6 +13207,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               };
             }
             var fx = $('pk-fotox'); if (fx) fx.onclick = function() { guardar(); it.foto = ''; telaItem(); };
+    var big = ROOT.querySelector('img[data-big]'); if (big) big.onclick = function() { var ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:12px'; ov.innerHTML = '<img src="' + it.foto + '" style="max-width:100%;max-height:100%;border-radius:8px" alt="">'; ov.onclick = function() { ov.remove(); }; document.body.appendChild(ov); };
           }
           function telaLista() {
             V = 'lista'; var h = '', ult = '';
