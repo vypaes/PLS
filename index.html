@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v135 — 09/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v136 — 09/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8306,9 +8306,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // ---- GestãoClick: a fatura vira uma VENDA lá (locação + mobilização/desmobilização como frete)
         // quem lança as faturas (setor Locações) também envia ao GestãoClick; a configuração da integração segue só do administrador
         function podeGC() { return ehAdmin() || !!(perfilAtual && perfilAtual.permissoes && perfilAtual.permissoes.setor_locacoes === true); }
+        function fmtDataHoraSP(iso) {
+          if (!iso) return '';
+          var d = new Date(iso); if (isNaN(d)) return String(iso).slice(0, 10);
+          return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' às ' + d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+        }
         function celGC(o) {
           var f = L.fat[o.it.id + '|' + o.X];
-          if (f && f.gc_id) return '<span class="sx-pill sx-ok" title="Enviada ao GestãoClick em ' + esc(String(f.gc_enviado_em || '').slice(0, 10)) + '">✔ Venda ' + esc(f.gc_codigo || f.gc_id) + '</span>';
+          if (f && f.gc_id) return '<span class="sx-pill sx-ok" title="Enviada ao GestãoClick em ' + esc(fmtDataHoraSP(f.gc_enviado_em)) + '">✔ Venda ' + esc(f.gc_codigo || f.gc_id) + '</span>';
           if (o.it.contrato_modelo === 'PARCEIRO') return '<span class="sx-muted">parceiro fatura</span>';
           return '<button type="button" class="btn-pls-secondary" data-sx="lo-gc" data-id="' + o.it.id + '" data-x="' + o.X + '" title="Cria a venda desta fatura no GestãoClick">→ GestãoClick</button>' +
             (f && f.gc_resp && String(f.gc_resp).indexOf('erro') === 0 ? '<br><span class="sx-muted" style="color:var(--pls-red)" title="' + esc(f.gc_resp) + '">última tentativa falhou</span>' : '');
