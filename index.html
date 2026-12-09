@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v132 — 08/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v133 — 09/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -7822,12 +7822,23 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (!it.ativo || !it.cliente || !it.dia_vencimento || it.dias_antes == null) return false;
           return it.tipo === 'servico' ? it.status !== 'ENCERRADO' : it.status === 'LOCADA';
         }
+        // Modelo novo (datas fixas): 1º envio e 1º vencimento em datas informadas; depois repete todo mês no mesmo dia.
+        function modeloFixo(it) { return !!(it.primeiro_envio && it.primeiro_venc); }
+        function idxMes(d) { return parseInt(String(d).slice(0, 4), 10) * 12 + parseInt(String(d).slice(5, 7), 10); }
         function mkOcc(it, X) {
-          var V = X + '-' + String(diaEf(it.dia_vencimento, X)).padStart(2, '0');
-          return { it: it, X: X, V: V, S: addDias(V, -Number(it.dias_antes || 0)) };
+          var V = X + '-' + String(diaEf(it.dia_vencimento, X)).padStart(2, '0'), S;
+          if (modeloFixo(it)) { var Xs = addMes(X, -(idxMes(it.primeiro_venc) - idxMes(it.primeiro_envio))); S = Xs + '-' + String(diaEf(parseInt(String(it.primeiro_envio).slice(8, 10), 10), Xs)).padStart(2, '0'); }
+          else S = addDias(V, -Number(it.dias_antes || 0));
+          return { it: it, X: X, V: V, S: S };
         }
-        // Fatura com vencimento até a data de início da locação não existe (o contrato ainda não tinha começado).
-        function antesDoInicio(o) { return !!(o.it.data_inicio && o.V <= o.it.data_inicio); }
+        // Novo modelo: não existe fatura antes do mês do 1º vencimento nem com envio depois do fim do contrato.
+        // Modelo antigo: fatura com vencimento até a data de início da locação não existe.
+        function antesDoInicio(o) {
+          var it = o.it;
+          if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim);
+          return !!(it.data_inicio && o.V <= it.data_inicio);
+        }
+        function txtEnvio(it) { return modeloFixo(it) ? 'todo dia ' + parseInt(String(it.primeiro_envio).slice(8, 10), 10) : it.dias_antes + ' dias antes'; }
         function enviadaOcc(o) { var f = L.fat[o.it.id + '|' + o.X]; return !!(f && f.enviada); }
         function situacao(o) {
           var f = L.fat[o.it.id + '|' + o.X];
@@ -8283,7 +8294,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td><span class="sx-pill sx-' + s.c + '">' + esc(s.t) + '</span></td>' +
                 '<td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td>' +
                 '<td><b>' + esc(it.cliente) + '</b></td><td>' + esc(it.equipamento || '—') + '</td><td>' + esc(it.dono || '—') + '</td>' +
-                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + it.dias_antes + ' dias antes</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
+                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + txtEnvio(it) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + brl(it.valor) + '</td><td>' + esc(it.anotacoes || '') + '</td></tr>';
             }).join('') +
             '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td></tr></tfoot></table>';
@@ -8430,7 +8441,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('lo-c-tabela').innerHTML = bannerProp() + (lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
             lista.map(function(i) {
               return '<tr><td>' + badgeStatus(i.status) + '</td><td><b>' + esc(i.cliente || '—') + '</b></td><td>' + esc(i.equipamento) + (i.contrato_modelo === 'PARCEIRO' ? ' <span class="sx-pill sx-st-disp" title="Contrato do grupo PLS + parceiro">GRUPO</span>' : '') + '</td><td>' + esc(i.dono || '—') + '</td>' +
-                '<td style="text-align:right;font-weight:700">' + brl(i.valor) + '</td><td>' + (i.cliente && i.dias_antes != null ? i.dias_antes + ' dias antes' : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
+                '<td style="text-align:right;font-weight:700">' + brl(i.valor) + '</td><td>' + (i.cliente && i.dias_antes != null ? txtEnvio(i) : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-editar" data-id="' + i.id + '">Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="lo-excluir" data-id="' + i.id + '">Excluir</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma locação ativa. Use “Nova locação” (o equipamento precisa estar DISPONÍVEL na Frota).</div>');
         }
@@ -8443,7 +8454,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('lo-s-tabela').innerHTML = bannerProp() + (lista.length ? '<table class="table-pls"><thead><tr><th>Status</th><th>Cliente</th><th style="text-align:right">Valor</th><th>Enviar</th><th>Vence</th><th>Período</th><th>Contrato</th><th>Anotações</th><th></th></tr></thead><tbody>' +
             lista.map(function(i) {
               return '<tr><td>' + badgeStatus(i.status) + '</td><td><b>' + esc(i.cliente) + '</b></td><td style="text-align:right;font-weight:700">' + brl(i.valor) + '</td>' +
-                '<td>' + (i.cliente && i.dias_antes != null ? i.dias_antes + ' dias antes' : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
+                '<td>' + (i.cliente && i.dias_antes != null ? txtEnvio(i) : '—') + '</td><td>' + (i.dia_vencimento ? 'dia ' + i.dia_vencimento : '—') + '</td><td>' + celPrazo(i) + '</td><td>' + cellContrato(i) + '</td><td>' + esc(i.anotacoes || '') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="lo-editar" data-id="' + i.id + '">Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="lo-excluir" data-id="' + i.id + '">Excluir</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum contrato de serviço.</div>');
         }
@@ -8460,18 +8471,32 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return '<div class="form-group"><label class="form-label">Modelo do contrato</label><select id="' + pref + '-modelo" class="form-control">' + opts([{ v: 'PLS', t: 'Padrão PLS (faturamento PLS)' }, { v: 'PARCEIRO', t: 'Grupo PLS + parceiro (fatura o parceiro)' }], par ? 'PARCEIRO' : 'PLS') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Comissão do parceiro à PLS</label><div style="display:flex;gap:0.4rem"><select id="' + pref + '-comtipo" class="form-control" style="max-width:90px"><option value="pct"' + (it.comissao_tipo !== 'fixo' ? ' selected' : '') + '>%</option><option value="fixo"' + (it.comissao_tipo === 'fixo' ? ' selected' : '') + '>R$/mês</option></select><input id="' + pref + '-comvalor" class="form-control" inputmode="decimal" value="' + numStr(it.comissao_valor || 0) + '"></div></div>';
         }
+        function htmlDatasFatura(pref, it) {
+          return '<div class="form-group"><label class="form-label">Envio da 1ª fatura (data) <span class="req-star">*</span></label><input id="' + pref + '-env1" type="date" class="form-control" value="' + esc(it.env1 || '') + '"></div>' +
+            '<div class="form-group"><label class="form-label">Vencimento da 1ª fatura (data) <span class="req-star">*</span></label><input id="' + pref + '-venc1" type="date" class="form-control" value="' + esc(it.venc1 || '') + '"></div>';
+        }
+        function lerDatasFatura(pref) {
+          var e = $(pref + '-env1').value, v = $(pref + '-venc1').value;
+          if (!e || !v) throw new Error('Informe as datas de envio e de vencimento da 1ª fatura.');
+          if (v < e) throw new Error('O vencimento da 1ª fatura não pode ser antes do envio.');
+          return { primeiro_envio: e, primeiro_venc: v, dia_envio: parseInt(e.slice(8, 10), 10), dia_vencimento: parseInt(v.slice(8, 10), 10), dias_antes: difDias(e, v) };
+        }
+        function datasPadrao(it) {
+          if (it && modeloFixo(it)) return { env1: it.primeiro_envio, venc1: it.primeiro_venc };
+          if (it && it.dia_vencimento && it.dias_antes != null) { var cur = compAtual(), X = diaEf(it.dia_vencimento, cur) >= parseInt(hoje().slice(8, 10), 10) ? cur : addMes(cur, 1), o = mkOcc(it, X); return { env1: o.S, venc1: o.V }; }
+          return { env1: hoje(), venc1: addDias(hoje(), 15) };
+        }
         function htmlRepasse(pref, it) {
           it = it || {};
           return '<div class="form-group"><label class="form-label">Repasse mensal ao dono (parceiro)</label><input id="' + pref + '-rep" class="form-control" inputmode="decimal" placeholder="R$ por mês — só se a máquina for de parceiro" value="' + (Number(it.repasse_valor) > 0 ? numStr(it.repasse_valor) : '') + '"><div class="sx-muted" style="font-size:0.72rem;margin-top:2px">Máquina de parceiro com faturamento PLS: o sistema cria o pagamento ao parceiro de cada mês do contrato (Parceiros → Comissões e acertos).</div></div>' +
-            '<div class="form-group"><label class="form-label">Dia do pagamento ao parceiro</label><input id="' + pref + '-repdia" type="number" min="1" max="31" class="form-control" placeholder="igual ao vencimento da fatura" value="' + (it.repasse_dia || '') + '"></div>';
+            '<div class="form-group"><label class="form-label">1º pagamento ao parceiro (data)</label><input id="' + pref + '-repdia" type="date" class="form-control" value="' + esc(it.primeiro_repasse || '') + '"><div class="sx-muted" style="font-size:0.72rem;margin-top:2px">Os próximos saem todo mês nesse mesmo dia. Vazio = no vencimento da 1ª fatura.</div></div>';
         }
         function lerRepasse(pref, soSePreenchido) {
           var el = $(pref + '-rep'); if (!el) return {};
-          var v = String(el.value || '').trim(), d = parseInt($(pref + '-repdia').value, 10);
+          var v = String(el.value || '').trim(), dt = $(pref + '-repdia').value || ($(pref + '-venc1') ? $(pref + '-venc1').value : null) || null;
           if (!v && soSePreenchido) return {};
           var n = v ? r2(parseValor(v)) : null; if (v && !(n >= 0)) throw new Error('Repasse ao parceiro inválido.');
-          if ($(pref + '-repdia').value && !(d >= 1 && d <= 31)) throw new Error('Dia do pagamento ao parceiro: de 1 a 31.');
-          return { repasse_valor: n > 0 ? n : null, repasse_dia: d >= 1 && d <= 31 ? d : null };
+          return { repasse_valor: n > 0 ? n : null, primeiro_repasse: n > 0 ? dt : null, repasse_dia: n > 0 && dt ? parseInt(dt.slice(8, 10), 10) : null };
         }
         function lerComissao(pref) {
           var par = $(pref + '-modelo').value === 'PARCEIRO';
@@ -8509,8 +8534,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div class="form-group"><label class="form-label">Dono do equipamento</label><select id="lo-m-dono" class="form-control">' + parcSelDono(it.dono) + '</select></div>') +
             '<div class="form-group"><label class="form-label">Status</label><select id="lo-m-status" class="form-control">' + opts(serv ? ['ATIVO', 'ENCERRADO'] : ['LOCADA', 'EM MANUTENÇÃO', 'DISPONÍVEL'], it.status) + '</select></div>' +
             '<div class="form-group"><label class="form-label">Valor mensal (R$)</label><input id="lo-m-valor" class="form-control" inputmode="decimal" value="' + numStr(it.valor) + '"></div>' +
-            '<div class="form-group"><label class="form-label">Enviar a fatura quantos dias ANTES do vencimento?</label><input id="lo-m-envio" type="number" min="0" max="180" class="form-control" value="' + (it.dias_antes != null ? it.dias_antes : 30) + '"></div>' +
-            '<div class="form-group"><label class="form-label">Dia do vencimento (1–31)</label><input id="lo-m-venc" type="number" min="1" max="31" class="form-control" value="' + (it.dia_vencimento || '') + '"></div>' +
+            htmlDatasFatura('lo-m', datasPadrao(it.id ? it : null)) +
             htmlPrazo('lo-m', it, serv) +
             (serv ? '' : htmlComissao('lo-m', it) + htmlRepasse('lo-m', it)) +
             '<div class="form-group full-width sx-dica" id="lo-m-ex" style="margin:0"></div>' +
@@ -8530,15 +8554,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="form-group full-width"><label class="form-label">Equipamento disponível (da Frota) <span class="req-star">*</span></label><select id="lo-n-eq" class="form-control">' + opts(disp.map(function(i) { return { v: i.id, t: i.equipamento + (i.dono ? ' — ' + i.dono : '') }; })) + '</select></div>' +
             '<div class="form-group full-width"><label class="form-label">Cliente <span class="req-star">*</span></label><input id="lo-n-cli" class="form-control" list="lo-dl-cli2"><datalist id="lo-dl-cli2">' + nomesClientes().map(PLS_optCli).join('') + '</datalist></div>' +
             '<div class="form-group"><label class="form-label">Valor mensal (R$)</label><input id="lo-n-valor" class="form-control" inputmode="decimal" value="0,00"></div>' +
-            '<div class="form-group"><label class="form-label">Dia do vencimento (1–31) <span class="req-star">*</span></label><input id="lo-n-venc" type="number" min="1" max="31" class="form-control"></div>' +
-            '<div class="form-group"><label class="form-label">Enviar a fatura quantos dias ANTES do vencimento?</label><input id="lo-n-antes" type="number" min="0" max="180" class="form-control" value="30"></div>' +
+            htmlDatasFatura('lo-n', datasPadrao(null)) +
             htmlPrazo('lo-n', { data_inicio: hoje() }) +
             htmlComissao('lo-n', null) + htmlRepasse('lo-n', null) +
             '<div class="form-group full-width"><label class="form-label">Anotações</label><input id="lo-n-obs" class="form-control"></div></div>', 'Criar locação', function() {
-            var eq = $('lo-n-eq').value, cli = $('lo-n-cli').value.trim(), venc = parseInt($('lo-n-venc').value, 10), antes = parseInt($('lo-n-antes').value, 10);
+            var eq = $('lo-n-eq').value, cli = $('lo-n-cli').value.trim();
             if (!eq) throw new Error('Escolha o equipamento.'); if (!cli) throw new Error('Informe o cliente.');
-            if (!(venc >= 1 && venc <= 31)) throw new Error('Dia do vencimento de 1 a 31.'); if (isNaN(antes) || antes < 0 || antes > 180) throw new Error('Dias antes: de 0 a 180.');
-            var d = { status: 'LOCADA', cliente: cli, valor: r2(parseValor($('lo-n-valor').value)), dia_vencimento: venc, dias_antes: antes }; Object.assign(d, lerComissao('lo-n')); Object.assign(d, lerPrazo('lo-n')); var ob = $('lo-n-obs').value.trim(); if (ob) d.anotacoes = ob;
+            var d = { status: 'LOCADA', cliente: cli, valor: r2(parseValor($('lo-n-valor').value)) }; Object.assign(d, lerDatasFatura('lo-n')); Object.assign(d, lerComissao('lo-n')); Object.assign(d, lerPrazo('lo-n')); var ob = $('lo-n-obs').value.trim(); if (ob) d.anotacoes = ob;
             return chk(sb.from('loc_itens').update(d).eq('id', eq).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.'); return carregarLoc(); })
               .then(function() { renderLoc(); desenharRail(); showToast('Locação criada ✔'); });
           });
@@ -8557,17 +8579,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               dono: serv ? null : ($('lo-m-dono').value.trim() || null),
               status: $('lo-m-status').value,
               valor: r2(parseValor($('lo-m-valor').value)),
-              dias_antes: isNaN(parseInt($('lo-m-envio').value, 10)) ? null : parseInt($('lo-m-envio').value, 10),
-              dia_vencimento: parseInt($('lo-m-venc').value, 10) || null,
               anotacoes: $('lo-m-obs').value.trim() || null
             };
             if (!serv) Object.assign(d, lerComissao('lo-m'));
+            if (d.cliente && (d.status === 'LOCADA' || d.status === 'ATIVO')) Object.assign(d, lerDatasFatura('lo-m')); else Object.assign(d, { dia_vencimento: null, dias_antes: null, dia_envio: null, primeiro_envio: null, primeiro_venc: null, primeiro_repasse: null });
             if ((serv ? d.status === 'ATIVO' : d.status === 'LOCADA') && d.cliente) Object.assign(d, lerPrazo('lo-m')); else Object.assign(d, { data_inicio: null, data_fim: null, prazo_indeterminado: false });
             if (serv && !d.cliente) throw new Error('Informe o cliente.');
             if (!serv && !d.equipamento) throw new Error('Informe o equipamento.');
             if (!serv && d.status === 'LOCADA' && !d.cliente) throw new Error('Equipamento LOCADO precisa de cliente.');
-            if (d.cliente && (d.status === 'LOCADA' || d.status === 'ATIVO') && (!d.dia_vencimento || d.dias_antes == null)) throw new Error('Informe o dia do vencimento e quantos dias antes enviar a fatura.');
-            if ((d.dias_antes != null && (d.dias_antes < 0 || d.dias_antes > 180)) || (d.dia_vencimento && (d.dia_vencimento < 1 || d.dia_vencimento > 31))) throw new Error('Os dias vão de 1 a 31.');
             var arq = serv ? null : $('lo-m-foto').files[0], tirar = !serv && $('lo-m-fotodel') && $('lo-m-fotodel').checked, fotoAntiga = it ? it.foto_path : null;
             if (!serv) {
               d.ficha = fichaLinhas($('lo-m-ficha').value).length ? $('lo-m-ficha').value.trim() : null;
@@ -8582,7 +8601,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               if (!confirm('Trocar ' + (it.equipamento || 'o equipamento atual') + ' por ' + novo.equipamento + ' na locação de ' + d.cliente + '?\n\n' + novo.equipamento + ' passa a ficar LOCADA com os dados desta locação.\n' + (it.equipamento || 'O equipamento atual') + ' volta para DISPONÍVEL na Frota.')) return false;
               var dNovo = Object.assign({}, d, { tipo: 'locacao', proposta_id: it.proposta_id || null });
               delete dNovo.equipamento; delete dNovo.ficha; delete dNovo.mobilizacao; delete dNovo.desmobilizacao; delete dNovo.foto_path;
-              var liberar = { status: 'DISPONÍVEL', cliente: null, dia_vencimento: null, dias_antes: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null, repasse_valor: null, repasse_dia: null };
+              var liberar = { status: 'DISPONÍVEL', cliente: null, dia_vencimento: null, dias_antes: null, dia_envio: null, primeiro_envio: null, primeiro_venc: null, primeiro_repasse: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null, repasse_valor: null, repasse_dia: null };
               return chk(sb.from('loc_itens').update(dNovo).eq('id', novo.id).select()).then(function(r) {
                 if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
                 return chk(sb.from('loc_itens').update(liberar).eq('id', it.id).select());
@@ -8614,17 +8633,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             }).then(function() { renderLoc(); desenharRail(); showToast('Salvo ✔'); });
           });
           if ($('lo-m-trocar')) $('lo-m-trocar').addEventListener('change', function() { var o = this.options[this.selectedIndex]; $('lo-m-dono').value = this.value ? (o.getAttribute('data-dono') || '') : (it.dono || ''); });
-          ['lo-m-envio', 'lo-m-venc'].forEach(function(i) { $(i).addEventListener('input', exemploEnvio); });
+          ['lo-m-env1', 'lo-m-venc1', 'lo-m-repdia'].forEach(function(i) { if ($(i)) $(i).addEventListener('input', exemploEnvio); });
           exemploEnvio();
           if (it && it.foto_path) urlFoto(it.foto_path).then(function(u) { var pv = $('lo-m-fotoprev'); if (pv) pv.innerHTML = u ? '<img src="' + esc(u) + '" alt="" style="max-height:140px;border:1px solid #e2e8f0;border-radius:6px">' : 'Foto indisponível.'; });
         }
         function exemploEnvio() {
           var el = $('lo-m-ex'); if (!el) return;
-          var dv = parseInt($('lo-m-venc').value, 10), da = parseInt($('lo-m-envio').value, 10);
-          if (!dv || isNaN(da)) { el.textContent = 'Preencha o dia do vencimento e quantos dias antes enviar.'; return; }
-          var cur = compAtual(), X = diaEf(dv, cur) >= parseInt(hoje().slice(8, 10), 10) ? cur : addMes(cur, 1);
-          var o = mkOcc({ dia_vencimento: dv, dias_antes: da }, X);
-          el.innerHTML = 'Exemplo: vence em <b>' + fd(o.V) + '</b> → a fatura deve ser enviada em <b>' + fd(o.S) + '</b>.';
+          var e = $('lo-m-env1').value, v = $('lo-m-venc1').value;
+          if (!e || !v) { el.textContent = 'Preencha as datas de envio e de vencimento da 1ª fatura.'; return; }
+          var de = parseInt(e.slice(8, 10), 10), dv = parseInt(v.slice(8, 10), 10), pr = $('lo-m-repdia') && $('lo-m-repdia').value;
+          el.innerHTML = '1ª fatura: enviada em <b>' + fd(e) + '</b>, vence em <b>' + fd(v) + '</b>. Depois, <b>todo dia ' + de + '</b> (envio) e <b>todo dia ' + dv + '</b> (vencimento), mês a mês' + (pr ? '; repasse ao parceiro <b>todo dia ' + parseInt(pr.slice(8, 10), 10) + '</b> (1º em ' + fd(pr) + ')' : '') + '.';
         }
         function excluirItem(id) {
           var it = L.itens.filter(function(i) { return i.id === id; })[0]; if (!it) return;
@@ -11757,36 +11775,38 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var p = propPorId(id); if (!p) return;
           if (p.tipo === 'locacao' && ((p.dados && p.dados.itens) || []).some(function(i) { return i.livre || !i.item_id; })) { abrirVinculo(p); return; }
           var d = p.dados || {}, loc = p.tipo === 'locacao', liq = liqPorItem(p);
-          var diaSug = 15;
-          if (loc && d.entrega) diaSug = parseInt(addDias(d.entrega, Number(d.diasPagto || 0)).slice(8, 10), 10);
-          else if (!loc) diaSug = d.diaVenc || 15;
+          var env1Sug = (loc ? d.entrega : d.inicio) || hoje(), venc1Sug;
+          if (loc && d.entrega) venc1Sug = addDias(d.entrega, Number(d.diasPagto || 0));
+          else if (!loc) venc1Sug = (function() { var dv = d.diaVenc || 15, X = env1Sug.slice(0, 7), v = X + '-' + String(diaEf(dv, X)).padStart(2, '0'); return v >= env1Sug ? v : addMes(X, 1) + '-' + String(diaEf(dv, addMes(X, 1))).padStart(2, '0'); })();
+          else venc1Sug = addDias(env1Sug, 15);
           var corpo = '<div class="sx-dica">Ao aprovar, ' + (loc ? 'os equipamentos abaixo passam para <b>LOCADA</b> em nome de <b>' + esc(p.cliente_nome) + '</b>' : 'é criado em Locações um <b>contrato de serviço</b> para <b>' + esc(p.cliente_nome) + '</b>') + ' e a fatura entra no controle de envios.</div>' +
             (loc ? '<table class="table-pls"><thead><tr><th>Equipamento</th><th style="text-align:right">' + (d.modalidade === 'diaria' ? 'Total da diária (' + d.dias + ' dias)' : 'Valor mensal') + '</th></tr></thead><tbody>' + (d.itens || []).map(function(i, k) { return '<tr><td>' + esc(i.equipamento) + '</td><td style="text-align:right">' + brl(liq[k]) + '</td></tr>'; }).join('') + '</tbody></table>'
               : '<div style="margin:0.4rem 0"><b>Valor mensal: ' + brl(p.valor_mensal) + '</b> · ' + fd(d.inicio) + ' a ' + fd(d.termino) + '</div>') +
-            '<div class="form-grid" style="margin-top:0.6rem"><div class="form-group"><label class="form-label">Dia do vencimento da fatura (1–31)</label><input id="cm-ap-venc" type="number" min="1" max="31" class="form-control" value="' + diaSug + '"></div>' +
-            '<div class="form-group"><label class="form-label">Enviar a fatura quantos dias ANTES do vencimento?</label><input id="cm-ap-antes" type="number" min="0" max="180" class="form-control" value="30"></div>' +
+            '<div class="form-grid" style="margin-top:0.6rem"><div class="form-group"><label class="form-label">Envio da 1ª fatura (data)</label><input id="cm-ap-env1" type="date" class="form-control" value="' + esc(env1Sug) + '"></div>' +
+            '<div class="form-group"><label class="form-label">Vencimento da 1ª fatura (data)</label><input id="cm-ap-venc1" type="date" class="form-control" value="' + esc(venc1Sug) + '"></div>' +
+            '<div class="form-group full-width sx-muted" style="font-size:0.78rem;margin:-0.2rem 0 0.2rem">Depois da 1ª, as faturas repetem todo mês no mesmo dia de envio e de vencimento.</div>' +
             '<div class="form-group"><label class="form-label">Data da aprovação</label><input id="cm-ap-data" type="date" class="form-control" value="' + hoje() + '"></div>' +
             (loc ? '<div class="form-group"><label class="form-label">Início da locação</label><input id="cm-ap-ini" type="date" class="form-control" value="' + esc(d.entrega || hoje()) + '"></div>' +
               '<div class="form-group"><label class="form-label">Duração (dias)</label><input id="cm-ap-dur" type="number" min="1" class="form-control" value="' + (d.modalidade === 'diaria' ? (Number(d.dias) || 1) : (Number(d.periodoMin) || 30)) + '"' + '></div>' +
               '<div class="form-group"><label class="sx-chkl" style="margin-top:1.6rem"><input type="checkbox" id="cm-ap-ind" onchange="document.getElementById(\'cm-ap-dur\').disabled=this.checked"> Prazo indeterminado</label></div>' +
               '<div class="form-group"><label class="form-label">Avisar quantos dias antes do fim?</label><input id="cm-ap-av" type="number" min="0" max="180" class="form-control" value="10"></div>' : '') + '</div>';
-          var parcItens = loc && d.modelo !== 'PARCEIRO' ? (d.itens || []).map(function(i) { var a = (L.itens || []).filter(function(x) { return x.id === i.item_id; })[0] || {}; return { item_id: i.item_id, equipamento: i.equipamento, dono: a.dono || i.dono || '', rep: a.repasse_valor, dia: a.repasse_dia }; }).filter(function(x) { return x.dono && !/^PLS/i.test(String(x.dono).trim()); }) : [];
+          var parcItens = loc && d.modelo !== 'PARCEIRO' ? (d.itens || []).map(function(i) { var a = (L.itens || []).filter(function(x) { return x.id === i.item_id; })[0] || {}; return { item_id: i.item_id, equipamento: i.equipamento, dono: a.dono || i.dono || '', rep: a.repasse_valor, dia: a.primeiro_repasse }; }).filter(function(x) { return x.dono && !/^PLS/i.test(String(x.dono).trim()); }) : [];
           if (parcItens.length) corpo += '<div class="sx-sec" style="margin-top:0.8rem">💸 Repasse aos parceiros (donos das máquinas)</div><div class="sx-muted" style="font-size:0.78rem;margin-bottom:0.4rem">Informe quanto a PLS paga por mês ao dono de cada máquina. O sistema já cria todos os pagamentos do contrato em Parceiros → Comissões e acertos.</div>' +
-            '<table class="table-pls"><thead><tr><th>Máquina</th><th>Dono</th><th>Repasse por mês (R$)</th><th>Dia do pagamento</th></tr></thead><tbody>' + parcItens.map(function(x, k) {
-              return '<tr><td>' + esc(x.equipamento) + '</td><td><b>' + esc(x.dono) + '</b></td><td><input id="cm-ap-rep' + k + '" class="form-control" inputmode="decimal" value="' + (Number(x.rep) > 0 ? numStr(x.rep) : '') + '" placeholder="0,00"></td><td><input id="cm-ap-rdia' + k + '" type="number" min="1" max="31" class="form-control" value="' + (x.dia || '') + '" placeholder="igual à fatura"></td></tr>';
+            '<table class="table-pls"><thead><tr><th>Máquina</th><th>Dono</th><th>Repasse por mês (R$)</th><th>1º pagamento (data)</th></tr></thead><tbody>' + parcItens.map(function(x, k) {
+              return '<tr><td>' + esc(x.equipamento) + '</td><td><b>' + esc(x.dono) + '</b></td><td><input id="cm-ap-rep' + k + '" class="form-control" inputmode="decimal" value="' + (Number(x.rep) > 0 ? numStr(x.rep) : '') + '" placeholder="0,00"></td><td><input id="cm-ap-rdia' + k + '" type="date" class="form-control" value="' + esc(x.dia || '') + '" title="Vazio = no vencimento da 1ª fatura"></td></tr>';
             }).join('') + '</tbody></table>';
           abrirModal('Aprovar proposta ' + p.codigo + ' → contrato', corpo, 'Aprovar e criar contrato', function() {
             var repasses = {};
             parcItens.forEach(function(x, k) {
-              var v = String($('cm-ap-rep' + k).value || '').trim(), dd = parseInt($('cm-ap-rdia' + k).value, 10);
+              var v = String($('cm-ap-rep' + k).value || '').trim(), dd = $('cm-ap-rdia' + k).value || $('cm-ap-venc1').value;
               if (!v) throw new Error('Informe o repasse mensal ao parceiro ' + x.dono + ' (' + x.equipamento + '). Se não houver repasse, coloque 0.');
               var n = r2(parseValor(v)); if (isNaN(n) || n < 0) throw new Error('Repasse inválido para ' + x.equipamento + '.');
-              if ($('cm-ap-rdia' + k).value && !(dd >= 1 && dd <= 31)) throw new Error('Dia do pagamento ao parceiro: de 1 a 31.');
-              repasses[x.item_id] = { repasse_valor: n > 0 ? n : null, repasse_dia: dd >= 1 && dd <= 31 ? dd : null };
+              repasses[x.item_id] = { repasse_valor: n > 0 ? n : null, primeiro_repasse: n > 0 ? dd : null, repasse_dia: n > 0 && dd ? parseInt(dd.slice(8, 10), 10) : null };
             });
-            var venc = parseInt($('cm-ap-venc').value, 10), antes = parseInt($('cm-ap-antes').value, 10), dataAp = $('cm-ap-data').value || hoje();
-            if (!(venc >= 1 && venc <= 31)) throw new Error('Dia do vencimento de 1 a 31.');
-            if (isNaN(antes) || antes < 0 || antes > 180) throw new Error('Dias antes: de 0 a 180.');
+            var env1 = $('cm-ap-env1').value, venc1 = $('cm-ap-venc1').value, dataAp = $('cm-ap-data').value || hoje();
+            if (!env1 || !venc1) throw new Error('Informe as datas de envio e de vencimento da 1ª fatura.');
+            if (venc1 < env1) throw new Error('O vencimento da 1ª fatura não pode ser antes do envio.');
+            var venc = parseInt(venc1.slice(8, 10), 10), antes = difDias(env1, venc1), datas = { primeiro_envio: env1, primeiro_venc: venc1, dia_envio: parseInt(env1.slice(8, 10), 10) };
             var prazo = null;
             if (loc) {
               var ini = $('cm-ap-ini').value, ind = $('cm-ap-ind').checked, dur = parseInt($('cm-ap-dur').value, 10), av = parseInt($('cm-ap-av').value, 10);
@@ -11794,10 +11814,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               if (!ind && !(dur > 0)) throw new Error('Informe a duração em dias ou marque prazo indeterminado.');
               prazo = { data_inicio: ini, data_fim: ind ? null : addDias(ini, dur), prazo_indeterminado: ind, aviso_fim_dias: isNaN(av) ? 10 : av };
             }
-            return aprovar(p, venc, antes, dataAp, liq, prazo, repasses);
+            return aprovar(p, venc, antes, dataAp, liq, prazo, repasses, datas);
           });
         }
-        function aprovar(p, venc, antes, dataAp, liq, prazo, repasses) {
+        function aprovar(p, venc, antes, dataAp, liq, prazo, repasses, datas) {
+          datas = datas || {};
           var d = JSON.parse(JSON.stringify(p.dados || {})), aprov = { itens: [], novo: null };
           var passo;
           if (p.tipo === 'locacao') {
@@ -11815,14 +11836,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 var a = atuais.filter(function(x) { return x.id === i.item_id; })[0];
                 aprov.itens.push({ item_id: a.id, valor_ant: a.valor, dono: a.dono });
                 seq = seq.then(function() {
-                  return chk(sb.from('loc_itens').update(Object.assign({}, (repasses || {})[a.id] || {}, { status: 'LOCADA', cliente: p.cliente_nome, valor: liq[k], dia_vencimento: venc, dias_antes: antes, proposta_id: p.id, data_inicio: prazo ? prazo.data_inicio : null, data_fim: prazo ? prazo.data_fim : null, prazo_indeterminado: prazo ? prazo.prazo_indeterminado : false, aviso_fim_dias: prazo ? prazo.aviso_fim_dias : 10, contrato_modelo: d.modelo === 'PARCEIRO' ? 'PARCEIRO' : 'PLS', comissao_tipo: d.modelo === 'PARCEIRO' ? (d.comTipo || 'pct') : null, comissao_valor: d.modelo === 'PARCEIRO' ? (Number(d.comValor) || 0) : null })).eq('id', a.id).select());
+                  return chk(sb.from('loc_itens').update(Object.assign({}, datas, (repasses || {})[a.id] || {}, { status: 'LOCADA', cliente: p.cliente_nome, valor: liq[k], dia_vencimento: venc, dias_antes: antes, proposta_id: p.id, data_inicio: prazo ? prazo.data_inicio : null, data_fim: prazo ? prazo.data_fim : null, prazo_indeterminado: prazo ? prazo.prazo_indeterminado : false, aviso_fim_dias: prazo ? prazo.aviso_fim_dias : 10, contrato_modelo: d.modelo === 'PARCEIRO' ? 'PARCEIRO' : 'PLS', comissao_tipo: d.modelo === 'PARCEIRO' ? (d.comTipo || 'pct') : null, comissao_valor: d.modelo === 'PARCEIRO' ? (Number(d.comValor) || 0) : null })).eq('id', a.id).select());
                 }).then(function(u) { if (!u.data || !u.data.length) throw new Error('Sem permissão para atualizar a frota.'); });
               });
               return seq;
             });
           } else {
-            passo = chk(sb.from('loc_itens').insert({ tipo: 'servico', cliente: p.cliente_nome, status: 'ATIVO', valor: p.valor_mensal, dia_vencimento: venc, dias_antes: antes, proposta_id: p.id, ativo: true, data_inicio: d.inicio || null, data_fim: d.termino || null, prazo_indeterminado: false, aviso_fim_dias: 30,
-              anotacoes: 'Contrato ' + p.codigo + (d.inicio ? ' · ' + fd(d.inicio) + ' a ' + fd(d.termino) : '') }).select()).then(function(r) {
+            passo = chk(sb.from('loc_itens').insert(Object.assign({}, datas, { tipo: 'servico', cliente: p.cliente_nome, status: 'ATIVO', valor: p.valor_mensal, dia_vencimento: venc, dias_antes: antes, proposta_id: p.id, ativo: true, data_inicio: d.inicio || null, data_fim: d.termino || null, prazo_indeterminado: false, aviso_fim_dias: 30,
+              anotacoes: 'Contrato ' + p.codigo + (d.inicio ? ' · ' + fd(d.inicio) + ' a ' + fd(d.termino) : '') })).select()).then(function(r) {
               if (!r.data || !r.data.length) throw new Error('Sem permissão para criar o contrato em Locações.'); aprov.novo = r.data[0].id;
             });
           }
@@ -11840,7 +11861,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var passo = Promise.resolve();
           if (p.tipo === 'locacao') {
             (ap.itens || []).forEach(function(i) {
-              passo = passo.then(function() { return chk(sb.from('loc_itens').update({ status: 'DISPONÍVEL', cliente: null, valor: i.valor_ant, dia_vencimento: null, dias_antes: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null }).eq('id', i.item_id).select()); });
+              passo = passo.then(function() { return chk(sb.from('loc_itens').update({ status: 'DISPONÍVEL', cliente: null, valor: i.valor_ant, dia_vencimento: null, dias_antes: null, dia_envio: null, primeiro_envio: null, primeiro_venc: null, primeiro_repasse: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null }).eq('id', i.item_id).select()); });
             });
           } else {
             var alvo = ap.novo || (L.itens.filter(function(x) { return x.proposta_id === p.id; })[0] || {}).id;
