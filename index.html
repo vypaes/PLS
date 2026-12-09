@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v137 — 09/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v138 — 09/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -15025,8 +15025,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           if (!permitido('rh') || !podeF('rh', 'ponto') || !perfilAtual) return;
           if ((perfilAtual.permissoes || {}).lembrete_ponto !== true) return;
           tent = tent || 0;
-          var chave = 'pls-lemb-ponto-' + perfilAtual.id, ont = isoAdd(hoje(), -1);
-          try { if (localStorage.getItem(chave) === hoje()) return; } catch (e) {}
+          var ont = isoAdd(hoje(), -1);
+          // sem trava de “uma vez por dia”: o aviso volta toda vez que o sistema abre, até o ponto ser tratado
           var m = document.getElementById('modal-generico');
           if (m && m.classList.contains('active') && tent < 6) { setTimeout(function() { avisoPontoOntem(tent + 1); }, 4000); return; }
           Promise.resolve(carregado.rh ? null : carregarRh()).then(function() { return ptQuery(ont, ont); }).then(function(r) {
@@ -15038,7 +15038,6 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
               var bs = map[c.id]; if (!bs) sem.push(c); else if (ptMin(bs).aberto) inc.push({ c: c, bs: bs });
             });
             if (!sem.length && !inc.length) return;
-            try { localStorage.setItem(chave, hoje()); } catch (e) {}
             var h = '<div class="sx-muted" style="margin-bottom:.5rem">Ponto de <b>' + fd(ont) + '</b> (' + DOWN[dowIso(ont)] + ') ainda sem tratativa:</div>';
             if (sem.length) h += '<h4 class="sx-aviso-h atraso">⛔ Não bateram ponto (' + sem.length + '):</h4><ul class="sx-aviso-lista">' + sem.map(function(c) { return '<li><b>' + esc(c.nome) + '</b></li>'; }).join('') + '</ul>';
             if (inc.length) h += '<h4 class="sx-aviso-h hoje">⚠ Batida incompleta (' + inc.length + '):</h4><ul class="sx-aviso-lista">' + inc.map(function(x) { return '<li><b>' + esc(x.c.nome) + '</b> <span class="sx-muted">· ' + esc(ptTxt(x.bs)) + '</span></li>'; }).join('') + '</ul>';
