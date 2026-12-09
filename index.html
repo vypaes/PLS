@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v136 — 09/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v137 — 09/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -13323,21 +13323,21 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }).catch(function(e) { bt.disabled = false; bt.textContent = '✔ Usar este vídeo'; C.toast('Não consegui enviar o vídeo: ' + ((e && e.message) || e) + '. Confira a internet e tente de novo.'); });
       };
     } else {
-      b.innerHTML = '<button type="button" class="pk-btn" id="pk-vrec" style="width:100%;padding:18px;font-size:18px">🎥 Gravar vídeo agora</button><label class="pk-btn g" style="display:block;width:100%;text-align:center;margin-top:10px;box-sizing:border-box">📁 Escolher vídeo já gravado<input type="file" accept="video/*" id="pk-vfile" style="display:none"></label><div class="sub" style="margin-top:8px">A gravação aqui já sai leve (cerca de 9 MB por minuto). Vídeos escolhidos do aparelho podem ter no máximo 50 MB.</div>';
+      b.innerHTML = '<button type="button" class="pk-btn" id="pk-vrec" style="width:100%;padding:18px;font-size:18px">🎥 Gravar vídeo agora</button><label class="pk-btn g" style="display:block;width:100%;text-align:center;margin-top:10px;box-sizing:border-box">📁 Escolher vídeo já gravado<input type="file" accept="video/*" id="pk-vfile" style="display:none"></label><div class="sub" style="margin-top:8px">A gravação aqui já sai leve (cerca de 6 MB por minuto). Vídeos escolhidos do aparelho podem ter no máximo 30 MB.</div>';
       $('pk-vrec').onclick = vidGravar;
       $('pk-vfile').onchange = function() {
         var f = this.files[0]; if (!f) return;
-        if (f.size > 50 * 1048576) { C.toast('Esse vídeo tem ' + (f.size / 1048576).toFixed(0) + ' MB — o limite é 50 MB. Use o botão “Gravar vídeo agora”, que já sai leve.'); this.value = ''; return; }
+        if (f.size > 30 * 1048576) { C.toast('Esse vídeo tem ' + (f.size / 1048576).toFixed(0) + ' MB — o limite é 30 MB. Use o botão “Gravar vídeo agora”, que já sai leve.'); this.value = ''; return; }
         VID.blob = f; VID.seg = 0; VID.estado = 'previa'; pintaVideo();
       };
     }
   }
   function vidGravar() {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { C.toast('Este aparelho não grava por aqui. Use “Escolher vídeo já gravado”.'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 960 }, height: { ideal: 540 } }, audio: true })
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 854 }, height: { ideal: 480 } }, audio: true })
       .catch(function() { return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); })
       .then(function(stream) {
-        VID.stream = stream; VID.chunks = []; var mime = vidMime(), o = { videoBitsPerSecond: 1200000, audioBitsPerSecond: 64000 }; if (mime) o.mimeType = mime;
+        VID.stream = stream; VID.chunks = []; var mime = vidMime(), o = { videoBitsPerSecond: 800000, audioBitsPerSecond: 64000 }; if (mime) o.mimeType = mime;
         var rec = new MediaRecorder(stream, o); VID.rec = rec;
         rec.ondataavailable = function(e) { if (e.data && e.data.size) VID.chunks.push(e.data); };
         rec.onstop = function() { vidLiberar(); var tipo = String(rec.mimeType || mime || 'video/webm').split(';')[0]; VID.blob = new Blob(VID.chunks, { type: tipo }); VID.seg = Math.round((Date.now() - VID.t0) / 1000); VID.estado = 'previa'; pintaVideo(); };
