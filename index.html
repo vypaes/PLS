@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v134 — 09/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v135 — 09/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8287,7 +8287,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var lista = itensFaturas();
           if (!lista.length) { $('lo-tabela').innerHTML = '<div class="sx-vazio">Nenhuma fatura encontrada neste filtro.</div>'; return; }
           var soma = 0;
-          $('lo-tabela').innerHTML = '<table class="table-pls"><thead><tr><th style="width:44px">Enviada</th><th>Situação</th><th>Tipo</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th>Enviar em</th><th>Vence em</th><th style="text-align:right">Valor</th>' + (ehAdmin() ? '<th>GestãoClick</th>' : '') + '<th>Anotações</th></tr></thead><tbody>' +
+          $('lo-tabela').innerHTML = '<table class="table-pls"><thead><tr><th style="width:44px">Enviada</th><th>Situação</th><th>Tipo</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th>Enviar em</th><th>Vence em</th><th style="text-align:right">Valor</th>' + (podeGC() ? '<th>GestãoClick</th>' : '') + '<th>Anotações</th></tr></thead><tbody>' +
             lista.map(function(o) {
               var it = o.it, s = situacao(o); soma += Number(it.valor || 0);
               return '<tr class="sx-row-' + s.c + '"><td style="text-align:center"><input type="checkbox" class="sx-chk" data-sx="lo-enviar" data-id="' + it.id + '" data-x="' + o.X + '"' + (s.c === 'ok' ? ' checked' : '') + ' title="Marcar como enviada"></td>' +
@@ -8295,15 +8295,17 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td>' +
                 '<td><b>' + esc(it.cliente) + '</b></td><td>' + esc(it.equipamento || '—') + '</td><td>' + esc(it.dono || '—') + '</td>' +
                 '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + txtEnvio(it) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
-                '<td style="text-align:right;font-weight:700">' + brl(it.valor) + '</td>' + (ehAdmin() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
+                '<td style="text-align:right;font-weight:700">' + brl(it.valor) + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
             }).join('') +
-            '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td>' + (ehAdmin() ? '<td></td>' : '') + '</tr></tfoot></table>';
+            '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td>' + (podeGC() ? '<td></td>' : '') + '</tr></tfoot></table>';
         }
         function kpi(txt, num, sub, cor, destaque) {
           return '<div class="kpi-card" style="border-left-color:' + cor + '"><span class="kpi-num" style="color:' + cor + ';font-size:1.6rem">' + num + '</span><span class="kpi-txt">' + txt + '</span><span class="sx-muted">' + (sub || '') + '</span></div>';
         }
 
         // ---- GestãoClick: a fatura vira uma VENDA lá (locação + mobilização/desmobilização como frete)
+        // quem lança as faturas (setor Locações) também envia ao GestãoClick; a configuração da integração segue só do administrador
+        function podeGC() { return ehAdmin() || !!(perfilAtual && perfilAtual.permissoes && perfilAtual.permissoes.setor_locacoes === true); }
         function celGC(o) {
           var f = L.fat[o.it.id + '|' + o.X];
           if (f && f.gc_id) return '<span class="sx-pill sx-ok" title="Enviada ao GestãoClick em ' + esc(String(f.gc_enviado_em || '').slice(0, 10)) + '">✔ Venda ' + esc(f.gc_codigo || f.gc_id) + '</span>';
@@ -8312,9 +8314,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             (f && f.gc_resp && String(f.gc_resp).indexOf('erro') === 0 ? '<br><span class="sx-muted" style="color:var(--pls-red)" title="' + esc(f.gc_resp) + '">última tentativa falhou</span>' : '');
         }
         function enviarGC(id, X, btn) {
-          if (btn) btn.disabled = true;
+          var txt0 = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '⏳ Montando…'; }
           sb.functions.invoke('gc-fatura', { body: { acao: 'montar', item_id: id, competencia: X } }).then(function(r) {
-            if (btn) btn.disabled = false;
+            if (btn) { btn.disabled = false; btn.textContent = txt0; }
             var d = r.data || {};
             if (r.error || d.erro) { showToast('❌ ' + (d.erro || (r.error && r.error.message) || 'Falha'), 7000); return; }
             var m = d.resumo;
@@ -8333,7 +8335,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   return carregarLoc().then(function() { renderLoc(); showToast('✔ Venda ' + (d2.codigo || d2.id) + ' criada no GestãoClick'); });
                 });
               });
-          }).catch(function(e) { if (btn) btn.disabled = false; showToast('❌ ' + (e.message || e), 6000); });
+          }).catch(function(e) { if (btn) { btn.disabled = false; btn.textContent = txt0; } showToast('❌ ' + (e.message || e), 6000); });
         }
         function marcarEnviada(id, X, marcar) {
           var key = id + '|' + X, ant = L.fat[key];
