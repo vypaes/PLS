@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v138 — 09/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v139 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -2642,6 +2642,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     <nav class="pls-tabs">
       <button type="button" class="pls-tab-btn active" data-action="switch-tab" data-tab="lancamentos">1ª Lançamento e Demandas</button>
       <button type="button" class="pls-tab-btn" data-action="switch-tab" data-tab="painel">2ª Painel</button>
+      <button type="button" class="pls-tab-btn" data-action="switch-tab" data-tab="entregas">📦 Entregas</button>
       <button type="button" class="pls-tab-btn" data-action="switch-tab" data-tab="calendario">3ª Calendário</button>
       <button type="button" class="pls-tab-btn" data-action="switch-tab" data-tab="ranking">4ª Ranking por Técnico</button>
       <button type="button" class="pls-tab-btn" data-action="switch-tab" data-tab="historico">5ª Gestão</button>
@@ -2680,9 +2681,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="demand-canal">Canal <span class="req-star">*</span></label>
-              <select id="demand-canal" class="form-control" required></select>
+            <div class="form-group" style="display:none">
+              <label class="form-label" for="demand-canal">Canal</label>
+              <select id="demand-canal" class="form-control"></select>
             </div>
 
             <div class="form-group">
@@ -2711,23 +2712,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               <textarea id="demand-obs-tecnicas" class="form-control" rows="2" placeholder="O que deve ser feito no equipamento (serviço técnico solicitado)..."></textarea>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="demand-data-cad">Data do Cadastro</label>
-              <input type="date" id="demand-data-cad" class="form-control" required>
-            </div>
-
-            <div class="form-group" id="grp-data-atend" style="display:none;">
-              <label class="form-label" for="demand-data-atend">Data do Atendimento</label>
-              <input type="date" id="demand-data-atend" class="form-control">
+            <div class="form-group" style="display:none">
+              <input type="date" id="demand-data-cad" class="form-control">
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="demand-data-prev">Data Prevista de Entrega</label>
+              <label class="form-label" for="demand-data-prev">Data Prevista de Entrega ao Cliente</label>
               <input type="date" id="demand-data-prev" class="form-control">
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="demand-status">Status do Atendimento</label>
+            <div class="form-group" id="grp-entrega-obs" style="grid-column: span 2;">
+              <label class="form-label" for="demand-entrega-obs">Motivo / situação da entrega <span class="sx-muted" style="font-weight:400">(obrigatório se não houver data prevista)</span></label>
+              <input type="text" id="demand-entrega-obs" class="form-control" placeholder="Ex.: aguardando peça, aguardando aprovação do orçamento, cliente vai informar..." autocomplete="off">
+            </div>
+
+            <div class="form-group" id="grp-status" style="display:none;">
+              <label class="form-label" for="demand-status">Situação da demanda</label>
               <select id="demand-status" class="form-control">
                 <option value="Em andamento">Em andamento</option>
                 <option value="Concluída">Concluída</option>
@@ -2745,19 +2745,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                       <label class="form-label" for="demand-unico-desc">Serviço a executar</label>
                       <input type="text" id="demand-unico-desc" class="form-control" placeholder="Ex.: troca de óleo (se ficar vazio, usa as observações técnicas)" autocomplete="off">
                     </div>
+                    <div class="form-group" id="grp-data-atend"><label class="form-label" for="demand-data-atend">Dia do serviço <span class="req-star">*</span></label><input type="date" id="demand-data-atend" class="form-control"></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-1">Técnico executor 1 <span class="req-star">*</span></label><select id="demand-exec-1" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-2">Técnico executor 2</label><select id="demand-exec-2" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-3">Técnico executor 3</label><select id="demand-exec-3" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-4">Técnico executor 4</label><select id="demand-exec-4" class="form-control"></select></div>
                   </div>
                   <div style="font-size:0.74rem; color:#64748b; margin-top:0.5rem; line-height:1.4;">
-                    ℹ️ A <strong>Data do Atendimento</strong> acima é o dia deste primeiro serviço. Cada executor recebe o serviço no painel e conta no ranking. Para os outros dias, use o botão 🔧 Serviços da demanda.
+                    ℹ️ Cada executor recebe o serviço no painel e conta no ranking. Para os outros dias, use o botão 🔧 Serviços da demanda. A conclusão é sempre manual: o serviço só sai do painel quando você clicar em concluir.
                   </div>
                 </div>
-                <label style="display:inline-flex; align-items:center; gap:0.5rem; cursor:pointer; font-weight:700; font-size:0.83rem; color:#0f172a; user-select:none; margin-top:0.7rem;">
-                  <input type="checkbox" id="demand-unico" style="width:16px; height:16px; accent-color:var(--accent); cursor:pointer;">
-                  <span>⚡ Serviço de um dia só — concluir a demanda sozinha quando o serviço terminar</span>
-                </label>
               </div>
             </div>
 
@@ -3029,6 +3026,19 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     </section>
 
     <!-- 3ª ABA: CADASTRO DE CLIENTE -->
+    <section id="tab-entregas" class="tab-content">
+      <div class="card-pls">
+        <div class="card-header-title" style="flex-wrap:wrap; gap:0.5rem;">
+          <span>📦 Entregas de equipamentos ao cliente</span>
+          <span style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+            <button type="button" class="btn-pls-primary" data-action="wa-entregas" style="font-size:0.8rem; padding:0.35rem 0.7rem;">📲 Enviar relatório (WhatsApp)</button>
+            <button type="button" class="btn-pls-secondary" data-action="wa-cfg" style="font-size:0.8rem; padding:0.35rem 0.7rem;">📞 WhatsApps cadastrados</button>
+          </span>
+        </div>
+        <div id="entregas-conteudo"></div>
+      </div>
+    </section>
+
     <section id="tab-clientes" class="tab-content">
       <div class="card-pls" id="card-form-cliente">
         <div class="card-header-title">
@@ -3847,7 +3857,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           obsTecnicas: r.obs_tecnicas || '', obs: r.obs_tecnicas || '',
           dataCad: r.data_cad || '', dataAtend: r.data_atend || '', dataPrev: r.data_prev || '',
           status: r.status, recorrente: !!r.recorrente, recDia: r.rec_dia || '',
-          grupoRec: r.grupo_recorrencia || null,
+          grupoRec: r.grupo_recorrencia || null, entregaObs: r.entrega_obs || '',
           usaServicos: !!r.usa_servicos, servicoUnico: !!r.servico_unico
         };
       }
@@ -3859,7 +3869,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           obs_tecnicas: (d.obsTecnicas || d.obs || '') || null,
           data_cad: d.dataCad || getTodayISO(), data_atend: d.dataAtend || null, data_prev: d.dataPrev || null,
           status: d.status || 'Em andamento', recorrente: !!d.recorrente, rec_dia: d.recDia || null,
-          grupo_recorrencia: d.grupoRec || null,
+          grupo_recorrencia: d.grupoRec || null, entrega_obs: d.entregaObs || null,
           usa_servicos: !!d.usaServicos, servico_unico: !!d.servicoUnico
         };
       }
@@ -4887,7 +4897,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var comServico = !editando && !rec;   // demanda nova (não recorrente) sempre nasce com o primeiro serviço
         if ($('demand-unico-wrap')) $('demand-unico-wrap').style.display = comServico ? '' : 'none';
         if ($('unico-opcoes')) $('unico-opcoes').style.display = 'block';
-        if ($('grp-data-atend')) $('grp-data-atend').style.display = (comServico || legado) ? '' : 'none';
+        if ($('grp-data-atend')) $('grp-data-atend').style.display = comServico ? '' : 'none';
+        if ($('grp-status')) $('grp-status').style.display = editando ? '' : 'none';
         if ($('demand-recorrente-wrap')) $('demand-recorrente-wrap').style.display = editando ? 'none' : 'block';
         if ($('tec-hint')) $('tec-hint').style.display = 'none';
         // O campo "Técnico" só aparece onde ele É o executor: demandas antigas e lançamentos semanais.
@@ -4909,6 +4920,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         document.getElementById('demand-data-cad').value = getTodayISO();
         document.getElementById('demand-data-atend').value = getTodayISO();
         document.getElementById('demand-data-prev').value = '';
+        if (document.getElementById('demand-entrega-obs')) document.getElementById('demand-entrega-obs').value = '';
         document.getElementById('demand-status').value = 'Em andamento';
         document.getElementById('demand-form-title').textContent = 'Novo Lançamento de Demanda';
         document.body.classList.remove('editando-demanda');
@@ -5496,6 +5508,126 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         return its;
       }
 
+
+      // ===== ENTREGAS DE EQUIPAMENTOS AO CLIENTE + RELATÓRIOS PARA WHATSAPP =====
+      var entFiltro = 'todas';
+      var WA = { gestor: '', tecnicos: {}, ok: false };
+      var DSEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+      function dCurta(iso) { var p = (iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : ''; }
+      function dSemana(iso) { var p = iso.split('-'); return DSEM[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
+      function carregarWA() {
+        if (WA.ok) return Promise.resolve();
+        return sb.from('configuracoes').select('valor').eq('chave', 'whats_demandas').maybeSingle().then(function(r) {
+          var v = (r && r.data && r.data.valor) || {};
+          WA.gestor = v.gestor || ''; WA.tecnicos = v.tecnicos || {}; WA.ok = true;
+        }, function() { WA.ok = true; });
+      }
+      function enviarWA(txt, fone) {
+        var n = String(fone || '').replace(/\D/g, '');
+        if (n && n.length <= 11) n = '55' + n;
+        window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(txt), '_blank');
+      }
+      function abrirWAConfig() {
+        carregarWA().then(function() {
+          var ov = document.createElement('div');
+          ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99999;display:flex;align-items:center;justify-content:center;padding:1rem';
+          var tecs = (appData.tecnicos || []).filter(function(t) { return !/externo/i.test(t); });
+          var linha = function(rot, id, val) { return '<label style="display:block;font-weight:700;font-size:0.82rem;margin-top:0.6rem">' + rot + '</label><input type="tel" class="form-control" data-wa="' + escapeHtml(id) + '" value="' + escapeHtml(val || '') + '" placeholder="(DDD) 9 0000-0000">'; };
+          ov.innerHTML = '<div style="background:#fff;border-radius:10px;padding:1.2rem;max-width:420px;width:100%;max-height:90vh;overflow:auto"><h3 style="margin:0 0 .3rem">📞 WhatsApps dos relatórios</h3><div style="font-size:0.78rem;color:#64748b">Com o número cadastrado, o botão já abre a conversa certa. Sem número, o WhatsApp pede para você escolher o contato.</div>' +
+            linha('Gestor (recebe entregas e demandas de todos)', '__gestor', WA.gestor) + tecs.map(function(t) { return linha(escapeHtml(t), t, WA.tecnicos[t]); }).join('') +
+            '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem"><button type="button" class="btn-pls-secondary" id="wa-cancel">Cancelar</button><button type="button" class="btn-pls-primary" id="wa-save">Salvar</button></div></div>';
+          document.body.appendChild(ov);
+          ov.querySelector('#wa-cancel').onclick = function() { ov.remove(); };
+          ov.querySelector('#wa-save').onclick = function() {
+            var v = { gestor: '', tecnicos: {} };
+            ov.querySelectorAll('input[data-wa]').forEach(function(i) { var k = i.getAttribute('data-wa'), n = i.value.trim(); if (k === '__gestor') v.gestor = n; else if (n) v.tecnicos[k] = n; });
+            sb.from('configuracoes').upsert({ chave: 'whats_demandas', valor: v }).then(function(r) {
+              if (r && r.error) { alert('Não consegui salvar (só o administrador altera): ' + r.error.message); return; }
+              WA.gestor = v.gestor; WA.tecnicos = v.tecnicos; ov.remove(); showToast('WhatsApps salvos ✔');
+            });
+          };
+        });
+      }
+      function entregasAbertas() {
+        return appData.demandas.filter(function(d) { return d.status === 'Em andamento'; }).map(function(d) {
+          var pend = (appData.servicos || []).filter(function(x) { return x.demandaId === d.id && x.status === 'Em andamento'; }).length;
+          return { d: d, diff: d.dataPrev ? getDiffDays(d.dataPrev) : null, pend: pend };
+        }).sort(function(a, b) {
+          var ka = a.diff === null ? 99999 : a.diff, kb = b.diff === null ? 99999 : b.diff;
+          return ka - kb || String(a.d.cliente).localeCompare(String(b.d.cliente), 'pt-BR');
+        });
+      }
+      function rotuloEntrega(diff) {
+        if (diff === null) return 'Data não definida';
+        if (diff < 0) return 'Atrasada ' + (-diff) + (diff === -1 ? ' dia' : ' dias');
+        if (diff === 0) return 'Entrega HOJE';
+        if (diff === 1) return 'Falta 1 dia (amanhã)';
+        return 'Faltam ' + diff + ' dias';
+      }
+      function corEntrega(diff) {
+        if (diff === null) return ['#f1f5f9', '#475569'];
+        if (diff < 0) return ['#fee2e2', '#b91c1c'];
+        if (diff === 0) return ['#ffedd5', '#c2410c'];
+        if (diff <= 3) return ['#fef9c3', '#a16207'];
+        return ['#dcfce7', '#15803d'];
+      }
+      function renderEntregasTab() {
+        var el = document.getElementById('entregas-conteudo'); if (!el) return;
+        var l = entregasAbertas();
+        var f = { atrasadas: l.filter(function(x) { return x.diff !== null && x.diff < 0; }), hoje: l.filter(function(x) { return x.diff === 0; }),
+          semana: l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; }), semdata: l.filter(function(x) { return x.diff === null; }) };
+        var card = function(k, tit, n, cor) { return '<button type="button" data-action="ent-filtro" data-f="' + k + '" style="flex:1;min-width:130px;text-align:left;background:#fff;border:2px solid ' + (entFiltro === k ? cor : '#e2e8f0') + ';border-radius:10px;padding:0.6rem 0.8rem;cursor:pointer"><div style="font-size:1.6rem;font-weight:800;color:' + cor + '">' + n + '</div><div style="font-size:0.78rem;color:#475569">' + tit + '</div></button>'; };
+        var lista = entFiltro === 'todas' ? l : f[entFiltro] || l;
+        el.innerHTML = '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1rem">' + card('todas', 'Em andamento no pátio', l.length, '#0f172a') + card('atrasadas', 'Atrasadas', f.atrasadas.length, '#b91c1c') + card('hoje', 'Entrega hoje', f.hoje.length, '#c2410c') + card('semana', 'Próximos 7 dias', f.semana.length, '#15803d') + card('semdata', 'Sem data definida', f.semdata.length, '#475569') + '</div>' +
+          (lista.length ? '<div class="table-container"><table class="table-pls"><thead><tr><th>Situação</th><th>Cliente</th><th>Equipamento</th><th>Tipo</th><th>Entrega prevista</th><th>Motivo / situação</th><th>Serviços pendentes</th><th></th></tr></thead><tbody>' + lista.map(function(x) {
+            var c = corEntrega(x.diff), d = x.d;
+            return '<tr><td><span style="background:' + c[0] + ';color:' + c[1] + ';font-weight:800;font-size:0.75rem;padding:0.2rem 0.55rem;border-radius:999px;white-space:nowrap">' + rotuloEntrega(x.diff) + '</span></td><td><b>' + escapeHtml(d.cliente) + '</b></td><td>' + escapeHtml(d.equipamento || '') + '</td><td>' + escapeHtml(d.tipo || '') + '</td><td>' + (d.dataPrev ? formatDateBR(d.dataPrev) + '<br><span style="font-size:0.72rem;color:#64748b">' + dSemana(d.dataPrev) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td>' + escapeHtml(d.entregaObs || '') + '</td><td>' + (x.pend ? x.pend + ' (' + escapeHtml(tecsExec(d)) + ')' : '—') + '</td><td><button type="button" class="btn-pls-secondary" data-action="edit-demand" data-id="' + d.id + '" style="font-size:0.75rem;padding:0.25rem 0.5rem">✏ Data / motivo</button></td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada neste filtro.</div>');
+      }
+      function textoEntregas() {
+        var h = getTodayISO(), l = entregasAbertas();
+        var lin = function(x) {
+          var d = x.d;
+          return '• *' + d.cliente + '* — ' + (d.equipamento || '') + (d.dataPrev ? ' · ' + dCurta(d.dataPrev) + ' (' + rotuloEntrega(x.diff).toLowerCase() + ')' : (d.entregaObs ? ' · motivo: ' + d.entregaObs : ''));
+        };
+        var blocos = [['🔴 *ATRASADAS*', l.filter(function(x) { return x.diff !== null && x.diff < 0; })], ['🟠 *ENTREGA HOJE*', l.filter(function(x) { return x.diff === 0; })],
+          ['🟡 *PRÓXIMOS 7 DIAS*', l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; })], ['⚪ *SEM DATA DEFINIDA*', l.filter(function(x) { return x.diff === null; })]];
+        var depois = l.filter(function(x) { return x.diff !== null && x.diff > 7; }).length;
+        var t = '📦 *ENTREGAS DE EQUIPAMENTOS — PLS*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\nEm andamento no pátio: ' + l.length + '\n';
+        blocos.forEach(function(b) { if (b[1].length) t += '\n' + b[0] + ' (' + b[1].length + ')\n' + b[1].map(lin).join('\n') + '\n'; });
+        if (depois) t += '\n🟢 Mais adiante (acima de 7 dias): ' + depois + '\n';
+        if (!l.length) t += '\nNenhum equipamento em andamento.';
+        return t;
+      }
+      function itensDoTecnico(tec) {
+        return itensAgenda().filter(function(i) { return i.tec === tec && i.srv && !i.done; }).sort(function(a, b) { return a.data.localeCompare(b.data) || String(a.cliente).localeCompare(String(b.cliente), 'pt-BR'); });
+      }
+      function linhasTec(its) {
+        return its.map(function(i) { return '• *' + i.cliente + '*' + (i.equip ? ' (' + i.equip + ')' : '') + ' — ' + String(i.tarefa || '').slice(0, 90); });
+      }
+      function textoTecnico(tec) {
+        var h = getTodayISO(), its = itensDoTecnico(tec);
+        var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { return getDiffDays(i.data) > 0; });
+        var t = '🔧 *DEMANDAS DE ' + tec.toUpperCase() + '*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\n';
+        t += '\n*Hoje* (' + hj.length + ')\n' + (hj.length ? linhasTec(hj).join('\n') : '_nenhuma demanda para hoje_') + '\n';
+        if (atr.length) t += '\n⚠ *Atrasadas* (' + atr.length + ')\n' + atr.map(function(i) { return '• *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 90) + ' (' + dCurta(i.data) + ')'; }).join('\n') + '\n';
+        if (prox.length) t += '\n📅 *Próximas*\n' + prox.slice(0, 12).map(function(i) { return '• ' + dCurta(i.data) + ' (' + dSemana(i.data).split('-')[0] + ') — *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 80); }).join('\n') + '\n';
+        return t;
+      }
+      function textoGestorDia() {
+        var h = getTodayISO();
+        var t = '👷 *DEMANDAS DO DIA — PLS*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\n';
+        (appData.tecnicos || []).filter(function(x) { return !/externo/i.test(x); }).slice().sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); }).forEach(function(tec) {
+          var its = itensDoTecnico(tec), aus = ausHoje(tec);
+          var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { return getDiffDays(i.data) > 0; });
+          t += '\n━━━━━━━━━━\n*' + tec + '*' + (aus ? ' — 🏖 ' + aus.tipo : '') + '\n';
+          t += hj.length ? '*Hoje:*\n' + linhasTec(hj).join('\n') + '\n' : '_Sem demanda para hoje_\n';
+          if (atr.length) t += '⚠ *Atrasadas:*\n' + atr.map(function(i) { return '• *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 70) + ' (' + dCurta(i.data) + ')'; }).join('\n') + '\n';
+          if (prox.length) t += '*Próximas:*\n' + prox.slice(0, 4).map(function(i) { return '• ' + dCurta(i.data) + ' — *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 60); }).join('\n') + '\n';
+        });
+        return t;
+      }
+
       // Situação de cada técnico hoje: ocupado, livre ou sem demanda nenhuma.
       function resumoEquipe() {
         var its = itensAgenda(), h = getTodayISO();
@@ -5546,6 +5678,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var totFe = eq.reduce(function(a, e) { return a + e.feitas; }, 0);
         el.innerHTML = '<div class="eq-bar no-print">' + seg + '<div class="eq-title">👥 Equipe hoje' +
           (painelVisao === 'eq' ? ' <span class="eq-tot">✔ ' + totFe + ' feita(s) hoje no total</span>' : '') +
+          ' <button type="button" class="no-print no-tv" data-action="wa-gestor" style="border:1px solid #16a34a;background:#16a34a;color:#fff;border-radius:6px;font-size:0.75rem;padding:0.2rem 0.6rem;cursor:pointer;margin-left:0.5rem">📲 Demandas de todos (gestor)</button>' +
           (ausentes.length ? ' <span class="eq-alerta" style="background:#eef2ff;color:#3730a3">🏖 Fora hoje: ' + ausentes.map(function(e) { return escapeHtml(e.tec) + ' (' + escapeHtml(e.aus.tipo) + ')'; }).join(', ') + '</span>' : '') +
           (ociosos.length ? ' <span class="eq-alerta">⚠ Sem demanda para hoje: ' + ociosos.map(function(e) { return escapeHtml(e.tec) + (e.estado === 'atrasada' ? ' (só atrasadas)' : ''); }).join(', ') + '</span>' : '') + '</div>' +
           '<div class="eq-grid' + (painelVisao === 'eq' ? ' eq-grande' : '') + '">' + eq.slice().sort(function(a, b) {
@@ -5553,7 +5686,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var o = { sem: 0, livre: 1, atrasada: 1, ocupado: 2, terminou: 3, ausente: 4 };
             return o[a.estado] - o[b.estado] || a.tec.localeCompare(b.tec, 'pt-BR');
           }).map(function(e) {
-            return '<div class="eq-card" style="background:' + cor[e.estado] + ';"><b>' + escapeHtml(e.tec) + '</b><span>' + txt(e) + '</span>' + detalhe(e) + '</div>';
+            return '<div class="eq-card" style="background:' + cor[e.estado] + ';"><b>' + escapeHtml(e.tec) + '</b> <button type="button" class="no-print no-tv" data-action="wa-tec" data-tec="' + escapeHtml(e.tec) + '" title="Enviar a demanda de ' + escapeHtml(e.tec) + ' por WhatsApp" style="border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:6px;font-size:0.7rem;padding:0.1rem 0.4rem;cursor:pointer;float:right">📲</button><span>' + txt(e) + '</span>' + detalhe(e) + '</div>';
           }).join('') + '</div></div>';
       }
 
@@ -6399,6 +6532,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             renderClientesTab();
           } else if (tabKey === 'painel') {
             renderPainelTab();
+          } else if (tabKey === 'entregas') {
+            renderEntregasTab();
           } else if (tabKey === 'calendario') {
             renderCalendarioTab();
           } else if (tabKey === 'ranking') {
@@ -6513,6 +6648,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             document.getElementById('demand-data-cad').value = dem.dataCad;
             document.getElementById('demand-data-atend').value = dem.dataAtend;
             document.getElementById('demand-data-prev').value = dem.dataPrev || '';
+            if (document.getElementById('demand-entrega-obs')) document.getElementById('demand-entrega-obs').value = dem.entregaObs || '';
             document.getElementById('demand-status').value = dem.status;
             var selTec = document.getElementById('demand-tecnico');
             if (selTec) { garantirOpcaoTec(selTec, dem.tecnico); selTec.value = dem.tecnico || ''; }
@@ -6591,6 +6727,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if (action === 'dup-add') { var pd2 = pendenteDup, idD = target.getAttribute('data-id'); fecharModalDup(); pendenteDup = null; if (pd2) pd2.adicionar(idD); return; }
         if (action === 'aus-abrir') { abrirAusencia(target.getAttribute('data-t')); return; }
         if (action === 'aus-del') { delAusencia(target.getAttribute('data-id'), target.getAttribute('data-t')); return; }
+        if (action === 'wa-tec') { var tNome = target.getAttribute('data-tec'); carregarWA().then(function() { enviarWA(textoTecnico(tNome), WA.tecnicos[tNome]); }); return; }
+        if (action === 'wa-gestor') { carregarWA().then(function() { enviarWA(textoGestorDia(), WA.gestor); }); return; }
+        if (action === 'wa-entregas') { carregarWA().then(function() { enviarWA(textoEntregas(), WA.gestor); }); return; }
+        if (action === 'wa-cfg') { abrirWAConfig(); return; }
+        if (action === 'ent-filtro') { entFiltro = target.getAttribute('data-f') || 'todas'; renderEntregasTab(); return; }
         if (action === 'painel-visao') { painelVisao = target.getAttribute('data-v'); renderPainelTab(); return; }
         if (action === 'rk-periodo') {
           var de = document.getElementById('rk-de'), ate = document.getElementById('rk-ate'), hj = getTodayISO(), pp = target.getAttribute('data-p');
@@ -7149,6 +7290,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var dataAtend = document.getElementById('demand-data-atend').value;
               var dataPrev = document.getElementById('demand-data-prev').value;
               var status = document.getElementById('demand-status').value;
+              var entregaObs = (document.getElementById('demand-entrega-obs').value || '').trim();
 
               // Sem "técnico responsável": em demandas novas o valor interno é o 1º executor; ao editar, mantém o que já existe.
               (function() {
@@ -7165,18 +7307,24 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               })();
               if (tecnico === null) return;
 
+              if (!canal) canal = (document.getElementById('demand-canal').options[0] || {}).value || canal;
               if (!cliente || !canal || !solicitante || !tecnico || !tipo || !equipamento) {
                 if (!equipamento) {
                   alert('O campo "Equipamento" é obrigatório (*). Por favor, informe o equipamento da demanda.');
                   document.getElementById('demand-equipamento').focus();
                 } else {
-                  alert('Por favor, preencha todos os campos obrigatórios (*): Cliente, Canal, Solicitante, Técnico, Tipo de Atendimento e Equipamento.');
+                  alert('Por favor, preencha todos os campos obrigatórios (*): Cliente, Solicitante, Técnico, Tipo de Atendimento e Equipamento.');
                 }
                 return;
               }
 
               var chkRec = document.getElementById('demand-recorrente');
               var isRecorrente = !id && chkRec && chkRec.checked;
+              if (!isRecorrente && !dataPrev && !entregaObs && status === 'Em andamento') {
+                alert('Informe a Data Prevista de Entrega ao Cliente ou, se ainda não há data, escreva o motivo / situação da entrega (ex.: aguardando peça).');
+                document.getElementById(dataPrev ? 'demand-entrega-obs' : 'demand-data-prev').focus();
+                return;
+              }
               var chkUnico = document.getElementById('demand-unico');
               var isUnico = !id && !isRecorrente && chkUnico && chkUnico.checked;
               var execsUnico = [];
@@ -7224,6 +7372,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   dem.dataCad = dataCad;
                   if (!dem.usaServicos) dem.dataAtend = dataAtend; // demandas novas têm o dia a dia nos serviços
                   dem.dataPrev = dataPrev;
+                  dem.entregaObs = entregaObs;
                   dem.status = status;
                 }
                 saveData();
@@ -7314,9 +7463,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                     status: 'Em andamento',
                     recorrente: true,
                     recDia: diaNome,
-                    grupoRec: grupoRecAtual
+                    grupoRec: grupoRecAtual,
+                    usaServicos: true, servicoUnico: false
                   };
                   novasDemandas.push(novaDemRec);
+                  if (!appData.servicos) appData.servicos = [];
+                  appData.servicos.push({ id: novoUUID(), demandaId: novaDemRec.id, data: occPrevISO, tecnico: tecNome, descricao: obsTecnicas || (tipo + ' — ' + equipamento), status: 'Em andamento' });
                 }
                 });
 
@@ -7343,7 +7495,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   id: 'dem_' + Date.now(),
                   cliente: cliente, canal: canal, solicitante: solicitante, tecnico: tecnico, tipo: tipo,
                   equipamento: equipamento, obsTecnicas: obsTecnicas, obs: obsTecnicas,
-                  dataCad: dataCad, dataAtend: dataAtend, dataPrev: dataPrev, status: status,
+                  dataCad: dataCad, dataAtend: dataAtend, dataPrev: dataPrev, entregaObs: entregaObs, status: status,
                   usaServicos: true, servicoUnico: !!isUnico
                 };
                 appData.demandas.unshift(novaDem);
