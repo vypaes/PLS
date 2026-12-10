@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v140 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v141 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -16646,23 +16646,34 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
 /* Aviso de nova versão: quando uma versão nova é publicada, avisa quem está com o sistema aberto e reinicia sozinho. */
 (function(){
   if(!/^https?:$/.test(location.protocol))return;
-  var INT=window.PLS_UPD_INT||90000, CD=window.PLS_UPD_CD||10, base=null, cand=null, ativo=false;
+  var INT=window.PLS_UPD_INT||90000, CD=window.PLS_UPD_CD||10, base=null, cand=null, ativo=false, soneca=0, indoCheck=false;
   function head(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.ok?(r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length')):null;}).catch(function(){return null;});}
   // principal: arquivo de versão (pequeno, sempre buscado do servidor); reserva: cabeçalho da própria página
   function marca(){return fetch('/versao.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():null;}).then(function(t){t=t&&t.trim();return (t&&t.length<200&&t.charAt(0)==='{')?'v:'+t:head();}).catch(function(){return head();});}
   function avisar(){
-    if(ativo)return;ativo=true;var n=CD;
+    if(ativo||document.getElementById('pls-upd'))return;ativo=true;var n=CD;
     var w=document.createElement('div');w.id='pls-upd';
     w.setAttribute('style','position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.78);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif');
-    w.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px 22px;text-align:center;box-shadow:0 20px 60px #0008"><div style="font-size:44px">🔄</div><div style="font-size:20px;font-weight:800;color:#0f172a;margin:6px 0">Sistema atualizado</div><div style="color:#475569;font-size:15px;line-height:1.4">Uma nova versão acaba de ser publicada.<br><b>Salve o que estiver fazendo.</b><br>O sistema vai reiniciar em</div><div id="pls-upd-n" style="font-size:54px;font-weight:900;color:#dc2626;margin:6px 0">'+n+'</div><button id="pls-upd-b" type="button" style="background:#dc2626;color:#fff;border:0;border-radius:10px;padding:11px 22px;font-size:16px;font-weight:700;cursor:pointer">Atualizar agora</button></div>';
+    w.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px 22px;text-align:center;box-shadow:0 20px 60px #0008"><div style="font-size:44px">🔄</div><div style="font-size:20px;font-weight:800;color:#0f172a;margin:6px 0">Sistema atualizado</div><div style="color:#475569;font-size:15px;line-height:1.4">Uma nova versão acaba de ser publicada.<br><b>Salve o que estiver fazendo.</b><br>O sistema vai reiniciar em</div><div id="pls-upd-n" style="font-size:54px;font-weight:900;color:#dc2626;margin:6px 0">'+n+'</div><button id="pls-upd-b" type="button" style="background:#dc2626;color:#fff;border:0;border-radius:10px;padding:11px 22px;font-size:16px;font-weight:700;cursor:pointer">Atualizar agora</button><div style="margin-top:12px"><button id="pls-upd-s" type="button" style="background:none;border:0;color:#64748b;font-size:14px;cursor:pointer;text-decoration:underline">Agora não</button></div></div>';
     document.body.appendChild(w);
-    function ir(){try{location.reload();}catch(e){location.href=location.href;}}
+    var t=null, indo=false;
+    // força a versão nova: refaz o download da página ignorando o cache e só então recarrega
+    function ir(){
+      if(indo)return;indo=true;clearInterval(t);
+      var b=document.getElementById('pls-upd-b');if(b){b.textContent='Atualizando…';b.disabled=true;}
+      var s=document.getElementById('pls-upd-s');if(s)s.style.display='none';
+      var fim=function(){try{location.replace(location.pathname+'?_u='+Date.now()+location.hash);}catch(e){location.reload();}};
+      setTimeout(fim,3500);   // se o download travar, recarrega assim mesmo
+      try{fetch(location.pathname,{cache:'reload'}).then(fim,fim);}catch(e){fim();}
+    }
     document.getElementById('pls-upd-b').onclick=ir;
-    var t=setInterval(function(){n--;var e=document.getElementById('pls-upd-n');if(e)e.textContent=Math.max(n,0);if(n<=0){clearInterval(t);ir();}},1000);
+    document.getElementById('pls-upd-s').onclick=function(){clearInterval(t);if(w.parentNode)w.parentNode.removeChild(w);ativo=false;soneca=Date.now()+300000;};
+    t=setInterval(function(){n--;var e=document.getElementById('pls-upd-n');if(e)e.textContent=Math.max(n,0);if(n<=0){ir();}},1000);
   }
   function checar(){
-    if(ativo)return;
+    if(ativo||indoCheck||Date.now()<soneca)return;indoCheck=true;
     marca().then(function(m){
+      indoCheck=false;
       if(!m)return;
       if(!base){base=m;return;}
       if(m===base){cand=null;return;}
