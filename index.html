@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v143 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v144 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -5550,8 +5550,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           };
         });
       }
+      // atendimentos recorrentes e contratos (manutenção/locação) não têm equipamento a entregar: ficam fora das Entregas
+      function demSemEntrega(d) { return !!(d.recorrente || d.grupoRec || d.tipo === 'Contrato de Manutenção' || d.tipo === 'Contrato de Locação'); }
       function entregasAbertas() {
-        return appData.demandas.filter(function(d) { return d.status === 'Em andamento'; }).map(function(d) {
+        return appData.demandas.filter(function(d) { return d.status === 'Em andamento' && !demSemEntrega(d); }).map(function(d) {
           var pend = (appData.servicos || []).filter(function(x) { return x.demandaId === d.id && x.status === 'Em andamento'; }).length;
           return { d: d, diff: d.dataPrev ? getDiffDays(d.dataPrev) : null, pend: pend };
         }).sort(function(a, b) {
@@ -5609,27 +5611,80 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         });
         return h;
       }
-      var H2C = null;
-      function carregarH2C() {
-        if (window.html2canvas) return Promise.resolve(window.html2canvas);
-        if (H2C) return H2C;
-        H2C = new Promise(function(ok, no) {
-          var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-          sc.onload = function() { ok(window.html2canvas); }; sc.onerror = function() { H2C = null; no(new Error('não consegui carregar o gerador de imagem (internet)')); };
-          document.head.appendChild(sc);
-        });
-        return H2C;
-      }
-      // desenha o relatório (igual à tela) numa imagem PNG
+      // desenha o relatório numa imagem PNG (mesmo visual da tela), direto no canvas — não depende de biblioteca externa
       function relImagem(rel) {
-        return carregarH2C().then(function(h2c) {
-          var el = document.createElement('div');
-          el.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;padding:16px;background:#ffffff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a';
-          el.innerHTML = relHtml(rel); document.body.appendChild(el);
-          return h2c(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function(cv) {
-            el.remove();
-            return new Promise(function(ok, no) { cv.toBlob(function(b) { b ? ok(b) : no(new Error('falha ao gerar a imagem')); }, 'image/png'); });
-          }, function(e) { el.remove(); throw e; });
+        return new Promise(function(ok, no) {
+          try {
+            var SC = 2, W = 720, PAD = 18, FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,"Segoe UI Emoji","Apple Color Emoji",sans-serif';
+            var m = document.createElement('canvas').getContext('2d');
+            var F = function(px, bold) { return (bold ? '700 ' : '400 ') + px + 'px ' + FONT; };
+            // quebra um texto com trechos em *negrito* em linhas que cabem em maxW
+            function quebrar(txt, px, maxW) {
+              var partes = []; String(txt).split(/(\*[^*]+\*)/).forEach(function(t) { if (!t) return; var b = t.charAt(0) === '*' && t.charAt(t.length - 1) === '*' && t.length > 2; partes.push({ t: b ? t.slice(1, -1) : t, b: b }); });
+              var linhas = [[]], x = 0;
+              partes.forEach(function(pt) {
+                m.font = F(px, pt.b);
+                pt.t.split(/(\s+)/).forEach(function(w) {
+                  if (!w) return; var wd = m.measureText(w).width;
+                  if (x + wd > maxW && x > 0 && !/^\s+$/.test(w)) { linhas.push([]); x = 0; }
+                  if (x === 0 && /^\s+$/.test(w)) return;
+                  linhas[linhas.length - 1].push({ t: w, b: pt.b, x: x }); x += wd;
+                });
+              });
+              return linhas;
+            }
+            var LH = 21, TXT = 14, items = [], y = PAD;
+            // cabeçalho
+            var cab = { y: y, h: 70 }; y += cab.h + 14;
+            rel.grupos.forEach(function(g) {
+              var gi = { g: g, y: y, hh: 34, ls: [] }; var yy = gi.hh + 6;
+              if (g.linhas.length) {
+                g.linhas.forEach(function(l) {
+                  var tagW = 0; if (l.cor) { m.font = F(11, true); tagW = m.measureText(l.tag || '').width + 16; }
+                  var xt = 14 + (tagW ? tagW + 8 : 0), ln = quebrar(l.txt, TXT, W - 2 * PAD - 14 - xt - 4), h = Math.max(ln.length * LH, 22) + 12;
+                  gi.ls.push({ l: l, tagW: tagW, xt: xt, ln: ln, y: yy, h: h }); yy += h;
+                });
+              } else { yy += 26; }
+              gi.h = yy + 4; y += gi.h + 14; items.push(gi);
+            });
+            var H = y + PAD - 4;
+            var cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
+            var c = cv.getContext('2d'); c.scale(SC, SC); c.textBaseline = 'middle';
+            var rr = function(x, yy, w, h, r) { c.beginPath(); c.moveTo(x + r, yy); c.arcTo(x + w, yy, x + w, yy + h, r); c.arcTo(x + w, yy + h, x, yy + h, r); c.arcTo(x, yy + h, x, yy, r); c.arcTo(x, yy, x + w, yy, r); c.closePath(); };
+            c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+            // cabeçalho escuro
+            c.fillStyle = '#0f172a'; rr(PAD, cab.y, W - 2 * PAD, cab.h, 12); c.fill();
+            c.fillStyle = '#ffffff'; c.font = F(21, true); c.fillText(rel.emoji + ' ' + rel.titulo, PAD + 16, cab.y + 26);
+            c.fillStyle = '#cbd5e1'; c.font = F(13, false); c.fillText(rel.sub + (rel.resumo ? ' · ' + rel.resumo : ''), PAD + 16, cab.y + 52);
+            items.forEach(function(gi) {
+              var cor = COR_REL[gi.g.cor], x0 = PAD, w = W - 2 * PAD;
+              c.save(); rr(x0, gi.y, w, gi.h, 10); c.clip();
+              c.fillStyle = cor[2]; c.fillRect(x0, gi.y, w, gi.h);
+              c.fillStyle = cor[1]; c.fillRect(x0, gi.y, w, gi.hh);
+              c.restore();
+              c.lineWidth = 2; c.strokeStyle = cor[1]; rr(x0, gi.y, w, gi.h, 10); c.stroke();
+              c.fillStyle = '#ffffff'; c.font = F(16, true); c.fillText(cor[0] + ' ' + gi.g.titulo, x0 + 14, gi.y + gi.hh / 2 + 1);
+              if (gi.g.n !== undefined) {
+                var ns = String(gi.g.n); c.font = F(13, true); var nw = Math.max(24, c.measureText(ns).width + 14);
+                c.fillStyle = '#ffffff'; rr(x0 + w - 14 - nw, gi.y + 7, nw, 20, 10); c.fill();
+                c.fillStyle = cor[1]; c.textAlign = 'center'; c.fillText(ns, x0 + w - 14 - nw / 2, gi.y + 17.5); c.textAlign = 'left';
+              }
+              if (!gi.ls.length) { c.fillStyle = '#64748b'; c.font = F(13, false); c.fillText(gi.g.vazio || 'nenhum', x0 + 14, gi.y + gi.hh + 22); return; }
+              gi.ls.forEach(function(it, idx) {
+                var ty = gi.y + it.y, mid = ty + it.h / 2;
+                if (idx > 0) { c.save(); c.setLineDash([4, 3]); c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 + 14, ty); c.lineTo(x0 + w - 14, ty); c.stroke(); c.restore(); }
+                if (it.tagW) {
+                  var lc = COR_REL[it.l.cor], pc = ty + 6 + LH / 2; c.fillStyle = lc[1]; rr(x0 + 14, pc - 10, it.tagW, 20, 6); c.fill();
+                  c.fillStyle = '#ffffff'; c.font = F(11, true); c.textAlign = 'center'; c.fillText(it.l.tag || '', x0 + 14 + it.tagW / 2, pc + 1); c.textAlign = 'left';
+                }
+                it.ln.forEach(function(ln, li) {
+                  var ly = ty + 6 + LH / 2 + li * LH;
+                  ln.forEach(function(sg) { c.font = F(TXT, sg.b); c.fillStyle = '#0f172a'; c.fillText(sg.t, x0 + it.xt + sg.x, ly + 1); });
+                });
+              });
+            });
+            cv.toBlob(function(b) { b ? ok(b) : no(new Error('falha ao gerar a imagem')); }, 'image/png');
+          } catch (e) { no(e); }
         });
       }
       function abrirRelatorio(rel, fone, quem) {
@@ -7400,7 +7455,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
               var chkRec = document.getElementById('demand-recorrente');
               var isRecorrente = !id && chkRec && chkRec.checked;
-              if (!isRecorrente && !dataPrev && !entregaObs && status === 'Em andamento') {
+              if (!isRecorrente && !dataPrev && !entregaObs && status === 'Em andamento' && tipo !== 'Contrato de Manutenção' && tipo !== 'Contrato de Locação') {
                 alert('Informe a Data Prevista de Entrega ao Cliente ou, se ainda não há data, escreva o motivo / situação da entrega (ex.: aguardando peça).');
                 document.getElementById(dataPrev ? 'demand-entrega-obs' : 'demand-data-prev').focus();
                 return;
