@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v139 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v140 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -5584,48 +5584,79 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return '<tr><td><span style="background:' + c[0] + ';color:' + c[1] + ';font-weight:800;font-size:0.75rem;padding:0.2rem 0.55rem;border-radius:999px;white-space:nowrap">' + rotuloEntrega(x.diff) + '</span></td><td><b>' + escapeHtml(d.cliente) + '</b></td><td>' + escapeHtml(d.equipamento || '') + '</td><td>' + escapeHtml(d.tipo || '') + '</td><td>' + (d.dataPrev ? formatDateBR(d.dataPrev) + '<br><span style="font-size:0.72rem;color:#64748b">' + dSemana(d.dataPrev) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td>' + escapeHtml(d.entregaObs || '') + '</td><td>' + (x.pend ? x.pend + ' (' + escapeHtml(tecsExec(d)) + ')' : '—') + '</td><td><button type="button" class="btn-pls-secondary" data-action="edit-demand" data-id="' + d.id + '" style="font-size:0.75rem;padding:0.25rem 0.5rem">✏ Data / motivo</button></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada neste filtro.</div>');
       }
-      function textoEntregas() {
-        var h = getTodayISO(), l = entregasAbertas();
-        var lin = function(x) {
-          var d = x.d;
-          return '• *' + d.cliente + '* — ' + (d.equipamento || '') + (d.dataPrev ? ' · ' + dCurta(d.dataPrev) + ' (' + rotuloEntrega(x.diff).toLowerCase() + ')' : (d.entregaObs ? ' · motivo: ' + d.entregaObs : ''));
-        };
-        var blocos = [['🔴 *ATRASADAS*', l.filter(function(x) { return x.diff !== null && x.diff < 0; })], ['🟠 *ENTREGA HOJE*', l.filter(function(x) { return x.diff === 0; })],
-          ['🟡 *PRÓXIMOS 7 DIAS*', l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; })], ['⚪ *SEM DATA DEFINIDA*', l.filter(function(x) { return x.diff === null; })]];
-        var depois = l.filter(function(x) { return x.diff !== null && x.diff > 7; }).length;
-        var t = '📦 *ENTREGAS DE EQUIPAMENTOS — PLS*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\nEm andamento no pátio: ' + l.length + '\n';
-        blocos.forEach(function(b) { if (b[1].length) t += '\n' + b[0] + ' (' + b[1].length + ')\n' + b[1].map(lin).join('\n') + '\n'; });
-        if (depois) t += '\n🟢 Mais adiante (acima de 7 dias): ' + depois + '\n';
-        if (!l.length) t += '\nNenhum equipamento em andamento.';
+      // ---- Relatórios: um único modelo gera a tela colorida e o texto do WhatsApp ----
+      var COR_REL = { atraso: ['🔴', '#b91c1c', '#fee2e2'], hoje: ['🟠', '#c2410c', '#ffedd5'], prox: ['🟡', '#a16207', '#fef9c3'], semdata: ['⚪', '#475569', '#e2e8f0'], ok: ['🟢', '#15803d', '#dcfce7'], tec: ['🔧', '#1d4ed8', '#dbeafe'] };
+      function relTexto(rel) {
+        var t = rel.emoji + ' *' + rel.titulo + '*\n' + rel.sub + '\n' + (rel.resumo ? rel.resumo + '\n' : '');
+        rel.grupos.forEach(function(g) {
+          t += '\n' + COR_REL[g.cor][0] + ' *' + g.titulo + '*' + (g.n !== undefined ? ' (' + g.n + ')' : '') + '\n';
+          t += g.linhas.length ? g.linhas.map(function(l) { return (l.cor ? COR_REL[l.cor][0] : '▪️') + ' ' + l.txt; }).join('\n') + '\n' : '_' + (g.vazio || 'nenhum') + '_\n';
+        });
         return t;
+      }
+      function relHtml(rel) {
+        var h = '<div style="background:#0f172a;color:#fff;border-radius:10px;padding:0.8rem 1rem;margin-bottom:0.8rem"><div style="font-size:1.05rem;font-weight:800">' + rel.emoji + ' ' + escapeHtml(rel.titulo) + '</div><div style="font-size:0.8rem;opacity:.85">' + escapeHtml(rel.sub) + (rel.resumo ? ' · ' + escapeHtml(rel.resumo) : '') + '</div></div>';
+        rel.grupos.forEach(function(g) {
+          var c = COR_REL[g.cor];
+          h += '<div style="border:2px solid ' + c[1] + ';border-radius:10px;margin-bottom:0.7rem;overflow:hidden"><div style="background:' + c[1] + ';color:#fff;font-weight:800;padding:0.35rem 0.7rem;display:flex;justify-content:space-between"><span>' + c[0] + ' ' + escapeHtml(g.titulo) + '</span>' + (g.n !== undefined ? '<span style="background:#fff;color:' + c[1] + ';border-radius:999px;padding:0 0.55rem">' + g.n + '</span>' : '') + '</div><div style="background:' + c[2] + ';padding:0.4rem 0.7rem">';
+          h += g.linhas.length ? g.linhas.map(function(l) {
+            var lc = l.cor ? COR_REL[l.cor] : null;
+            return '<div style="padding:0.3rem 0;border-bottom:1px dashed rgba(0,0,0,.12);font-size:0.86rem">' + (lc ? '<span style="background:' + lc[1] + ';color:#fff;border-radius:6px;font-size:0.68rem;font-weight:800;padding:0.05rem 0.4rem;margin-right:0.35rem">' + escapeHtml(l.tag || '') + '</span>' : '') + escapeHtml(l.txt).replace(/\*([^*]+)\*/g, '<b>$1</b>') + '</div>';
+          }).join('') : '<div style="color:#64748b;font-size:0.82rem;padding:0.3rem 0">' + escapeHtml(g.vazio || 'nenhum') + '</div>';
+          h += '</div></div>';
+        });
+        return h;
+      }
+      function abrirRelatorio(rel, fone, quem) {
+        var txt = relTexto(rel);
+        var ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:1rem';
+        ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column"><div style="padding:1rem;overflow:auto;flex:1">' + relHtml(rel) + '</div><div style="padding:0.7rem 1rem;border-top:1px solid #e2e8f0;display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end;align-items:center"><span style="flex:1;font-size:0.75rem;color:#64748b">' + (fone ? '📞 Enviar para ' + escapeHtml(quem || '') + ' (' + escapeHtml(fone) + ')' : 'O WhatsApp vai pedir para você escolher o contato.') + '</span><button type="button" class="btn-pls-secondary" id="rel-fechar">Fechar</button><button type="button" class="btn-pls-secondary" id="rel-copiar">📋 Copiar texto</button><button type="button" class="btn-pls-primary" id="rel-enviar" style="background:#16a34a;border-color:#16a34a">📲 Enviar pelo WhatsApp</button></div></div>';
+        document.body.appendChild(ov);
+        ov.querySelector('#rel-fechar').onclick = function() { ov.remove(); };
+        ov.addEventListener('click', function(e) { if (e.target === ov) ov.remove(); });
+        ov.querySelector('#rel-enviar').onclick = function() { enviarWA(txt, fone); };
+        ov.querySelector('#rel-copiar').onclick = function() {
+          var ok = function() { showToast('Texto copiado ✔'); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function() { alert(txt); }); else alert(txt);
+        };
+      }
+      function relEntregas() {
+        var h = getTodayISO(), l = entregasAbertas();
+        var lin = function(cor, tag) { return function(x) { var d = x.d; return { cor: cor, tag: tag(x), txt: '*' + d.cliente + '* — ' + (d.equipamento || '') + (d.dataPrev ? ' · ' + dCurta(d.dataPrev) + ' (' + rotuloEntrega(x.diff).toLowerCase() + ')' : '') + (!d.dataPrev ? ' · motivo: ' + (d.entregaObs || 'não informado') : (d.entregaObs ? ' · ' + d.entregaObs : '')) }; }; };
+        var atr = l.filter(function(x) { return x.diff !== null && x.diff < 0; }), hj = l.filter(function(x) { return x.diff === 0; }),
+          prox = l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; }), sem = l.filter(function(x) { return x.diff === null; });
+        var depois = l.filter(function(x) { return x.diff !== null && x.diff > 7; }).length;
+        return { emoji: '📦', titulo: 'ENTREGAS DE EQUIPAMENTOS — PLS', sub: dSemana(h) + ', ' + formatDateBR(h), resumo: l.length + ' em andamento no pátio' + (depois ? ' · ' + depois + ' com entrega acima de 7 dias' : ''), grupos: [
+          { cor: 'atraso', titulo: 'ATRASADAS', n: atr.length, linhas: atr.map(lin('atraso', function(x) { return (-x.diff) + 'd atraso'; })), vazio: 'Nenhuma atrasada' },
+          { cor: 'hoje', titulo: 'ENTREGA HOJE', n: hj.length, linhas: hj.map(lin('hoje', function() { return 'HOJE'; })), vazio: 'Nenhuma para hoje' },
+          { cor: 'prox', titulo: 'PRÓXIMOS 7 DIAS', n: prox.length, linhas: prox.map(lin('prox', function(x) { return 'falta ' + x.diff + 'd'; })), vazio: 'Nenhuma nos próximos 7 dias' },
+          { cor: 'semdata', titulo: 'NÃO DEFINIDAS (sem data de entrega)', n: sem.length, linhas: sem.map(lin('semdata', function() { return 'SEM DATA'; })), vazio: 'Todas têm data definida' }] };
       }
       function itensDoTecnico(tec) {
         return itensAgenda().filter(function(i) { return i.tec === tec && i.srv && !i.done; }).sort(function(a, b) { return a.data.localeCompare(b.data) || String(a.cliente).localeCompare(String(b.cliente), 'pt-BR'); });
       }
-      function linhasTec(its) {
-        return its.map(function(i) { return '• *' + i.cliente + '*' + (i.equip ? ' (' + i.equip + ')' : '') + ' — ' + String(i.tarefa || '').slice(0, 90); });
+      function linTec(i, cor, tag, comData) {
+        return { cor: cor, tag: tag, txt: (comData ? dCurta(i.data) + ' — ' : '') + '*' + i.cliente + '*' + (i.equip ? ' (' + i.equip + ')' : '') + ' — ' + String(i.tarefa || '').slice(0, 90) };
       }
-      function textoTecnico(tec) {
+      function relTecnico(tec) {
         var h = getTodayISO(), its = itensDoTecnico(tec);
         var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { return getDiffDays(i.data) > 0; });
-        var t = '🔧 *DEMANDAS DE ' + tec.toUpperCase() + '*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\n';
-        t += '\n*Hoje* (' + hj.length + ')\n' + (hj.length ? linhasTec(hj).join('\n') : '_nenhuma demanda para hoje_') + '\n';
-        if (atr.length) t += '\n⚠ *Atrasadas* (' + atr.length + ')\n' + atr.map(function(i) { return '• *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 90) + ' (' + dCurta(i.data) + ')'; }).join('\n') + '\n';
-        if (prox.length) t += '\n📅 *Próximas*\n' + prox.slice(0, 12).map(function(i) { return '• ' + dCurta(i.data) + ' (' + dSemana(i.data).split('-')[0] + ') — *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 80); }).join('\n') + '\n';
-        return t;
+        return { emoji: '🔧', titulo: 'DEMANDAS DE ' + tec.toUpperCase(), sub: dSemana(h) + ', ' + formatDateBR(h), grupos: [
+          { cor: 'hoje', titulo: 'HOJE', n: hj.length, linhas: hj.map(function(i) { return linTec(i, 'hoje', 'HOJE', false); }), vazio: 'Nenhuma demanda para hoje' },
+          { cor: 'atraso', titulo: 'ATRASADAS', n: atr.length, linhas: atr.map(function(i) { return linTec(i, 'atraso', 'ATRASADA', true); }), vazio: 'Nenhuma atrasada' },
+          { cor: 'prox', titulo: 'PRÓXIMAS', n: prox.length, linhas: prox.slice(0, 12).map(function(i) { return linTec(i, 'prox', 'PRÓXIMA', true); }), vazio: 'Nada agendado' }] };
       }
-      function textoGestorDia() {
-        var h = getTodayISO();
-        var t = '👷 *DEMANDAS DO DIA — PLS*\n' + dSemana(h) + ', ' + formatDateBR(h) + '\n';
+      function relGestor() {
+        var h = getTodayISO(), grupos = [];
         (appData.tecnicos || []).filter(function(x) { return !/externo/i.test(x); }).slice().sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); }).forEach(function(tec) {
-          var its = itensDoTecnico(tec), aus = ausHoje(tec);
-          var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { return getDiffDays(i.data) > 0; });
-          t += '\n━━━━━━━━━━\n*' + tec + '*' + (aus ? ' — 🏖 ' + aus.tipo : '') + '\n';
-          t += hj.length ? '*Hoje:*\n' + linhasTec(hj).join('\n') + '\n' : '_Sem demanda para hoje_\n';
-          if (atr.length) t += '⚠ *Atrasadas:*\n' + atr.map(function(i) { return '• *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 70) + ' (' + dCurta(i.data) + ')'; }).join('\n') + '\n';
-          if (prox.length) t += '*Próximas:*\n' + prox.slice(0, 4).map(function(i) { return '• ' + dCurta(i.data) + ' — *' + i.cliente + '* — ' + String(i.tarefa || '').slice(0, 60); }).join('\n') + '\n';
+          var its = itensDoTecnico(tec), aus = ausHoje(tec), linhas = [];
+          its.filter(function(i) { return getDiffDays(i.data) === 0; }).forEach(function(i) { linhas.push(linTec(i, 'hoje', 'HOJE', false)); });
+          its.filter(function(i) { return getDiffDays(i.data) < 0; }).forEach(function(i) { linhas.push(linTec(i, 'atraso', 'ATRASADA', true)); });
+          its.filter(function(i) { return getDiffDays(i.data) > 0; }).slice(0, 4).forEach(function(i) { linhas.push(linTec(i, 'prox', 'PRÓXIMA', true)); });
+          grupos.push({ cor: 'tec', titulo: tec + (aus ? ' — 🏖 ' + aus.tipo : ''), linhas: linhas, vazio: 'Sem demanda lançada' });
         });
-        return t;
+        return { emoji: '👷', titulo: 'DEMANDAS DO DIA — PLS', sub: dSemana(h) + ', ' + formatDateBR(h), grupos: grupos };
       }
 
       // Situação de cada técnico hoje: ocupado, livre ou sem demanda nenhuma.
@@ -6727,9 +6758,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if (action === 'dup-add') { var pd2 = pendenteDup, idD = target.getAttribute('data-id'); fecharModalDup(); pendenteDup = null; if (pd2) pd2.adicionar(idD); return; }
         if (action === 'aus-abrir') { abrirAusencia(target.getAttribute('data-t')); return; }
         if (action === 'aus-del') { delAusencia(target.getAttribute('data-id'), target.getAttribute('data-t')); return; }
-        if (action === 'wa-tec') { var tNome = target.getAttribute('data-tec'); carregarWA().then(function() { enviarWA(textoTecnico(tNome), WA.tecnicos[tNome]); }); return; }
-        if (action === 'wa-gestor') { carregarWA().then(function() { enviarWA(textoGestorDia(), WA.gestor); }); return; }
-        if (action === 'wa-entregas') { carregarWA().then(function() { enviarWA(textoEntregas(), WA.gestor); }); return; }
+        if (action === 'wa-tec') { var tNome = target.getAttribute('data-tec'); carregarWA().then(function() { abrirRelatorio(relTecnico(tNome), WA.tecnicos[tNome], tNome); }); return; }
+        if (action === 'wa-gestor') { carregarWA().then(function() { abrirRelatorio(relGestor(), WA.gestor, 'o gestor'); }); return; }
+        if (action === 'wa-entregas') { carregarWA().then(function() { abrirRelatorio(relEntregas(), WA.gestor, 'o gestor'); }); return; }
         if (action === 'wa-cfg') { abrirWAConfig(); return; }
         if (action === 'ent-filtro') { entFiltro = target.getAttribute('data-f') || 'todas'; renderEntregasTab(); return; }
         if (action === 'painel-visao') { painelVisao = target.getAttribute('data-v'); renderPainelTab(); return; }
