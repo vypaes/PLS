@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v141 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v142 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -2800,6 +2800,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               <span>💾 Salvar Demanda</span>
             </button>
             <button type="button" class="btn-pls-secondary" data-action="clear-demand-form">Cancelar</button>
+            <button type="button" class="btn-pls-secondary" id="btn-srv-edit" data-action="open-servicos" data-id="" style="display:none; border-color:#ea580c; color:#c2410c; font-weight:700;">🔧 Serviços desta demanda</button>
           </div>
         </form>
       </div>
@@ -4899,6 +4900,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if ($('unico-opcoes')) $('unico-opcoes').style.display = 'block';
         if ($('grp-data-atend')) $('grp-data-atend').style.display = comServico ? '' : 'none';
         if ($('grp-status')) $('grp-status').style.display = editando ? '' : 'none';
+        if ($('btn-srv-edit')) { $('btn-srv-edit').style.display = editando ? '' : 'none'; $('btn-srv-edit').setAttribute('data-id', editando ? id : ''); }
         if ($('demand-recorrente-wrap')) $('demand-recorrente-wrap').style.display = editando ? 'none' : 'block';
         if ($('tec-hint')) $('tec-hint').style.display = 'none';
         // O campo "Técnico" só aparece onde ele É o executor: demandas antigas e lançamentos semanais.
