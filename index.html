@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v150 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v151 — 11/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -5782,19 +5782,19 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       }
       function relTecnico(tec) {
         var h = getTodayISO(), its = itensDoTecnico(tec);
-        var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { return getDiffDays(i.data) > 0; });
+        var atr = its.filter(function(i) { return getDiffDays(i.data) < 0; }), hj = its.filter(function(i) { return getDiffDays(i.data) === 0; }), prox = its.filter(function(i) { var d = getDiffDays(i.data); return d > 0 && d <= 2; });
         return { emoji: '🔧', titulo: 'DEMANDAS DE ' + tec.toUpperCase(), sub: dSemana(h) + ', ' + formatDateBR(h), grupos: [
-          { cor: 'hoje', titulo: 'HOJE', n: hj.length, linhas: hj.map(function(i) { return linTec(i, 'hoje', 'HOJE', false); }), vazio: 'Nenhuma demanda para hoje' },
           { cor: 'atraso', titulo: 'ATRASADAS', n: atr.length, linhas: atr.map(function(i) { return linTec(i, 'atraso', 'ATRASADA', true); }), vazio: 'Nenhuma atrasada' },
-          { cor: 'prox', titulo: 'PRÓXIMAS', n: prox.length, linhas: prox.slice(0, 12).map(function(i) { return linTec(i, 'prox', 'PRÓXIMA', true); }), vazio: 'Nada agendado' }] };
+          { cor: 'hoje', titulo: 'HOJE', n: hj.length, linhas: hj.map(function(i) { return linTec(i, 'hoje', 'HOJE', false); }), vazio: 'Nenhuma demanda para hoje' },
+          { cor: 'prox', titulo: 'PRÓXIMAS (2 DIAS)', n: prox.length, linhas: prox.map(function(i) { return linTec(i, 'prox', 'PRÓXIMA', true); }), vazio: 'Nada agendado nos próximos 2 dias' }] };
       }
       function relGestor() {
         var h = getTodayISO(), grupos = [];
         (appData.tecnicos || []).filter(function(x) { return !/externo/i.test(x); }).slice().sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); }).forEach(function(tec) {
           var its = itensDoTecnico(tec), aus = ausHoje(tec), linhas = [];
-          its.filter(function(i) { return getDiffDays(i.data) === 0; }).forEach(function(i) { linhas.push(linTec(i, 'hoje', 'HOJE', false)); });
           its.filter(function(i) { return getDiffDays(i.data) < 0; }).forEach(function(i) { linhas.push(linTec(i, 'atraso', 'ATRASADA', true)); });
-          its.filter(function(i) { return getDiffDays(i.data) > 0; }).slice(0, 4).forEach(function(i) { linhas.push(linTec(i, 'prox', 'PRÓXIMA', true)); });
+          its.filter(function(i) { return getDiffDays(i.data) === 0; }).forEach(function(i) { linhas.push(linTec(i, 'hoje', 'HOJE', false)); });
+          its.filter(function(i) { var d = getDiffDays(i.data); return d > 0 && d <= 2; }).forEach(function(i) { linhas.push(linTec(i, 'prox', 'PRÓXIMA', true)); });
           grupos.push({ cor: 'tec', titulo: tec + (aus ? ' — 🏖 ' + aus.tipo : ''), linhas: linhas, vazio: 'Sem demanda lançada' });
         });
         return { emoji: '👷', titulo: 'DEMANDAS DO DIA — PLS', sub: dSemana(h) + ', ' + formatDateBR(h), grupos: grupos };
