@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v144 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v145 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -5511,6 +5511,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       }
 
 
+      // aviso explicando que este é o último serviço da demanda; a demanda só conclui se a pessoa confirmar
+      function perguntarUltimoServico(dem, total, cb) {
+        var ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:1rem';
+        ov.innerHTML = '<div style="background:#fff;border-radius:14px;max-width:440px;width:100%;padding:1.3rem;box-shadow:0 10px 40px rgba(0,0,0,.35)">' +
+          '<div style="font-size:2rem;text-align:center">✅</div>' +
+          '<h3 style="margin:.3rem 0 .6rem;text-align:center;font-size:1.1rem">Este é o último serviço desta demanda</h3>' +
+          '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:.6rem .8rem;font-size:.88rem;line-height:1.45"><b>' + escapeHtml(dem.cliente) + '</b>' + (dem.equipamento ? ' — ' + escapeHtml(dem.equipamento) : '') + '<br>Serviços concluídos: <b>' + total + ' de ' + total + '</b>. Não sobrou nenhum serviço em aberto.</div>' +
+          '<p style="font-size:.9rem;margin:.8rem 0 .2rem"><b>Deseja concluir a demanda também?</b></p>' +
+          '<div style="font-size:.8rem;color:#475569;line-height:1.45"><b>Sim:</b> a demanda vai para <i>Concluída</i> e sai do painel.<br><b>Não:</b> o serviço fica concluído, mas a demanda continua <i>Em andamento</i> — use isso se ainda vai lançar mais serviços.</div>' +
+          '<div style="display:flex;gap:.5rem;margin-top:1rem;flex-wrap:wrap"><button type="button" id="ult-nao" class="btn-pls-secondary" style="flex:1">Não, manter em andamento</button><button type="button" id="ult-sim" class="btn-pls-primary" style="flex:1;background:#16a34a;border-color:#16a34a">Sim, concluir a demanda</button></div></div>';
+        document.body.appendChild(ov);
+        var fim = function(v) { ov.remove(); cb(v); };
+        ov.querySelector('#ult-sim').onclick = function() { fim(true); };
+        ov.querySelector('#ult-nao').onclick = function() { fim(false); };
+      }
       // ===== ENTREGAS DE EQUIPAMENTOS AO CLIENTE + RELATÓRIOS PARA WHATSAPP =====
       var entFiltro = 'todas';
       var WA = { gestor: '', tecnicos: {}, ok: false };
@@ -7019,27 +7035,31 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             svT.status = svT.status === 'Concluída' ? 'Em andamento' : 'Concluída';
             svT.atualizadoEm = new Date().toISOString();
             var demT = appData.demandas.find(function(d) { return d.id === svT.demandaId; });
-            if (demT && demT.servicoUnico) {
-              var todosOk = appData.servicos.filter(function(x) { return x.demandaId === demT.id; })
-                .every(function(x) { return x.status === 'Concluída'; });
-              if (todosOk && demT.status === 'Em andamento') demT.status = 'Concluída';
-              else if (!todosOk && demT.status === 'Concluída') demT.status = 'Em andamento';
-            } else if (demT) {
+            var finalizar = function() {
+              saveData();
+              renderServicosModal();
+              atualizarTelasDeServicos();
+            };
+            if (demT) {
               var restamS = appData.servicos.some(function(x) { return x.demandaId === demT.id && x.status !== 'Concluída' && x.status !== 'Cancelado'; });
               if (svT.status === 'Concluída' && !restamS && demT.status === 'Em andamento') {
-                // último serviço concluído: pergunta se baixa a demanda ou se vai lançar mais serviço
-                if (confirm('Último serviço concluído — ' + demT.cliente + '.\n\nNão há mais serviços a executar nesta demanda.\n\nOK = dar baixa e marcar a demanda como CONCLUÍDA.\nCancelar = manter em andamento (para lançar mais serviços).')) {
-                  demT.status = 'Concluída';
-                  showToast('Demanda concluída. Todos os serviços foram feitos.');
-                }
+                // último serviço: nunca conclui sozinho — explica e pergunta
+                var totS = appData.servicos.filter(function(x) { return x.demandaId === demT.id && x.status !== 'Cancelado'; }).length;
+                perguntarUltimoServico(demT, totS, function(concluir) {
+                  if (concluir) { demT.status = 'Concluída'; showToast('Demanda concluída. Todos os serviços foram feitos.'); }
+                  else { showToast('Serviço concluído. A demanda continua em andamento.'); }
+                  finalizar();
+                });
+                return;
               } else if (svT.status !== 'Concluída' && demT.status === 'Concluída') {
                 demT.status = 'Em andamento';   // reabriu um serviço: a demanda volta a estar em andamento
+                showToast('Serviço reaberto. A demanda voltou para “Em andamento”.');
+                finalizar();
+                return;
               }
             }
-            saveData();
-            renderServicosModal();
-            atualizarTelasDeServicos();
-            if (!(demT && demT.status === 'Concluída' && svT.status === 'Concluída' && !demT.servicoUnico)) showToast(svT.status === 'Concluída' ? 'Serviço concluído.' : 'Serviço reaberto.');
+            finalizar();
+            showToast(svT.status === 'Concluída' ? 'Serviço concluído.' : 'Serviço reaberto.');
           }
           return;
         }
