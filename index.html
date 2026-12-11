@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v151 — 11/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v152 — 11/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3865,7 +3865,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           dataCad: r.data_cad || '', dataAtend: r.data_atend || '', dataPrev: r.data_prev || '',
           status: r.status, recorrente: !!r.recorrente, recDia: r.rec_dia || '',
           grupoRec: r.grupo_recorrencia || null, entregaObs: r.entrega_obs || '',
-          usaServicos: !!r.usa_servicos, servicoUnico: !!r.servico_unico
+          usaServicos: !!r.usa_servicos, servicoUnico: !!r.servico_unico, atualizadoEm: r.updated_at || ''
         };
       }
 
@@ -5324,8 +5324,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             if (!sv.data) return;
             var d = demPorId[sv.demandaId];
             if (!d || d.status === 'Cancelado' || sv.status === 'Cancelado') return;
+            // Só aparece como concluído o que foi concluído HOJE. Serviço em aberto de demanda já concluída não aparece (nem como feito).
             if (sv.status === 'Concluída' || d.status === 'Concluída') {
-              if (sv.data === hojeISO || diaLocal(sv.atualizadoEm) === hojeISO) {
+              if (sv.status === 'Concluída' && diaLocal(sv.atualizadoEm) === hojeISO) {
                 todayDemandas.push({ kind: 'srv', dem: d, srv: sv, tec: tecDe(sv.tecnico), done: true });
                 comCartaoHoje[d.id] = true;
               }
@@ -5340,7 +5341,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
           // C) Demandas concluídas com entrega prevista para hoje também ficam verdes (se ainda não aparecem pelos serviços)
           appData.demandas.forEach(function(d) {
-            if (d.status === 'Concluída' && d.dataPrev === hojeISO && !comCartaoHoje[d.id]) {
+            if (d.status === 'Concluída' && diaLocal(d.atualizadoEm) === hojeISO && !(servicosPorDem[d.id] && servicosPorDem[d.id].length) && !comCartaoHoje[d.id]) {
               todayDemandas.push({ kind: 'dem', dem: d, tec: tecDe(tecDem(d)), done: true });
             }
           });
@@ -7073,7 +7074,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 // último serviço: nunca conclui sozinho — explica e pergunta
                 var totS = appData.servicos.filter(function(x) { return x.demandaId === demT.id && x.status !== 'Cancelado'; }).length;
                 perguntarUltimoServico(demT, totS, function(concluir) {
-                  if (concluir) { demT.status = 'Concluída'; showToast('Demanda concluída. Todos os serviços foram feitos.'); }
+                  if (concluir) { demT.status = 'Concluída'; demT.atualizadoEm = new Date().toISOString(); showToast('Demanda concluída. Todos os serviços foram feitos.'); }
                   else { showToast('Serviço concluído. A demanda continua em andamento.'); }
                   finalizar();
                 });
@@ -7105,7 +7106,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var restD = appData.servicos.filter(function(x) { return x.demandaId === demD.id && x.status !== 'Cancelado'; });
               if (restD.length && !restD.some(function(x) { return x.status !== 'Concluída'; })) {
                 perguntarUltimoServico(demD, restD.length, function(concluir) {
-                  if (concluir) { demD.status = 'Concluída'; showToast('Demanda concluída. Todos os serviços foram feitos.'); }
+                  if (concluir) { demD.status = 'Concluída'; demD.atualizadoEm = new Date().toISOString(); showToast('Demanda concluída. Todos os serviços foram feitos.'); }
                   else { showToast('A demanda continua em andamento.'); }
                   saveData(); renderServicosModal(); atualizarTelasDeServicos();
                 }, true);
@@ -7560,6 +7561,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   if (!dem.usaServicos) dem.dataAtend = dataAtend; // demandas novas têm o dia a dia nos serviços
                   dem.dataPrev = dataPrev;
                   dem.entregaObs = entregaObs;
+                  if (dem.status !== status) dem.atualizadoEm = new Date().toISOString();
                   dem.status = status;
                 }
                 saveData();
