@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v152 — 11/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v153 — 11/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8672,12 +8672,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return '<button type="button" class="btn-pls-secondary" data-sx="lo-gc" data-id="' + o.it.id + '" data-x="' + o.X + '" title="Cria a venda desta fatura no GestãoClick">→ GestãoClick</button>' +
             (f && f.gc_resp && String(f.gc_resp).indexOf('erro') === 0 ? '<br><span class="sx-muted" style="color:var(--pls-red)" title="' + esc(f.gc_resp) + '">última tentativa falhou</span>' : '');
         }
+        // mensagem real da função: o supabase-js só devolve "non-2xx" e esconde o corpo da resposta
+        function msgFn(r) {
+          var p = (r.error && r.error.context && typeof r.error.context.json === 'function') ? r.error.context.json().catch(function() { return null; }) : Promise.resolve(null);
+          return p.then(function(c) {
+            var m = (r.data && r.data.erro) || (c && c.erro) || (r.error && r.error.message) || 'Falha';
+            var x = /"mensagem":"((?:[^"\\]|\\.)*)"/.exec(m);
+            if (x) { try { m = 'O GestãoClick recusou: ' + JSON.parse('"' + x[1] + '"'); } catch (e) { /* mantém */ } }
+            return m;
+          });
+        }
         function enviarGC(id, X, btn) {
           var txt0 = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = '⏳ Montando…'; }
           sb.functions.invoke('gc-fatura', { body: { acao: 'montar', item_id: id, competencia: X } }).then(function(r) {
             if (btn) { btn.disabled = false; btn.textContent = txt0; }
             var d = r.data || {};
-            if (r.error || d.erro) { showToast('❌ ' + (d.erro || (r.error && r.error.message) || 'Falha'), 7000); return; }
+            if (r.error || d.erro) { return msgFn(r).then(function(t) { showToast('❌ ' + t, 8000); }); }
             var m = d.resumo;
             abrirModal('Enviar ao GestãoClick — ' + m.cliente, '<div class="sx-dica">Vai ser criada uma <b>venda</b> no GestãoClick (situação Concluída) com este conteúdo:</div>' +
               '<table class="table-pls"><tbody>' +
@@ -8690,7 +8700,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div class="sx-muted" style="margin-top:0.5rem;font-size:0.8rem">Depois é só faturar/enviar ao cliente no GestãoClick e marcar “Enviada” aqui.</div>', 'Enviar ao GestãoClick', function() {
                 return sb.functions.invoke('gc-fatura', { body: { acao: 'enviar', item_id: id, competencia: X } }).then(function(r2) {
                   var d2 = r2.data || {};
-                  if (r2.error || d2.erro) throw new Error(d2.erro || (r2.error && r2.error.message) || 'Falha ao enviar');
+                  if (r2.error || d2.erro) return msgFn(r2).then(function(t) { throw new Error(t); });
                   return carregarLoc().then(function() { renderLoc(); showToast('✔ Venda ' + (d2.codigo || d2.id) + ' criada no GestãoClick'); });
                 });
               });
