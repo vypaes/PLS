@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v149 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v150 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -4310,6 +4310,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           // Clientes no Formulário de Demanda
           var selCli = document.getElementById('demand-cliente');
           if (selCli) {
+            var cliAtual = selCli.value;   // a lista é refeita; mantém o cliente já escolhido (ex.: ao abrir a edição vindo da aba Entregas)
             selCli.innerHTML = '<option value="">-- Selecione o Cliente --</option>';
             appData.clientes.forEach(function(c) {
               var opt = document.createElement('option');
@@ -4317,6 +4318,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               opt.textContent = c.nome + (c.razao_social && c.razao_social !== c.nome ? ' — ' + c.razao_social : '');
               selCli.appendChild(opt);
             });
+            if (cliAtual) {
+              if (!appData.clientes.some(function(c) { return c.nome === cliAtual; })) {
+                var opF = document.createElement('option'); opF.value = cliAtual; opF.textContent = cliAtual + ' (fora do cadastro)'; selCli.appendChild(opF);
+              }
+              selCli.value = cliAtual;
+            }
           }
 
           // Datalist de Clientes no Filtro da Aba Lançamento (Busca digitável e autocomplete)
@@ -6804,7 +6811,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (dem) {
             document.body.classList.add('editando-demanda');
             document.getElementById('demand-id').value = dem.id;
-            document.getElementById('demand-cliente').value = dem.cliente;
+            // cliente que não está (mais) no cadastro de clientes: mantém o nome na lista para não perdê-lo ao salvar
+            (function(selC, nomeC) {
+              if (selC && nomeC && !Array.prototype.some.call(selC.options, function(o) { return o.value === nomeC; })) {
+                var opC = document.createElement('option'); opC.value = nomeC; opC.textContent = nomeC + ' (fora do cadastro)'; selC.appendChild(opC);
+              }
+              if (selC) selC.value = nomeC;
+            })(document.getElementById('demand-cliente'), dem.cliente);
             document.getElementById('demand-canal').value = dem.canal;
             document.getElementById('demand-solicitante').value = dem.solicitante;
             document.getElementById('demand-tipo').value = dem.tipo;
