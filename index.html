@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v147 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v148 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -2738,7 +2738,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             <!-- QUEM VAI EXECUTAR (obrigatório em toda demanda nova) -->
             <div class="form-group full-width" id="demand-unico-wrap">
               <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:6px; padding:0.75rem 0.9rem;">
-                <div style="font-weight:800; font-size:0.85rem; color:#9a3412; margin-bottom:0.6rem;">🔧 Primeiro serviço — quem vai executar e quando</div>
+                <div style="font-weight:800; font-size:0.85rem; color:#9a3412; margin-bottom:0.6rem;">🔧 Primeiro serviço (opcional) — quem vai executar e quando</div>
                 <div id="unico-opcoes">
                   <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:0.75rem;">
                     <div class="form-group" style="grid-column: 1 / -1;">
@@ -2746,7 +2746,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                       <input type="text" id="demand-unico-desc" class="form-control" placeholder="Ex.: troca de óleo (se ficar vazio, usa as observações técnicas)" autocomplete="off">
                     </div>
                     <div class="form-group" id="grp-data-atend"><label class="form-label" for="demand-data-atend">Dia do serviço <span class="req-star">*</span></label><input type="date" id="demand-data-atend" class="form-control"></div>
-                    <div class="form-group"><label class="form-label" for="demand-exec-1">Técnico executor 1 <span class="req-star">*</span></label><select id="demand-exec-1" class="form-control"></select></div>
+                    <div class="form-group"><label class="form-label" for="demand-exec-1">Técnico executor 1</label><select id="demand-exec-1" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-2">Técnico executor 2</label><select id="demand-exec-2" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-3">Técnico executor 3</label><select id="demand-exec-3" class="form-control"></select></div>
                     <div class="form-group"><label class="form-label" for="demand-exec-4">Técnico executor 4</label><select id="demand-exec-4" class="form-control"></select></div>
@@ -2853,6 +2853,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               <option value="">Todas</option>
               <option value="com">Demandas com serviço</option>
               <option value="sem">Demandas sem serviço</option>
+              <option value="semab">Em aberto sem serviço programado</option>
             </select>
           </div>
           <div style="display:flex; flex-direction:column; gap:0.25rem; min-width:150px;">
@@ -2897,13 +2898,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             <thead>
               <tr>
                 <th>Cliente</th>
-                <th>Canal</th>
                 <th>Solicitante</th>
-                <th>Técnico(s)</th>
                 <th>Tipo</th>
                 <th>Equipamento</th>
-                <th>Obs. Técnicas</th>
-                <th>Atendimento</th>
                 <th>Entrega Prevista</th>
                 <th>Status</th>
                 <th style="text-align:right;">Ações</th>
@@ -4489,6 +4486,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             if (fTipo && dem.tipo !== fTipo) return false;
             if (fServ === 'com' && svsDem.length === 0) return false;
             if (fServ === 'sem' && svsDem.length > 0) return false;
+            if (fServ === 'semab' && (dem.status !== 'Em andamento' || svsDem.some(function(sv) { return sv.status === 'Em andamento'; }))) return false;
             if (fTec && (dem.tecnico || '') !== fTec && !svsDem.some(function(sv) { return sv.tecnico === fTec; })) return false;
             if (fIni || fFim) {
               var dentro = function(dv) {
@@ -4555,9 +4553,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
           if (filtradas.length === 0) {
             if (appData.demandas.length === 0) {
-              tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#64748b;">Nenhuma demanda cadastrada. Use a aba "Novo Lançamento" para registrar.</td></tr>';
+              tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#64748b;">Nenhuma demanda cadastrada. Use a aba "Novo Lançamento" para registrar.</td></tr>';
             } else {
-              tbody.innerHTML = '<tr><td colspan="11" style="text-align:center; padding:1.5rem; color:#64748b;">Nenhuma demanda encontrada com o filtro selecionado. Clique em "Limpar filtro" para ver todas.</td></tr>';
+              tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:1.5rem; color:#64748b;">Nenhuma demanda encontrada com o filtro selecionado. Clique em "Limpar filtro" para ver todas.</td></tr>';
             }
             return;
           }
@@ -4589,13 +4587,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
             tr.innerHTML = 
               '<td><strong>' + escapeHtml(dem.cliente) + '</strong>' + recBadge + '</td>' +
-              '<td>' + escapeHtml(dem.canal) + '</td>' +
               '<td>' + escapeHtml(dem.solicitante) + '</td>' +
-              '<td><strong>' + escapeHtml(tecsExec(dem)) + '</strong></td>' +
               '<td>' + escapeHtml(dem.tipo) + '</td>' +
-              '<td><strong style="color:#0f172a;">' + escapeHtml(equipamentoTxt) + '</strong></td>' +
-              '<td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="' + escapeHtml(obsTecTxt) + '">' + escapeHtml(obsTecTxt) + '</td>' +
-              '<td>' + atendTxt(dem) + '</td>' +
+              '<td><strong style="color:#0f172a;" title="' + escapeHtml(obsTecTxt) + '">' + escapeHtml(equipamentoTxt) + '</strong></td>' +
               '<td>' + (dem.dataPrev ? formatDateBR(dem.dataPrev) : '<span style="color:#94a3b8;">Não definida</span>') + '</td>' +
               '<td>' + statusBadge + '</td>' +
               '<td style="text-align:right; white-space:nowrap;">' +
@@ -7469,8 +7463,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                   if (dm0 && dm0.usaServicos) tecnico = dm0.tecnico || '-';
                 } else if (!(chkR0 && chkR0.checked)) {
                   var ex1 = document.getElementById('demand-exec-1').value;
-                  if (!ex1) { alert('Escolha pelo menos um técnico executor para o primeiro serviço.'); document.getElementById('demand-exec-1').focus(); tecnico = null; return; }
-                  tecnico = ex1;
+                  tecnico = ex1 || SEM_TEC;   // sem serviço programado ainda: fica sem técnico até lançar o serviço
                 }
               })();
               if (tecnico === null) return;
@@ -7501,17 +7494,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 if (vE && execsUnico.indexOf(vE) === -1) execsUnico.push(vE);
               });
               var novoComServico = !id && !isRecorrente;
-              if (novoComServico) {
-                if (!dataAtend) {
-                  alert('Informe a Data do Atendimento (dia do primeiro serviço).');
-                  document.getElementById('demand-data-atend').focus();
-                  return;
-                }
-                if (execsUnico.length === 0) {
-                  alert('Escolha pelo menos um técnico executor para o primeiro serviço.');
-                  document.getElementById('demand-exec-1').focus();
-                  return;
-                }
+              if (novoComServico && execsUnico.length && !dataAtend) {
+                alert('Informe o Dia do serviço (ou deixe os técnicos em branco para lançar a demanda sem serviço por enquanto).');
+                document.getElementById('demand-data-atend').focus();
+                return;
               }
 
               (function() {
@@ -7671,14 +7657,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 execsUnico.forEach(function(tx) {
                   appData.servicos.push({ id: novoUUID(), demandaId: novaDem.id, data: dataAtend, tecnico: tx, descricao: descNova, status: 'Em andamento' });
                 });
-                showToast((isUnico ? 'Serviço único' : 'Demanda') + ' lançado(a) para ' + execsUnico.join(', ') + '!');
+                showToast(execsUnico.length ? ('Demanda lançada para ' + execsUnico.join(', ') + '!') : 'Demanda lançada sem serviço programado. Quando tiver o dia e o técnico, use o botão 🔧 Serviços.');
                 saveData();
                 resetDemandForm();
                 renderLancamentosTab();
                 setLancView('lista');
               }
               // Já existe demanda em andamento deste cliente? Oferece acrescentar o serviço nela.
-              var abertas = appData.demandas.filter(function(d) { return d.cliente === cliente && d.status === 'Em andamento'; });
+              var abertas = execsUnico.length ? appData.demandas.filter(function(d) { return d.cliente === cliente && d.status === 'Em andamento'; }) : [];
               if (abertas.length) {
                 pendenteDup = {
                   criar: criarNovaDemanda,
