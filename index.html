@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v148 — 10/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v149 — 10/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -2854,6 +2854,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               <option value="com">Demandas com serviço</option>
               <option value="sem">Demandas sem serviço</option>
               <option value="semab">Em aberto sem serviço programado</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.25rem; min-width:150px;">
+            <label class="form-label" for="lanc-filtro-entrega" style="margin:0;">Entrega ao cliente:</label>
+            <select id="lanc-filtro-entrega" class="form-control">
+              <option value="">Todas</option>
+              <option value="semmotivo">⚠ Sem data e sem motivo</option>
+              <option value="semdata">Sem data de entrega</option>
+              <option value="comdata">Com data de entrega</option>
             </select>
           </div>
           <div style="display:flex; flex-direction:column; gap:0.25rem; min-width:150px;">
@@ -4478,6 +4487,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
           var fTipoEl = document.getElementById('lanc-filtro-tipo');
           var fTipo = fTipoEl ? fTipoEl.value : '';
+          var fEntEl = document.getElementById('lanc-filtro-entrega');
+          var fEnt = fEntEl ? fEntEl.value : '';
           var fServEl = document.getElementById('lanc-filtro-serv');
           var fServ = fServEl ? fServEl.value : '';
 
@@ -4485,6 +4496,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var svsDem = svMap[dem.id] || [];
             if (fTipo && dem.tipo !== fTipo) return false;
             if (fServ === 'com' && svsDem.length === 0) return false;
+            if (fEnt) {
+              if (fEnt === 'comdata') { if (!dem.dataPrev) return false; }
+              else {
+                // só vale para demanda em andamento que deveria ter entrega (contratos/recorrentes não têm)
+                if (dem.status !== 'Em andamento' || demSemEntrega(dem) || dem.dataPrev) return false;
+                if (fEnt === 'semmotivo' && (dem.entregaObs || '').trim()) return false;
+              }
+            }
             if (fServ === 'sem' && svsDem.length > 0) return false;
             if (fServ === 'semab' && (dem.status !== 'Em andamento' || svsDem.some(function(sv) { return sv.status === 'Em andamento'; }))) return false;
             if (fTec && (dem.tecnico || '') !== fTec && !svsDem.some(function(sv) { return sv.tecnico === fTec; })) return false;
@@ -4544,7 +4563,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var subCount = document.getElementById('lanc-subnav-count');
           if (subCount) subCount.textContent = '(' + appData.demandas.length + ')';
           if (countLabel) {
-            if (fCliNorm || fStatus || fTec || fIni || fFim || fTipo || fServ) {
+            if (fCliNorm || fStatus || fTec || fIni || fFim || fTipo || fServ || fEnt) {
               countLabel.textContent = filtradas.length + ' de ' + appData.demandas.length + ' demanda(s) exibida(s)';
             } else {
               countLabel.textContent = appData.demandas.length + ' demanda(s) registrada(s)';
@@ -5589,13 +5608,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var el = document.getElementById('entregas-conteudo'); if (!el) return;
         var l = entregasAbertas();
         var f = { atrasadas: l.filter(function(x) { return x.diff !== null && x.diff < 0; }), hoje: l.filter(function(x) { return x.diff === 0; }),
-          semana: l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; }), semdata: l.filter(function(x) { return x.diff === null; }) };
+          semana: l.filter(function(x) { return x.diff !== null && x.diff > 0 && x.diff <= 7; }), semdata: l.filter(function(x) { return x.diff === null; }),
+          semmotivo: l.filter(function(x) { return x.diff === null && !(x.d.entregaObs || '').trim(); }) };
         var card = function(k, tit, n, cor) { return '<button type="button" data-action="ent-filtro" data-f="' + k + '" style="flex:1;min-width:130px;text-align:left;background:#fff;border:2px solid ' + (entFiltro === k ? cor : '#e2e8f0') + ';border-radius:10px;padding:0.6rem 0.8rem;cursor:pointer"><div style="font-size:1.6rem;font-weight:800;color:' + cor + '">' + n + '</div><div style="font-size:0.78rem;color:#475569">' + tit + '</div></button>'; };
         var lista = entFiltro === 'todas' ? l : f[entFiltro] || l;
-        el.innerHTML = '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1rem">' + card('todas', 'Em andamento no pátio', l.length, '#0f172a') + card('atrasadas', 'Atrasadas', f.atrasadas.length, '#b91c1c') + card('hoje', 'Entrega hoje', f.hoje.length, '#c2410c') + card('semana', 'Próximos 7 dias', f.semana.length, '#15803d') + card('semdata', 'Sem data definida', f.semdata.length, '#475569') + '</div>' +
+        el.innerHTML = '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1rem">' + card('todas', 'Em andamento no pátio', l.length, '#0f172a') + card('atrasadas', 'Atrasadas', f.atrasadas.length, '#b91c1c') + card('hoje', 'Entrega hoje', f.hoje.length, '#c2410c') + card('semana', 'Próximos 7 dias', f.semana.length, '#15803d') + card('semdata', 'Sem data definida', f.semdata.length, '#475569') + card('semmotivo', '⚠ Sem data e sem motivo', f.semmotivo.length, '#b91c1c') + '</div>' +
           (lista.length ? '<div class="table-container"><table class="table-pls"><thead><tr><th>Situação</th><th>Cliente</th><th>Equipamento</th><th>Tipo</th><th>Entrega prevista</th><th>Motivo / situação</th><th>Serviços pendentes</th><th></th></tr></thead><tbody>' + lista.map(function(x) {
             var c = corEntrega(x.diff), d = x.d;
-            return '<tr><td><span style="background:' + c[0] + ';color:' + c[1] + ';font-weight:800;font-size:0.75rem;padding:0.2rem 0.55rem;border-radius:999px;white-space:nowrap">' + rotuloEntrega(x.diff) + '</span></td><td><b>' + escapeHtml(d.cliente) + '</b></td><td>' + escapeHtml(d.equipamento || '') + '</td><td>' + escapeHtml(d.tipo || '') + '</td><td>' + (d.dataPrev ? formatDateBR(d.dataPrev) + '<br><span style="font-size:0.72rem;color:#64748b">' + dSemana(d.dataPrev) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td>' + escapeHtml(d.entregaObs || '') + '</td><td>' + (x.pend ? x.pend + ' (' + escapeHtml(tecsExec(d)) + ')' : '—') + '</td><td><button type="button" class="btn-pls-secondary" data-action="edit-demand" data-id="' + d.id + '" style="font-size:0.75rem;padding:0.25rem 0.5rem">✏ Data / motivo</button></td></tr>';
+            return '<tr><td><span style="background:' + c[0] + ';color:' + c[1] + ';font-weight:800;font-size:0.75rem;padding:0.2rem 0.55rem;border-radius:999px;white-space:nowrap">' + rotuloEntrega(x.diff) + '</span></td><td><b>' + escapeHtml(d.cliente) + '</b></td><td>' + escapeHtml(d.equipamento || '') + '</td><td>' + escapeHtml(d.tipo || '') + '</td><td>' + (d.dataPrev ? formatDateBR(d.dataPrev) + '<br><span style="font-size:0.72rem;color:#64748b">' + dSemana(d.dataPrev) + '</span>' : '<span style="color:#94a3b8">—</span>') + '</td><td>' + (d.entregaObs ? escapeHtml(d.entregaObs) : (x.diff === null ? '<b style="color:#b91c1c">⚠ sem motivo</b>' : '')) + '</td><td>' + (x.pend ? x.pend + ' (' + escapeHtml(tecsExec(d)) + ')' : '—') + '</td><td><button type="button" class="btn-pls-secondary" data-action="edit-demand" data-id="' + d.id + '" style="font-size:0.75rem;padding:0.25rem 0.5rem">✏ Data / motivo</button></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada neste filtro.</div>');
       }
       // ---- Relatórios: um único modelo gera a tela colorida e o texto do WhatsApp ----
@@ -6913,7 +6933,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var fLancSt = document.getElementById('lanc-filtro-status');
           if (fLancCli) fLancCli.value = '';
           if (fLancSt) fLancSt.value = '';
-          ['lanc-filtro-tecnico', 'lanc-filtro-ini', 'lanc-filtro-fim', 'lanc-filtro-tipo', 'lanc-filtro-serv'].forEach(function(idF) {
+          ['lanc-filtro-tecnico', 'lanc-filtro-ini', 'lanc-filtro-fim', 'lanc-filtro-tipo', 'lanc-filtro-serv', 'lanc-filtro-entrega'].forEach(function(idF) {
             var elF = document.getElementById(idF);
             if (elF) elF.value = '';
           });
@@ -7817,7 +7837,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               showToast('Período preenchido com o mês atual. Ajuste "De" e "Até" como quiser.');
             }
           });
-          ['lanc-filtro-tecnico', 'lanc-filtro-campo', 'lanc-filtro-ini', 'lanc-filtro-fim', 'lanc-filtro-tipo', 'lanc-filtro-serv', 'lanc-ordenar', 'lanc-sentido'].forEach(function(idF) {
+          ['lanc-filtro-tecnico', 'lanc-filtro-entrega', 'lanc-filtro-campo', 'lanc-filtro-ini', 'lanc-filtro-fim', 'lanc-filtro-tipo', 'lanc-filtro-serv', 'lanc-ordenar', 'lanc-sentido'].forEach(function(idF) {
             var elF = document.getElementById(idF);
             if (elF) elF.addEventListener('change', renderLancamentosTab);
           });
