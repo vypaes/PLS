@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v155 — 12/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v156 — 12/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8194,8 +8194,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (modeloFixo(it) && it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim) {
             var ant = mkOcc0(it, addMes(X, -1)).S;
             if (ant < it.data_fim) {
-              var dias = difDias(ant, it.data_fim) + 1, base = Math.max(1, difDias(ant, o.S)), prop = Math.min(1, dias / base);
-              o.final = { ini: ant, fim: it.data_fim, dias: dias, base: base, valor: Math.round(Number(it.valor || 0) * prop * 100) / 100 };
+              // o período (ciclo) conta a partir do dia do INÍCIO do contrato (ex.: dia 16); o mês comercial tem 30 dias
+              var ini = ant;
+              if (it.data_inicio) {
+                var dI = parseInt(String(it.data_inicio).slice(8, 10), 10), ym = String(it.data_fim).slice(0, 7);
+                ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0');
+                if (ini >= it.data_fim) { ym = addMes(ym, -1); ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0'); }
+              }
+              var dias = difDias(ini, it.data_fim), base = 30, prop = Math.min(1, dias / base);
+              o.final = { ini: ini, fim: it.data_fim, dias: Math.min(dias, base), base: base, valor: Math.round(Number(it.valor || 0) * prop * 100) / 100 };
               o.S = it.data_fim;
             }
           }
