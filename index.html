@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v156 — 12/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v157 — 12/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8194,15 +8194,18 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (modeloFixo(it) && it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim) {
             var ant = mkOcc0(it, addMes(X, -1)).S;
             if (ant < it.data_fim) {
-              // o período (ciclo) conta a partir do dia do INÍCIO do contrato (ex.: dia 16); o mês comercial tem 30 dias
-              var ini = ant;
+              // o período (ciclo) conta a partir do dia do INÍCIO do contrato (ex.: dia 16), seguindo o calendário.
+              // Mensalidade é fixa; só cobra proporcional se o contrato terminar antes de fechar o ciclo (dias usados / dias do ciclo).
+              var ini = ant, dias = difDias(ant, it.data_fim) + 1, base = Math.max(1, difDias(ant, o.S));
               if (it.data_inicio) {
                 var dI = parseInt(String(it.data_inicio).slice(8, 10), 10), ym = String(it.data_fim).slice(0, 7);
                 ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0');
-                if (ini >= it.data_fim) { ym = addMes(ym, -1); ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0'); }
+                if (ini > it.data_fim) { ym = addMes(ym, -1); ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0'); }
+                var ymN = addMes(ini.slice(0, 7), 1), prox = ymN + '-' + String(diaEf(dI, ymN)).padStart(2, '0');
+                dias = difDias(ini, it.data_fim) + 1; base = Math.max(1, difDias(ini, prox));
               }
-              var dias = difDias(ini, it.data_fim), base = 30, prop = Math.min(1, dias / base);
-              o.final = { ini: ini, fim: it.data_fim, dias: Math.min(dias, base), base: base, valor: Math.round(Number(it.valor || 0) * prop * 100) / 100 };
+              dias = Math.min(dias, base);
+              o.final = { ini: ini, fim: it.data_fim, dias: dias, base: base, valor: Math.round(Number(it.valor || 0) * dias / base * 100) / 100 };
               o.S = it.data_fim;
             }
           }
@@ -8700,7 +8703,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td>' +
                 '<td><b>' + esc(it.cliente) + '</b></td><td>' + esc(it.equipamento || '—') + '</td><td>' + esc(it.dono || '—') + '</td>' +
                 '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + (o.final ? '🏁 fatura final' : txtEnvio(it)) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
-                '<td style="text-align:right;font-weight:700">' + brl(vOcc(o)) + (o.final ? '<br><span class="sx-muted" style="font-weight:400;font-size:0.72rem">proporcional: ' + o.final.dias + '/' + o.final.base + ' dias (' + fd(o.final.ini).slice(0, 5) + ' a ' + fd(o.final.fim).slice(0, 5) + ')</span>' : '') + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
+                '<td style="text-align:right;font-weight:700">' + brl(vOcc(o)) + (o.final ? '<br><span class="sx-muted" style="font-weight:400;font-size:0.72rem">' + (o.final.dias >= o.final.base ? 'mês cheio: ' : 'proporcional: ') + o.final.dias + '/' + o.final.base + ' dias (' + fd(o.final.ini).slice(0, 5) + ' a ' + fd(o.final.fim).slice(0, 5) + ')</span>' : '') + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
             }).join('') +
             '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td>' + (podeGC() ? '<td></td>' : '') + '</tr></tfoot></table>';
         }
