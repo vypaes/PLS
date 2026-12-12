@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v153 — 11/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v154 — 12/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8667,7 +8667,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function celGC(o) {
           var f = L.fat[o.it.id + '|' + o.X];
-          if (f && f.gc_id) return '<span class="sx-pill sx-ok" title="Enviada ao GestãoClick em ' + esc(fmtDataHoraSP(f.gc_enviado_em)) + '">✔ Venda ' + esc(f.gc_codigo || f.gc_id) + '</span>';
+          if (f && f.gc_id) return '<span class="sx-pill sx-ok" title="Enviada ao GestãoClick em ' + esc(fmtDataHoraSP(f.gc_enviado_em)) + '">✔ Venda ' + esc(f.gc_codigo || f.gc_id) + '</span>' + (f.gc_descricao ? '<div class="sx-muted" style="white-space:pre-line;font-size:0.72rem;line-height:1.3;margin-top:0.25rem;max-width:320px">' + esc(f.gc_descricao) + '</div>' : '');
           if (o.it.contrato_modelo === 'PARCEIRO') return '<span class="sx-muted">parceiro fatura</span>';
           return '<button type="button" class="btn-pls-secondary" data-sx="lo-gc" data-id="' + o.it.id + '" data-x="' + o.X + '" title="Cria a venda desta fatura no GestãoClick">→ GestãoClick</button>' +
             (f && f.gc_resp && String(f.gc_resp).indexOf('erro') === 0 ? '<br><span class="sx-muted" style="color:var(--pls-red)" title="' + esc(f.gc_resp) + '">última tentativa falhou</span>' : '');
@@ -8691,14 +8691,17 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var m = d.resumo;
             abrirModal('Enviar ao GestãoClick — ' + m.cliente, '<div class="sx-dica">Vai ser criada uma <b>venda</b> no GestãoClick (situação Concluída) com este conteúdo:</div>' +
               '<table class="table-pls"><tbody>' +
-              '<tr><td>Produto</td><td><b>' + esc(m.produto) + '</b><br><span class="sx-muted">' + esc(m.detalhes) + '</span></td></tr>' +
+              '<tr><td>Produto</td><td><b>' + esc(m.produto) + '</b></td></tr>' +
               '<tr><td>Locação</td><td style="text-align:right">' + brl(m.locacao) + '</td></tr>' +
               (Number(m.frete) > 0 ? '<tr><td>Frete (mobilização ' + brl(m.mobilizacao) + ' + desmobilização ' + brl(m.desmobilizacao) + ')</td><td style="text-align:right">' + brl(m.frete) + '</td></tr>' : '') +
               '<tr><td><b>Total</b></td><td style="text-align:right"><b>' + brl(m.total) + '</b></td></tr>' +
               '<tr><td>Vencimento</td><td>' + fd(m.vencimento) + ' · ' + esc(m.forma) + '</td></tr>' +
               '<tr><td>Plano de contas</td><td>' + esc(m.plano) + '</td></tr></tbody></table>' +
+              '<div style="margin-top:0.6rem"><label class="form-label" for="gc-desc" style="margin:0 0 0.2rem">Descrição do serviço (vai na venda — pode ajustar o texto)</label>' +
+              '<textarea id="gc-desc" class="form-control" rows="6" style="width:100%;font-size:0.85rem">' + esc(m.descricao || '') + '</textarea></div>' +
               '<div class="sx-muted" style="margin-top:0.5rem;font-size:0.8rem">Depois é só faturar/enviar ao cliente no GestãoClick e marcar “Enviada” aqui.</div>', 'Enviar ao GestãoClick', function() {
-                return sb.functions.invoke('gc-fatura', { body: { acao: 'enviar', item_id: id, competencia: X } }).then(function(r2) {
+                var elDesc = document.getElementById('gc-desc');
+                return sb.functions.invoke('gc-fatura', { body: { acao: 'enviar', item_id: id, competencia: X, descricao: elDesc ? elDesc.value : '' } }).then(function(r2) {
                   var d2 = r2.data || {};
                   if (r2.error || d2.erro) return msgFn(r2).then(function(t) { throw new Error(t); });
                   return carregarLoc().then(function() { renderLoc(); showToast('✔ Venda ' + (d2.codigo || d2.id) + ' criada no GestãoClick'); });
