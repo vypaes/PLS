@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v154 — 12/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v155 — 12/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8046,7 +8046,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // ---------- permissões por função (dentro de cada setor) ----------
         // Chave f_<setor>_<função>. Sem nenhuma chave f_<setor>_* → o setor inteiro (como era antes).
         var FUNCOES = {
-          locacoes: { sel: '[data-sx="lo-sub"]', t: 'Locações', f: [['faturas', 'Faturas do mês'], ['locacoes', 'Locações'], ['servicos', 'Contratos de serviço']] },
+          locacoes: { sel: '[data-sx="lo-sub"]', t: 'Locações', f: [['faturas', 'Faturas do mês'], ['locacoes', 'Locações'], ['servicos', 'Contratos de serviço'], ['final', 'Finalizadas']] },
           parceiros: { sel: '[data-sx="pa-sub"]', t: 'Parceiros', f: [['equip', 'Equipamentos'], ['orc', 'Orçamentos'], ['contr', 'Contratos'], ['com', 'Comissões e acertos'], ['cad', 'Cadastro de parceiros']] },
           rh: { sel: '[data-sx="rh-sub"]', t: 'RH', f: [['colab', 'Colaboradores'], ['lanc', 'Descontos e vales'], ['recibos', 'Recibos de pagamento'], ['ferias', 'Férias'], ['dec', '13º salário'], ['resc', 'Rescisão'], ['freq', 'Frequência'], ['ponto', 'Ponto'], ['dia', 'Diaristas'], ['aniv', 'Aniversariantes']] },
           comercial: { sel: '[data-cm="sub"]', t: 'Comercial', f: [['propostas', 'Propostas / orçamentos'], ['contratos', 'Contratos'], ['modelos', 'Modelos e textos']] },
@@ -8157,8 +8157,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('com_propostas').select('id,codigo,tipo,status,assinado_path,assinado_nome')).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_anexos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_renovacoes').select('*').order('created_at')).catch(function() { return { data: [] }; }),
-            chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; })
+            chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
+            chk(sb.from('loc_historico').select('*').order('encerrado_em', { ascending: false })).catch(function() { return { data: [] }; })
           ]).then(function(res) {
+            L.hist = res[6].data || [];
             L.pf = {}; (res[5].data || []).forEach(function(a) { (L.pf[a.proposta_id] = L.pf[a.proposta_id] || []).push(a); });
             L.anex = {}; (res[3].data || []).forEach(function(a) { (L.anex[a.item_id] = L.anex[a.item_id] || []).push(a); });
             L.ren = {}; (res[4].data || []).forEach(function(a) { (L.ren[a.item_id] = L.ren[a.item_id] || []).push(a); });
@@ -8179,17 +8181,32 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // Modelo novo (datas fixas): 1º envio e 1º vencimento em datas informadas; depois repete todo mês no mesmo dia.
         function modeloFixo(it) { return !!(it.primeiro_envio && it.primeiro_venc); }
         function idxMes(d) { return parseInt(String(d).slice(0, 4), 10) * 12 + parseInt(String(d).slice(5, 7), 10); }
-        function mkOcc(it, X) {
+        function mkOcc0(it, X) {
           var V = X + '-' + String(diaEf(it.dia_vencimento, X)).padStart(2, '0'), S;
           if (modeloFixo(it)) { var Xs = addMes(X, -(idxMes(it.primeiro_venc) - idxMes(it.primeiro_envio))); S = Xs + '-' + String(diaEf(parseInt(String(it.primeiro_envio).slice(8, 10), 10), Xs)).padStart(2, '0'); }
           else S = addDias(V, -Number(it.dias_antes || 0));
           return { it: it, X: X, V: V, S: S };
         }
+        // Contrato com data final (modelo de datas fixas): a fatura que passaria do fim vira a FATURA FINAL,
+        // proporcional aos dias do último ciclo (do envio anterior até o fim do contrato), enviada na data do fim.
+        function mkOcc(it, X) {
+          var o = mkOcc0(it, X);
+          if (modeloFixo(it) && it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim) {
+            var ant = mkOcc0(it, addMes(X, -1)).S;
+            if (ant < it.data_fim) {
+              var dias = difDias(ant, it.data_fim) + 1, base = Math.max(1, difDias(ant, o.S)), prop = Math.min(1, dias / base);
+              o.final = { ini: ant, fim: it.data_fim, dias: dias, base: base, valor: Math.round(Number(it.valor || 0) * prop * 100) / 100 };
+              o.S = it.data_fim;
+            }
+          }
+          return o;
+        }
+        function vOcc(o) { return o.final ? o.final.valor : Number(o.it.valor || 0); }
         // Novo modelo: não existe fatura antes do mês do 1º vencimento nem com envio depois do fim do contrato.
         // Modelo antigo: fatura com vencimento até a data de início da locação não existe.
         function antesDoInicio(o) {
           var it = o.it;
-          if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim);
+          if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim && !o.final);
           return !!(it.data_inicio && o.V <= it.data_inicio);
         }
         function txtEnvio(it) { return modeloFixo(it) ? 'todo dia ' + parseInt(String(it.primeiro_envio).slice(8, 10), 10) : it.dias_antes + ' dias antes'; }
@@ -8246,7 +8263,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return '<ul class="sx-aviso-lista">' + arr.map(function(o) {
               var it = o.it;
               return '<li><b>' + esc(it.cliente) + '</b> — ' + esc(it.tipo === 'servico' ? 'Contrato de serviço' : it.equipamento) +
-                ' <span class="sx-muted">· ' + brl(it.valor) + ' · vence ' + fd(o.V).slice(0, 5) + '</span></li>';
+                ' <span class="sx-muted">· ' + (o.final ? 'FATURA FINAL ' : '') + brl(vOcc(o)) + ' · vence ' + fd(o.V).slice(0, 5) + '</span></li>';
             }).join('') + '</ul>';
           }
           var h = '';
@@ -8267,6 +8284,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<button type="button" class="sx-subbtn" data-sx="lo-sub" data-v="faturas">🧾 Faturas do mês</button>' +
               '<button type="button" class="sx-subbtn" data-sx="lo-sub" data-v="locacoes">🚜 Locações</button>' +
               '<button type="button" class="sx-subbtn" data-sx="lo-sub" data-v="servicos">🛠 Contratos de serviço</button>' +
+              '<button type="button" class="sx-subbtn" data-sx="lo-sub" data-v="final">🏁 Finalizadas</button>' +
             '</div>' +
             '<div id="lo-p-faturas" class="sx-pane">' +
               '<div class="sx-toolbar">' +
@@ -8289,6 +8307,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '</div>' +
               '<div id="lo-c-kpis" class="kpi-grid"></div>' +
               '<div class="table-container" id="lo-c-tabela"></div>' +
+            '</div>' +
+            '<div id="lo-p-final" class="sx-pane">' +
+              '<div class="sx-toolbar">' +
+                '<input id="lo-h-busca" class="form-control sx-w2" placeholder="Buscar cliente ou equipamento…">' +
+                '<span class="sx-muted">Registro das locações e contratos encerrados. Ao devolver o equipamento (status DISPONÍVEL), a locação fica guardada aqui.</span>' +
+              '</div>' +
+              '<div class="table-container" id="lo-h-tabela"></div>' +
             '</div>' +
             '<div id="lo-p-servicos" class="sx-pane">' +
               '<div class="sx-toolbar">' +
@@ -8591,11 +8616,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
 
         function renderLoc() {
           montarLoc();
-          ['faturas', 'locacoes', 'servicos'].forEach(function(v) {
+          ['faturas', 'locacoes', 'servicos', 'final'].forEach(function(v) {
             var p = $('lo-p-' + v); if (p) p.style.display = v === subLoc ? 'block' : 'none';
           });
           document.querySelectorAll('#setor-locacoes .sx-subbtn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-v') === subLoc); });
-          if (subLoc === 'faturas') renderFaturas(); else if (subLoc === 'locacoes') renderContratos(); else renderServicos();
+          if (subLoc === 'faturas') renderFaturas(); else if (subLoc === 'locacoes') renderContratos(); else if (subLoc === 'final') renderFinalizadas(); else renderServicos();
         }
 
         // faturas do mês respeitando Tipo e Busca (base dos indicadores)
@@ -8622,11 +8647,30 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           });
         }
 
+        // Registro dos contratos finalizados: locações devolvidas (histórico), contratos de serviço encerrados e prazos vencidos aguardando baixa
+        function renderFinalizadas() {
+          var q = norm((($('lo-h-busca') || {}).value) || ''), t = hoje(), rows = [];
+          (L.hist || []).forEach(function(h) {
+            rows.push({ cli: h.cliente, eq: h.equipamento || '—', tipo: h.tipo === 'servico' ? 'Serviço' : 'Locação', ini: h.data_inicio, fim: h.data_fim, enc: h.encerrado_em, valor: h.valor, sit: '<span class="sx-pill sx-st-enc">FINALIZADA</span>', obs: [h.motivo, h.obs, h.criado_por ? 'por ' + h.criado_por : ''].filter(Boolean).join(' · '), ord: h.encerrado_em || h.data_fim || '' });
+          });
+          L.itens.forEach(function(it) {
+            if (it.tipo === 'servico' && it.status === 'ENCERRADO') rows.push({ cli: it.cliente, eq: 'Contrato de serviço', tipo: 'Serviço', ini: it.data_inicio, fim: it.data_fim, enc: it.data_fim, valor: it.valor, sit: '<span class="sx-pill sx-st-enc">ENCERRADO</span>', obs: it.anotacoes || '', ord: it.data_fim || '' });
+            else if (it.ativo && it.cliente && !it.prazo_indeterminado && it.data_fim && it.data_fim < t && (it.tipo === 'servico' ? it.status === 'ATIVO' : it.status === 'LOCADA')) {
+              var pend = 0; for (var k = -2; k <= 8; k++) { var o = mkOcc(it, addMes(compAtual(), k)); if (!antesDoInicio(o) && o.S >= PRIMEIRO_ENVIO && o.S <= t && !enviadaOcc(o)) pend++; }
+              rows.push({ cli: it.cliente, eq: it.tipo === 'servico' ? 'Contrato de serviço' : it.equipamento, tipo: it.tipo === 'servico' ? 'Serviço' : 'Locação', ini: it.data_inicio, fim: it.data_fim, enc: '', valor: it.valor, sit: '<span class="sx-pill sx-atraso">Prazo encerrado — aguardando devolução/baixa</span>', obs: pend ? '⚠ ' + pend + ' fatura(s) pendente(s) de envio' : '', ord: it.data_fim });
+            }
+          });
+          rows = rows.filter(function(r) { return !q || norm(r.cli + ' ' + r.eq).indexOf(q) >= 0; }).sort(function(a, b) { return String(b.ord).localeCompare(String(a.ord)); });
+          var el = $('lo-h-tabela'); if (!el) return;
+          el.innerHTML = rows.length ? '<table class="table-pls"><thead><tr><th>Situação</th><th>Tipo</th><th>Cliente</th><th>Equipamento</th><th>Início</th><th>Fim do contrato</th><th>Encerrada em</th><th style="text-align:right">Valor mensal</th><th>Observações</th></tr></thead><tbody>' +
+            rows.map(function(r) { return '<tr><td>' + r.sit + '</td><td>' + r.tipo + '</td><td><b>' + esc(r.cli) + '</b></td><td>' + esc(r.eq) + '</td><td>' + (r.ini ? fd(r.ini) : '—') + '</td><td>' + (r.fim ? fd(r.fim) : '—') + '</td><td>' + (r.enc ? fd(r.enc) : '—') + '</td><td style="text-align:right">' + brl(r.valor) + '</td><td>' + esc(r.obs) + '</td></tr>'; }).join('') + '</tbody></table>'
+            : '<div class="sx-vazio">Nenhuma locação finalizada ainda.</div>';
+        }
         function renderFaturas() {
           var t = $('lo-mes-txt'); if (t) t.textContent = nomeMes(L.comp);
           var todos = baseFaturas(), tot = 0, env = 0, nHoje = 0, vHoje = 0, nAt = 0, vAt = 0, nOk = 0;
           todos.forEach(function(o) {
-            var s = situacao(o), v = Number(o.it.valor || 0);
+            var s = situacao(o), v = vOcc(o);
             tot += v;
             if (s.c === 'ok') { env += v; nOk++; }
             else if (s.c === 'hoje') { nHoje++; vHoje += v; }
@@ -8643,13 +8687,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var soma = 0;
           $('lo-tabela').innerHTML = '<table class="table-pls"><thead><tr><th style="width:44px">Enviada</th><th>Situação</th><th>Tipo</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th>Enviar em</th><th>Vence em</th><th style="text-align:right">Valor</th>' + (podeGC() ? '<th>GestãoClick</th>' : '') + '<th>Anotações</th></tr></thead><tbody>' +
             lista.map(function(o) {
-              var it = o.it, s = situacao(o); soma += Number(it.valor || 0);
+              var it = o.it, s = situacao(o); soma += vOcc(o);
               return '<tr class="sx-row-' + s.c + '"><td style="text-align:center"><input type="checkbox" class="sx-chk" data-sx="lo-enviar" data-id="' + it.id + '" data-x="' + o.X + '"' + (s.c === 'ok' ? ' checked' : '') + ' title="Marcar como enviada"></td>' +
                 '<td><span class="sx-pill sx-' + s.c + '">' + esc(s.t) + '</span></td>' +
                 '<td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td>' +
                 '<td><b>' + esc(it.cliente) + '</b></td><td>' + esc(it.equipamento || '—') + '</td><td>' + esc(it.dono || '—') + '</td>' +
-                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + txtEnvio(it) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
-                '<td style="text-align:right;font-weight:700">' + brl(it.valor) + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
+                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + (o.final ? '🏁 fatura final' : txtEnvio(it)) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
+                '<td style="text-align:right;font-weight:700">' + brl(vOcc(o)) + (o.final ? '<br><span class="sx-muted" style="font-weight:400;font-size:0.72rem">proporcional: ' + o.final.dias + '/' + o.final.base + ' dias (' + fd(o.final.ini).slice(0, 5) + ' a ' + fd(o.final.fim).slice(0, 5) + ')</span>' : '') + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
             }).join('') +
             '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td>' + (podeGC() ? '<td></td>' : '') + '</tr></tfoot></table>';
         }
@@ -8689,7 +8733,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var d = r.data || {};
             if (r.error || d.erro) { return msgFn(r).then(function(t) { showToast('❌ ' + t, 8000); }); }
             var m = d.resumo;
-            abrirModal('Enviar ao GestãoClick — ' + m.cliente, '<div class="sx-dica">Vai ser criada uma <b>venda</b> no GestãoClick (situação Concluída) com este conteúdo:</div>' +
+            abrirModal('Enviar ao GestãoClick — ' + m.cliente, '<div class="sx-dica">Vai ser criada uma <b>venda</b> no GestãoClick (situação Concluída) com este conteúdo:' + (m.fatura_final ? '<br><b>🏁 Fatura final do contrato</b>' + (m.proporcional ? ' — proporcional a ' + m.proporcional.dias + ' de ' + m.proporcional.base + ' dias (' + fd(m.proporcional.ini) + ' a ' + fd(m.proporcional.fim) + ')' : '') : '') + '</div>' +
               '<table class="table-pls"><tbody>' +
               '<tr><td>Produto</td><td><b>' + esc(m.produto) + '</b></td></tr>' +
               '<tr><td>Locação</td><td style="text-align:right">' + brl(m.locacao) + '</td></tr>' +
@@ -9021,6 +9065,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 ]);
               }).then(carregarLoc).then(function() { renderLoc(); desenharRail(); showToast('Equipamento trocado ✔ — ' + novo.equipamento + ' assumiu a locação; ' + (it.equipamento || 'o anterior') + ' voltou para DISPONÍVEL.', 7000); });
             }
+            // locação sendo encerrada (equipamento devolvido/baixado): avisa se há fatura (inclusive a final) ainda por enviar
+            var encerrando = !!(it && !serv && it.status === 'LOCADA' && it.cliente && (d.status === 'DISPONÍVEL' || d.status === 'BAIXADO'));
+            if (encerrando) {
+              var pendE = [], tE = hoje(), limE = it.data_fim && it.data_fim > tE ? it.data_fim : tE;
+              for (var kE = -3; kE <= 8; kE++) { var oE = mkOcc(it, addMes(compAtual(), kE)); if (!antesDoInicio(oE) && oE.S >= PRIMEIRO_ENVIO && oE.S <= limE && !enviadaOcc(oE)) pendE.push((oE.final ? 'fatura final' : 'fatura') + ' de envio ' + fd(oE.S).slice(0, 5) + ' (' + brl(vOcc(oE)) + ')'); }
+              if (pendE.length && !confirm('Atenção: esta locação ainda tem ' + pendE.length + ' a enviar: ' + pendE.join('; ') + '.\n\nAo encerrar, ela deixa de aparecer nas Faturas do mês. Envie/lance a fatura antes, se for o caso.\n\nEncerrar mesmo assim?')) return false;
+            }
             var passoFoto = Promise.resolve();
             if (arq) {
               passoFoto = comprimirImagem(arq).then(function(o) {
@@ -9034,6 +9085,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             }).then(function(r) {
               if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
               if ((arq || tirar) && fotoAntiga) sb.storage.from('com-fotos').remove([fotoAntiga]);
+              if (encerrando) {
+                sb.from('loc_historico').insert({ item_id: it.id, tipo: 'locacao', cliente: it.cliente, equipamento: it.equipamento || null, dono: it.dono || null, valor: it.valor, data_inicio: it.data_inicio || null, data_fim: it.data_fim || null, motivo: d.status === 'BAIXADO' ? 'Equipamento vendido / baixado' : 'Locação encerrada — equipamento devolvido', proposta_id: it.proposta_id || null, criado_por: nomeUsuario() }).then(function(rh) { if (rh && rh.error) console.error('historico', rh.error); });
+              }
               if (it && it.data_fim && d.data_fim && it.data_fim !== d.data_fim) return chk(sb.from('loc_renovacoes').insert({ item_id: it.id, data_fim_ant: it.data_fim, data_fim_nova: d.data_fim, obs: 'Alterado na edição do cadastro', criado_por: nomeUsuario() })).then(carregarLoc);
               return carregarLoc();
             }).then(function() { renderLoc(); desenharRail(); showToast('Salvo ✔'); });
@@ -9066,8 +9120,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           area.innerHTML = '<h2 style="margin:0 0 4px">PLS Empilhadeiras — Faturas de ' + esc(nomeMes(L.comp)) + '</h2><div style="margin-bottom:8px;font-size:12px">Emitido em ' + fd(hoje()) + '</div>' +
             '<table class="sx-pt"><thead><tr><th>OK</th><th>Tipo</th><th>Cliente</th><th>Equipamento</th><th>Dono</th><th>Enviar em</th><th>Vence em</th><th>Valor</th><th>Situação</th></tr></thead><tbody>' +
             lista.map(function(o) {
-              var it = o.it, s = situacao(o); soma += Number(it.valor || 0);
-              return '<tr><td>' + (s.c === 'ok' ? '☑' : '☐') + '</td><td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td><td>' + esc(it.cliente) + '</td><td>' + esc(it.equipamento || '') + '</td><td>' + esc(it.dono || '') + '</td><td>' + fd(o.S).slice(0, 5) + '</td><td>' + fd(o.V).slice(0, 5) + '</td><td style="text-align:right">' + brl(it.valor) + '</td><td>' + esc(s.t) + '</td></tr>';
+              var it = o.it, s = situacao(o); soma += vOcc(o);
+              return '<tr><td>' + (s.c === 'ok' ? '☑' : '☐') + '</td><td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td><td>' + esc(it.cliente) + '</td><td>' + esc(it.equipamento || '') + '</td><td>' + esc(it.dono || '') + '</td><td>' + fd(o.S).slice(0, 5) + '</td><td>' + fd(o.V).slice(0, 5) + '</td><td style="text-align:right">' + brl(vOcc(o)) + '</td><td>' + esc(s.t) + '</td></tr>';
             }).join('') + '</tbody><tfoot><tr><td colspan="7" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>' + brl(soma) + '</b></td><td></td></tr></tfoot></table>';
           imprimirArea('print-sx', 'landscape');
         }
@@ -15990,6 +16044,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
           switch (t.id) {
             case 'lo-f-busca': L.fBusca = t.value; renderFaturas(); break;
             case 'lo-c-busca': L.cBusca = t.value; renderContratos(); break;
+            case 'lo-h-busca': renderFinalizadas(); break;
             case 'lo-s-busca': L.sBusca = t.value; renderServicos(); break;
             case 'rh-f-busca': R.fBusca = t.value; renderColab(); break;
             case 'fr-f-st': F.st = t.value; renderFrota(); break;
