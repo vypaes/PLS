@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v159 — 14/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v160 — 14/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10063,12 +10063,40 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var proj = indeniz ? addDias(dt, diasAviso) : dt;
           var carteira = !!c.carteira_assinada, fgSep = !carteira && c.fgts_separado, cod = 100;
           function add(desc, ref, venc, dsc) { it.push({ cod: cod++, desc: desc, ref: ref == null ? '' : ref, venc: r2(venc || 0), dsc: r2(dsc || 0) }); }
-          // saldo de salário
-          var dMes = parseInt(dt.slice(8, 10), 10), iniMes = dt.slice(0, 7);
-          if (adm.slice(0, 7) === iniMes) dMes = dMes - parseInt(adm.slice(8, 10), 10) + 1;
-          dMes = Math.max(0, Math.min(30, dMes));
-          var saldo = r2(sal * dMes / 30);
-          add('Saldo de salário', dMes + ' dias', saldo, 0);
+          // salário a receber: o mês do desligamento (saldo) + todo mês anterior que ainda NÃO tem recibo gerado (ex.: mês não pago por ausência),
+          // já com faltas, DSR perdido, atestados abonados, benefícios dos dias trabalhados e os vales/descontos lançados em cada mês
+          var iniMes = dt.slice(0, 7), cc = Object.assign({}, c, { demissao: dt }), saldoBruto = 0, saldoDesc = 0, lancUsados = {}, valesN = 0, valesT = 0, dMes = 0;
+          var mesesPend = [];
+          for (var mm0 = adm.slice(0, 7); mm0 <= iniMes; mm0 = addMes(mm0, 1)) {
+            var rcb = recSalvo(c.id, mm0);
+            if (rcb) { if (!rcb.pago) info.alertas.push('O recibo de ' + nomeMes(mm0) + ' já foi gerado e consta como NÃO pago (' + brl(rcb.liquido) + ') — não entra nesta rescisão; pague-o à parte.'); continue; }
+            mesesPend.push(mm0);
+          }
+          mesesPend.forEach(function(comp) {
+            var fim = comp === iniMes, dias = rhDias(cc, comp), fr = rhFreq(cc, comp), t = fr.t;
+            var brutoM = r2(sal * dias / 30);
+            if (fim) dMes = dias;
+            add(fim ? 'Saldo de salário' : 'Salário de ' + nomeMes(comp) + ' (não pago)', dias + ' dias', brutoM, 0); saldoBruto += brutoM;
+            if (dias > 0 && t.trab > 0) (c.beneficios || []).forEach(function(bn) {
+              var ref = null, v;
+              if (bn.modo === 'por_dia') { ref = t.trab; v = r2(ref * bn.valor); } else v = r2(bn.valor);
+              if (v > 0) add(bn.desc + (fim ? '' : ' (' + nomeMes(comp) + ')'), ref, bn.natureza === 'desconto' ? 0 : v, bn.natureza === 'desconto' ? v : 0);
+            });
+            if (!R.lanc.some(function(l) { return l.colaborador_id === c.id && l.competencia === comp && l.categoria === 'falta'; })) {
+              var dsrOk = (t.dsrDatas || []).filter(function(x) { return x <= dt; }).length, dFal = r2(sal * t.faltas / 30), dDsr = r2(sal * dsrOk / 30);
+              if (t.faltas) { add('Faltas (' + nomeMes(comp) + ')', t.faltas + (t.faltas > 1 ? ' dias' : ' dia'), 0, dFal); saldoDesc += dFal; }
+              if (dsrOk) { add('DSR sobre faltas (' + nomeMes(comp) + ')', dsrOk, 0, dDsr); saldoDesc += dDsr; }
+              if (t.atestado) info.alertas.push(nomeMes(comp) + ': ' + t.atestado + ' dia(s) de atestado médico — abonados, não descontam.');
+            }
+            R.lanc.forEach(function(l) {
+              if (l.colaborador_id !== c.id || l.competencia !== comp || l.desc_destino) return;
+              lancUsados[l.id] = 1;
+              if (ehVale(l)) { valesN++; valesT += l.valor; }
+              add((l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')', null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
+            });
+          });
+          if (mesesPend.length > 1 || (mesesPend.length && mesesPend[0] !== iniMes)) info.alertas.push('Meses sem recibo gerado incluídos nesta rescisão: ' + mesesPend.map(nomeMes).join(', ') + '.');
+          var saldo = r2(Math.max(0, saldoBruto - saldoDesc));
           var base13 = 0, aviso$ = 0, avosI = 0;
           if (indeniz) { aviso$ = r2(sal * diasAviso / 30 * (tipo === 'acordo' ? 0.5 : 1)); add('Aviso prévio indenizado' + (tipo === 'acordo' ? ' (50%)' : ''), diasAviso + ' dias', aviso$, 0); }
           if (tipo === 'pedido' && aviso === 'nao_cumprido') add('Aviso prévio não cumprido (desconto)', '30 dias', 0, sal);
@@ -10077,8 +10105,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (tipo !== 'justa') {
             a13 = avos13Ate(c, ano, proj); base13 = r2(sal * a13 / 12);
             add('13º salário proporcional', a13 + '/12', base13, 0);
-            var d1 = R.dec.filter(function(x) { return x.colaborador_id === c.id && String(x.ano) === String(ano) && x.parcela === '1'; })[0];
-            if (d1 && d1.pago) add('Adiantamento 13º – 1ª parcela (já paga)', null, 0, Number(d1.total_vencimentos || 0));
+            R.dec.filter(function(x) { return x.colaborador_id === c.id && String(x.ano) === String(ano) && x.pago; }).forEach(function(d1) {
+              add('13º salário já pago (' + (d1.parcela === 'U' ? 'parcela única' : d1.parcela + 'ª parcela') + ')', null, 0, Number(d1.total_vencimentos || d1.liquido || 0));
+            });
           } else info.alertas.push('Justa causa: sem 13º proporcional, sem férias proporcionais e sem multa do FGTS.');
           // férias
           var gozaFerias = c.goza_ferias !== false, feriasTot = 0;
@@ -10116,10 +10145,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var irS = calcIrrf(saldo, inssS).imposto; if (irS > 0) add('IRRF sobre saldo de salário', null, 0, irS);
             var inss13 = calcInss(base13); if (inss13 > 0) add('INSS sobre 13º', null, 0, inss13);
           }
-          // lançamentos pendentes
-          var valesN = 0, valesT = 0;
+          // lançamentos de competências posteriores ao desligamento
           R.lanc.forEach(function(l) {
-            if (l.colaborador_id !== c.id || !l.competencia || l.competencia < iniMes || l.desc_destino) return;
+            if (l.colaborador_id !== c.id || !l.competencia || l.competencia <= iniMes || l.desc_destino || lancUsados[l.id]) return;
             if (ehVale(l)) { valesN++; valesT += l.valor; }
             add((l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')', null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
           });
