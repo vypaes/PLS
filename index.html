@@ -2630,7 +2630,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v157 — 12/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v158 — 14/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8170,7 +8170,34 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             L.fat = {};
             (res[1].data || []).forEach(function(f) { L.fat[f.item_id + '|' + f.competencia] = f; });
             carregado.locacoes = true;
+            liberarVencidas();
           });
+        }
+        // Fim do contrato de locação: no dia do prazo final (ou depois) o equipamento volta sozinho para DISPONÍVEL e o contrato vai para o histórico (Finalizadas).
+        // Só espera se ainda houver fatura (inclusive a final) por enviar — assim que for enviada, a liberação acontece na carga seguinte.
+        function liberarVencidas() {
+          if (L.liberando || !L.itens) return;
+          var t = hoje(), cur = compAtual();
+          var cand = L.itens.filter(function(it) {
+            if (it.tipo === 'servico' || !it.ativo || it.status !== 'LOCADA' || !it.cliente || it.prazo_indeterminado || !it.data_fim || it.data_fim > t) return false;
+            if (!it.dia_vencimento || it.dias_antes == null) return true;
+            for (var k = -3; k <= 8; k++) { var o = mkOcc(it, addMes(cur, k)); if (!antesDoInicio(o) && o.S >= PRIMEIRO_ENVIO && o.S <= it.data_fim && !enviadaOcc(o)) return false; }
+            return true;
+          });
+          if (!cand.length) return;
+          L.liberando = true;
+          var lib = { status: 'DISPONÍVEL', cliente: null, dia_vencimento: null, dias_antes: null, dia_envio: null, primeiro_envio: null, primeiro_venc: null, primeiro_repasse: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null, repasse_valor: null, repasse_dia: null };
+          Promise.all(cand.map(function(it) {
+            return sb.from('loc_itens').update(lib).eq('id', it.id).eq('status', 'LOCADA').select().then(function(r) {
+              if (r.error || !r.data || !r.data.length) { if (r.error) console.error('liberar', r.error); return null; }
+              return sb.from('loc_historico').insert({ item_id: it.id, tipo: 'locacao', cliente: it.cliente, equipamento: it.equipamento || null, dono: it.dono || null, valor: it.valor, data_inicio: it.data_inicio || null, data_fim: it.data_fim || null, motivo: 'Prazo do contrato encerrado — equipamento liberado automaticamente', proposta_id: it.proposta_id || null, criado_por: 'Automático' }).then(function(rh) { if (rh && rh.error) console.error('historico', rh.error); return it; });
+            }, function(e) { console.error('liberar', e); return null; });
+          })).then(function(feitos) {
+            L.liberando = false;
+            feitos = feitos.filter(Boolean); if (!feitos.length) return;
+            showToast('Fim de contrato: ' + feitos.map(function(i) { return i.equipamento || 'equipamento'; }).join(', ') + ' — agora DISPONÍVEL.', 7000);
+            return carregarLoc().then(function() { desenharRail(); if (setorAtual === 'locacoes') renderLoc(); if (setorAtual === 'frota') carregarFrota().then(renderFrota); });
+          }, function(e) { L.liberando = false; console.error(e); });
         }
 
         // A fatura é identificada pelo mês do VENCIMENTO; o envio = vencimento − N dias.
