@@ -2504,6 +2504,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     .rs-dados { width: 100%; border-collapse: collapse; margin: 2mm 0; font-size: 9pt; } .rs-dados th { text-align: left; background: #f1f5f9; border: 1px solid #94a3b8; padding: 1mm 2mm; width: 15%; } .rs-dados td { border: 1px solid #94a3b8; padding: 1mm 2mm; }
     .rs-loc { margin-top: 8mm; font-size: 10pt; } .rs-ass { display: flex; gap: 14mm; margin-top: 16mm; } .rs-ass div { flex: 1; text-align: center; font-size: 8pt; } .rs-ass i { display: block; border-bottom: 1px solid #000; height: 8mm; margin-bottom: 1mm; } .rs-test { margin-top: 10mm; }
     .rs-doc.rc { height: auto; }
+    .rs-page { page-break-inside: avoid; break-inside: avoid; } .rs-page:last-child { page-break-after: auto; }
+    .rs-doc .rc-top { padding-bottom: 1mm; } .rs-doc .rc-title { font-size: 13pt; } .rs-doc .rc-emp { padding: 1mm 0; font-size: 9pt; line-height: 1.25; }
+    .rs-doc .rc-tab { font-size: 9pt; margin-top: 1mm; } .rs-doc .rc-tab th { padding: 0.5mm 1.5mm; } .rs-doc .rc-tab td { padding: 0.2mm 1.5mm; } .rs-doc .rc-tab tfoot td { padding: 0.6mm 1.5mm; }
+    .rs-doc .rc-decl { font-size: 9pt; padding-top: 1.5mm; line-height: 1.3; } .rs-doc .rs-loc { margin-top: 4mm; font-size: 9.5pt; }
+    .rs-doc .rs-ass { margin-top: 11mm; } .rs-doc .rs-test { margin-top: 8mm; }
     .pls-tip { position: fixed; z-index: 2147483000; background: #111827; color: #fff; font: 600 14px/1.25 Arial, sans-serif; padding: 7px 12px; border-radius: 8px; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.35); max-width: 280px; display: none; }
     .mn-pc-row { display: grid; grid-template-columns: 1.7fr 1fr 1.2fr 0.6fr 1.3fr auto; gap: 4px; margin-bottom: 4px; }
     .mn-pc-row input { min-width: 0; }
@@ -2630,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v160 — 14/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v161 — 14/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -9736,6 +9741,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var v = 0, d = 0; itens.forEach(function(i) { v += Number(i.venc || 0); d += Number(i.dsc || 0); });
           return { v: r2(v), d: r2(d), l: r2(v - d) };
         }
+        // mês sem recibo que já foi pago/incluído numa rescisão gerada (do mês de admissão até o mês do desligamento)
+        function rescCobre(c, comp) {
+          if (recSalvo(c.id, comp)) return null;
+          return (R.resc || []).filter(function(x) { return x.colaborador_id === c.id && x.data_desligamento && comp <= x.data_desligamento.slice(0, 7) && (!c.admissao || comp >= c.admissao.slice(0, 7)); })[0] || null;
+        }
         function recSalvo(cid, comp) { return R.rec.filter(function(r) { return r.colaborador_id === cid && r.competencia === comp; })[0]; }
 
         function renderRecibos() {
@@ -9763,6 +9773,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<td style="text-align:right">' + brl(t.v) + '</td><td style="text-align:right;color:var(--pls-red)">' + brl(t.d) + '</td><td style="text-align:right;font-weight:800">' + brl(t.l) + '</td><td>' + sit + '</td><td class="sx-acoes">' + ac + '</td></tr>';
           });
           var linhas = lista.map(function(c) {
+            var cov = rescCobre(c, R.comp);
+            if (cov) return '<tr><td></td><td><b>' + esc(c.nome) + '</b> <span class="sx-pill sx-ok">CLT</span></td><td>' + esc((empPorId(c.empresa_id) || {}).nome ? empPorId(c.empresa_id).nome.split(' ').slice(0, 2).join(' ') : '— sem empresa —') + '</td><td colspan="3" class="sx-muted" style="text-align:center">Este mês foi acertado na rescisão de ' + fd(cov.data_desligamento) + ' (líquido ' + brl(cov.liquido) + ')</td><td><span class="sx-pill sx-st-enc">Na rescisão' + (cov.pago ? ' · paga' : '') + '</span></td><td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="rh-sub" data-v="resc">Ver rescisão</button></td></tr>';
             var it = itensRecibo(c, R.comp), t = totais(it), s = recSalvo(c.id, R.comp);
             tv += t.v; td += t.d; tl += t.l; if (s && s.pago) pagos++;
             var sit;
@@ -9836,7 +9848,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var vias = $('rh-r-vias') && $('rh-r-vias').checked, htmls = [], snaps = [];
           ids.forEach(function(id) {
             if (/^pj:/.test(id)) { var gp = pjPag(id.slice(3), R.comp); if (gp) { var hp = pjReciboHtml(gp); htmls.push(hp); if (vias) htmls.push(hp); } return; }
-            var c = colabPorId(id); if (!c) return;
+            var c = colabPorId(id); if (!c || rescCobre(c, R.comp)) return;
             var it = itensRecibo(c, R.comp), t = totais(it), h = reciboHtml(c, R.comp, it);
             htmls.push(h); if (vias) htmls.push(h);
             snaps.push({ colaborador_id: c.id, competencia: R.comp, itens: it, total_vencimentos: t.v, total_descontos: t.d, liquido: t.l });
@@ -10065,7 +10077,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           function add(desc, ref, venc, dsc) { it.push({ cod: cod++, desc: desc, ref: ref == null ? '' : ref, venc: r2(venc || 0), dsc: r2(dsc || 0) }); }
           // salário a receber: o mês do desligamento (saldo) + todo mês anterior que ainda NÃO tem recibo gerado (ex.: mês não pago por ausência),
           // já com faltas, DSR perdido, atestados abonados, benefícios dos dias trabalhados e os vales/descontos lançados em cada mês
-          var iniMes = dt.slice(0, 7), cc = Object.assign({}, c, { demissao: dt }), saldoBruto = 0, saldoDesc = 0, lancUsados = {}, valesN = 0, valesT = 0, dMes = 0;
+          info.lancs = []; var iniMes = dt.slice(0, 7), cc = Object.assign({}, c, { demissao: dt }), saldoBruto = 0, saldoDesc = 0, lancUsados = {}, valesN = 0, valesT = 0, dMes = 0;
           var mesesPend = [];
           for (var mm0 = adm.slice(0, 7); mm0 <= iniMes; mm0 = addMes(mm0, 1)) {
             var rcb = recSalvo(c.id, mm0);
@@ -10092,7 +10104,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               if (l.colaborador_id !== c.id || l.competencia !== comp || l.desc_destino) return;
               lancUsados[l.id] = 1;
               if (ehVale(l)) { valesN++; valesT += l.valor; }
-              add((l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')', null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
+              var tx1 = (l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')'; info.lancs.push({ id: l.id, txt: tx1 });
+              add(tx1, null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
             });
           });
           if (mesesPend.length > 1 || (mesesPend.length && mesesPend[0] !== iniMes)) info.alertas.push('Meses sem recibo gerado incluídos nesta rescisão: ' + mesesPend.map(nomeMes).join(', ') + '.');
@@ -10149,7 +10162,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           R.lanc.forEach(function(l) {
             if (l.colaborador_id !== c.id || !l.competencia || l.competencia <= iniMes || l.desc_destino || lancUsados[l.id]) return;
             if (ehVale(l)) { valesN++; valesT += l.valor; }
-            add((l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')', null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
+            var tx2 = (l.natureza === 'provento' ? '' : 'Desconto: ') + l.descricao + ' (' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ')'; info.lancs.push({ id: l.id, txt: tx2 });
+            add(tx2, null, l.natureza === 'provento' ? l.valor : 0, l.natureza === 'provento' ? 0 : l.valor);
           });
           if (valesN) info.alertas.push('Há ' + brl(valesT) + ' em vales/adiantamentos (' + valesN + ' lançamento' + (valesN > 1 ? 's' : '') + ') já incluídos nesta rescisão como “Desconto: …”. Se algum não deve ser descontado agora, apague a linha.');
           info.meses = meses; info.diasAviso = diasAviso; info.proj = proj;
@@ -10296,8 +10310,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var itens = rsLerTabela(); if (!itens.length) { showToast('Nada a pagar — adicione as verbas.'); return; }
           var t = totais(itens), rec = { colaborador_id: c._pj ? null : c.id, prestador_id: c._pj ? c.id.slice(3) : null, data_desligamento: S.dt, tipo: S.tipo, aviso: c._pj ? null : S.aviso, itens: itens, total_vencimentos: t.v, total_descontos: t.d, liquido: t.l };
           var grava = $('rh-rs-grava') && $('rh-rs-grava').checked, vias = $('rh-rs-vias') && $('rh-rs-vias').checked;
+          var lancsInc = ((S.info && S.info.lancs) || []).filter(function(x) { return itens.some(function(i) { return i.desc === x.txt; }); }).map(function(x) { return x.id; });
           chk(sb.from('rh_rescisoes').insert(rec).select()).then(function(r) {
             if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
+            // vales/descontos que entraram no termo ficam baixados ("descontado no recibo de rescisão"), para não saírem de novo em outro recibo
+            if (lancsInc.length && !c._pj) return chk(sb.from('rh_lancamentos').update({ desc_destino: 'resc-' + r.data[0].id }).in('id', lancsInc).select()).then(function() { return r; });
+            return r;
+          }).then(function(r) {
             if (!grava) return null;
             return c._pj ? chk(sb.from('rh_prestadores').update({ fim: S.dt }).eq('id', c.id.slice(3)).select()) : chk(sb.from('rh_colaboradores').update({ demissao: S.dt, motivo_demissao: RS_TIPOS[S.tipo] }).eq('id', c.id).select());
           }).then(carregarRh).then(function() { renderRescisao(); imprimirRescisoes([rec], vias); showToast('Rescisão gerada ✔'); })
@@ -16056,7 +16075,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-rs-imprimir': gerarRescisao(); break;
             case 'rh-rs-reimp': { var rx = R.resc.filter(function(x) { return x.id === id; })[0]; if (rx) imprimirRescisoes([rx], true); break; }
             case 'rh-rs-pago': chk(sb.from('rh_rescisoes').update({ pago: a.getAttribute('data-v') === '1', data_pagamento: a.getAttribute('data-v') === '1' ? hoje() : null }).eq('id', id).select()).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
-            case 'rh-rs-hdel': if (confirm('Desfazer esta rescisão? O registro será apagado (o cadastro do colaborador não muda).')) chk(sb.from('rh_rescisoes').delete().eq('id', id).select()).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
+            case 'rh-rs-hdel': if (confirm('Desfazer esta rescisão? O registro será apagado (o cadastro do colaborador não muda). Os vales descontados nela voltam para o mês e os meses dela voltam a poder gerar recibo.')) chk(sb.from('rh_lancamentos').update({ desc_destino: null }).eq('desc_destino', 'resc-' + id).select()).then(function() { return chk(sb.from('rh_rescisoes').delete().eq('id', id).select()); }).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
             case 'rh-pj-des': desfazerPj(id); break;
             case 'rh-pj-editar': if (ehDiarista(prestPorId(id))) abrirDiarista(id); else abrirPrestador(id); break;
             case 'rh-vinc': mudarVinculo(a.getAttribute('data-ent'), id); break;
