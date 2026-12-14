@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v162 — 14/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v163 — 14/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10092,7 +10092,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           // já com faltas, DSR perdido, atestados abonados, benefícios dos dias trabalhados e os vales/descontos lançados em cada mês
           info.lancs = []; var iniMes = dt.slice(0, 7), cc = Object.assign({}, c, { demissao: dt }), saldoBruto = 0, saldoDesc = 0, lancUsados = {}, valesN = 0, valesT = 0, dMes = 0;
           var mesesPend = [];
-          for (var mm0 = adm.slice(0, 7); mm0 <= iniMes; mm0 = addMes(mm0, 1)) {
+          // o sistema (ponto e recibos) só passou a valer em nov/2026: meses anteriores foram pagos fora dele e não entram na rescisão
+          var INICIO_SISTEMA = '2026-11', mIni = adm.slice(0, 7) < INICIO_SISTEMA ? INICIO_SISTEMA : adm.slice(0, 7);
+          for (var mm0 = mIni; mm0 <= iniMes; mm0 = addMes(mm0, 1)) {
             var rcb = recSalvo(c.id, mm0);
             if (rcb) { if (!rcb.pago) info.alertas.push('O recibo de ' + nomeMes(mm0) + ' já foi gerado e consta como NÃO pago (' + brl(rcb.liquido) + ') — não entra nesta rescisão; pague-o à parte.'); continue; }
             mesesPend.push(mm0);
