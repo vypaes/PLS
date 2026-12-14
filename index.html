@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v161 — 14/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v162 — 14/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -6182,6 +6182,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       }
 
       // MODAL DE DETALHES
+      // O nome do PDF salvo é o título da página: troca durante a impressão e restaura depois
+      window.tituloImpressao = function(t) {
+        if (!t) return;
+        var antes = document.title, seguro = String(t).replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+        document.title = seguro;
+        var volta = function() { document.title = antes; window.removeEventListener('afterprint', volta); };
+        window.addEventListener('afterprint', volta);
+        setTimeout(volta, 120000);
+      };
       function openDemandModal(id) {
         var dem = appData.demandas.find(function(d) { return d.id === id; });
         if (!dem) return;
@@ -6639,6 +6648,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         fecharImprimirModal();
         document.body.classList.remove('print-single-demand-only');
         document.body.classList.add('print-sheet-only');
+        window.tituloImpressao('Demandas dos técnicos - ' + formatDateBR(getTodayISO()));
         window.print();
       }
       window.addEventListener('afterprint', function() {
@@ -6886,6 +6896,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if (action === 'print-demand') {
           document.body.classList.remove('print-sheet-only');
           document.body.classList.add('print-single-demand-only');
+          if (typeof selectedDemandForModal !== 'undefined' && selectedDemandForModal) window.tituloImpressao('Demanda - ' + (selectedDemandForModal.cliente || '') + (selectedDemandForModal.equipamento ? ' - ' + selectedDemandForModal.equipamento : ''));
           window.print();
           setTimeout(function() {
             document.body.classList.remove('print-single-demand-only');
@@ -6932,6 +6943,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         if (action === 'print-tab' || action === 'print-painel') {
           document.body.classList.remove('print-single-demand-only');
           document.body.classList.remove('print-sheet-only');
+          window.tituloImpressao(({ lancamentos: 'Demandas', painel: 'Painel de demandas', clientes: 'Clientes', calendario: 'Calendário', ranking: 'Ranking' })[activeTab] ? ({ lancamentos: 'Demandas', painel: 'Painel de demandas', clientes: 'Clientes', calendario: 'Calendário', ranking: 'Ranking' })[activeTab] + ' - ' + formatDateBR(getTodayISO()) : 'Demandas - ' + formatDateBR(getTodayISO()));
           window.print();
           return;
         }
@@ -9170,10 +9182,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var it = o.it, s = situacao(o); soma += vOcc(o);
               return '<tr><td>' + (s.c === 'ok' ? '☑' : '☐') + '</td><td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td><td>' + esc(it.cliente) + '</td><td>' + esc(it.equipamento || '') + '</td><td>' + esc(it.dono || '') + '</td><td>' + fd(o.S).slice(0, 5) + '</td><td>' + fd(o.V).slice(0, 5) + '</td><td style="text-align:right">' + brl(vOcc(o)) + '</td><td>' + esc(s.t) + '</td></tr>';
             }).join('') + '</tbody><tfoot><tr><td colspan="7" style="text-align:right"><b>Total</b></td><td style="text-align:right"><b>' + brl(soma) + '</b></td><td></td></tr></tfoot></table>';
-          imprimirArea('print-sx', 'landscape');
+          imprimirArea('print-sx', 'landscape', 'Faturas de locação - ' + nomeMes(L.comp));
         }
-        function imprimirArea(cls, orient) {
+        function imprimirArea(cls, orient, titulo) {
           document.body.classList.add(cls);
+          if (titulo) window.tituloImpressao(titulo);
           var st = $('sx-print-page'); if (st) st.textContent = '@page { size: A4 ' + orient + '; margin: 7mm; }';
           var limpar = function() { document.body.classList.remove(cls); if (st) st.textContent = ''; window.removeEventListener('afterprint', limpar); };
           window.addEventListener('afterprint', limpar);
@@ -9845,10 +9858,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('rh_pj_pagamentos').insert(rowsF).select()).then(carregarRh).then(function() { gerarRecibos(ids); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
             return;
           }
-          var vias = $('rh-r-vias') && $('rh-r-vias').checked, htmls = [], snaps = [];
+          var vias = $('rh-r-vias') && $('rh-r-vias').checked, htmls = [], snaps = [], nomesR = [];
           ids.forEach(function(id) {
-            if (/^pj:/.test(id)) { var gp = pjPag(id.slice(3), R.comp); if (gp) { var hp = pjReciboHtml(gp); htmls.push(hp); if (vias) htmls.push(hp); } return; }
-            var c = colabPorId(id); if (!c || rescCobre(c, R.comp)) return;
+            if (/^pj:/.test(id)) { var gp = pjPag(id.slice(3), R.comp); if (gp) { var hp = pjReciboHtml(gp); htmls.push(hp); if (vias) htmls.push(hp); var pp = prestPorId(id.slice(3)); if (pp) nomesR.push(pp.nome); } return; }
+            var c = colabPorId(id); if (!c || rescCobre(c, R.comp)) return; nomesR.push(c.nome);
             var it = itensRecibo(c, R.comp), t = totais(it), h = reciboHtml(c, R.comp, it);
             htmls.push(h); if (vias) htmls.push(h);
             snaps.push({ colaborador_id: c.id, competencia: R.comp, itens: it, total_vencimentos: t.v, total_descontos: t.d, liquido: t.l });
@@ -9859,7 +9872,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('rh-print-area').innerHTML = pag;
           (snaps.length ? chk(sb.from('rh_recibos').upsert(snaps, { onConflict: 'colaborador_id,competencia' })) : Promise.resolve()).then(carregarRh).then(function() { renderRecibos(); })
             .catch(function(e) { showToast('O recibo foi montado, mas não consegui gravar o registro: ' + (e.message || e), 5000); });
-          imprimirArea('print-rh', 'portrait');
+          imprimirArea('print-rh', 'portrait', 'Recibo de pagamento - ' + (nomesR.length === 1 ? nomesR[0] : 'colaboradores') + ' - ' + nomeMes(R.comp).replace('/', '-'));
         }
         function desfazerRecibo(id) {
           var c = colabPorId(id), sv = recSalvo(id, R.comp); if (!c || !sv) return;
@@ -10016,7 +10029,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('rh-print-area').innerHTML = pag;
           chk(sb.from('rh_decimo').upsert(snaps, { onConflict: 'colaborador_id,ano,parcela' })).then(carregarRh).then(function() { renderDecimo(); })
             .catch(function(e) { showToast('O recibo foi montado, mas não consegui gravar o registro: ' + (e.message || e), 5000); });
-          imprimirArea('print-rh', 'portrait');
+          imprimirArea('print-rh', 'portrait', '13º salário ' + ano + ' - ' + (pares.length === 1 && colabPorId(pares[0].id) ? colabPorId(pares[0].id).nome : 'colaboradores'));
         }
         function imprimirDecimoSel() {
           var qual = $('rh-d-qual').value, pares = [];
@@ -10303,7 +10316,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function imprimirRescisoes(lista, vias) {
           var h = ''; lista.forEach(function(x) { var c = rsCrec(x); if (!c) return; var d = rescHtml(c, x); h += d; if (vias) h += d; });
-          $('rh-print-area').innerHTML = h; imprimirArea('print-rh', 'portrait');
+          var nm = lista.map(function(x) { var cc = rsCrec(x); return cc ? cc.nome : ''; }).filter(Boolean);
+          $('rh-print-area').innerHTML = h; imprimirArea('print-rh', 'portrait', (lista.length && lista[0].prestador_id ? 'Termo de encerramento de contrato - ' : 'Termo de rescisão - ') + (nm.length === 1 ? nm[0] : nm.length + ' colaboradores'));
         }
         function gerarRescisao() {
           var S = R.rs, c = rsC(S.id); if (!c) return;
@@ -10596,7 +10610,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var htmls = lista.map(pjReciboHtml), pag = '';
           for (var i = 0; i < htmls.length; i += 2) pag += '<div class="rc-page">' + htmls[i] + (htmls[i + 1] || '') + '</div>';
           $('rh-print-area').innerHTML = pag;
-          imprimirArea('print-rh', 'portrait');
+          imprimirArea('print-rh', 'portrait', 'Recibo de pagamento PJ - ' + (lista.length === 1 && prestPorId(lista[0].prestador_id) ? prestPorId(lista[0].prestador_id).nome : 'prestadores') + ' - ' + nomeMes(R.compPj).replace('/', '-'));
         }
 
 
@@ -10736,7 +10750,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var htmls = lista.map(diaReciboHtml), pag = '';
           for (var i = 0; i < htmls.length; i += 2) pag += '<div class="rc-page">' + htmls[i] + (htmls[i + 1] || '') + '</div>';
           $('rh-print-area').innerHTML = pag;
-          imprimirArea('print-rh', 'portrait');
+          imprimirArea('print-rh', 'portrait', 'Recibo de diaristas' + (lista.length === 1 && prestPorId(lista[0].prestador_id) ? ' - ' + prestPorId(lista[0].prestador_id).nome : '') + ' - ' + fd(DIA.fim).replace(/\//g, '-'));
         }
 
         // ---------- Frequência: escala, faltas, atestados (integra com o recibo) ----------
@@ -11165,7 +11179,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (!PT.rel || !PT.rel.length) { showToast('Gere o relatório primeiro.', 4000); return; }
           var f = PT.rp || {}, nome = f.pessoa ? (ptPessoas().filter(function(x) { return x.id === f.pessoa; })[0] || {}).nome : 'Todos os colaboradores';
           $('sx-print-area').innerHTML = '<h2 style="margin:0 0 4px">PLS Empilhadeiras — Relatório de ponto</h2><div style="margin-bottom:8px;font-size:12px">' + esc(nome) + ' · período ' + fd(f.de) + ' a ' + fd(f.ate) + ' · emitido em ' + fd(hoje()) + '</div>' + ptRelTabela('sx-pt');
-          imprimirArea('print-sx', 'landscape');
+          imprimirArea('print-sx', 'landscape', 'Relatório de ponto - ' + nome + ' - ' + fd(f.de).replace(/\//g, '-') + ' a ' + fd(f.ate).replace(/\//g, '-'));
         }
         function ptRelCsv() {
           if (!PT.rel || !PT.rel.length) { showToast('Gere o relatório primeiro.', 4000); return; }
