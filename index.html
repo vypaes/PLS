@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v163 — 14/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v164 — 15/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8236,26 +8236,21 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           else S = addDias(V, -Number(it.dias_antes || 0));
           return { it: it, X: X, V: V, S: S };
         }
-        // Contrato com data final (modelo de datas fixas): a fatura que passaria do fim vira a FATURA FINAL,
-        // proporcional aos dias do último ciclo (do envio anterior até o fim do contrato), enviada na data do fim.
+        // Contrato com data final (modelo de datas fixas). A fatura de um ciclo cobre [vencimento anterior → vencimento] e é paga no fim do ciclo
+        // (ex.: venc. 15/12 cobre 15/11–15/12). Logo:
+        //  - ciclo que COMEÇA depois do fim do contrato: não existe fatura (ver antesDoInicio);
+        //  - ciclo que contém o fim do contrato e ainda NÃO foi enviado: FATURA FINAL proporcional aos dias usados (até o fim do contrato);
+        //  - ciclo que contém o fim do contrato e já foi enviado, ou ciclo fechado inteiro: fatura normal, sem final.
         function mkOcc(it, X) {
           var o = mkOcc0(it, X);
-          if (modeloFixo(it) && it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim) {
-            var ant = mkOcc0(it, addMes(X, -1)).S;
-            if (ant < it.data_fim) {
-              // o período (ciclo) conta a partir do dia do INÍCIO do contrato (ex.: dia 16), seguindo o calendário.
-              // Mensalidade é fixa; só cobra proporcional se o contrato terminar antes de fechar o ciclo (dias usados / dias do ciclo).
-              var ini = ant, dias = difDias(ant, it.data_fim) + 1, base = Math.max(1, difDias(ant, o.S));
-              if (it.data_inicio) {
-                var dI = parseInt(String(it.data_inicio).slice(8, 10), 10), ym = String(it.data_fim).slice(0, 7);
-                ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0');
-                if (ini > it.data_fim) { ym = addMes(ym, -1); ini = ym + '-' + String(diaEf(dI, ym)).padStart(2, '0'); }
-                var ymN = addMes(ini.slice(0, 7), 1), prox = ymN + '-' + String(diaEf(dI, ymN)).padStart(2, '0');
-                dias = difDias(ini, it.data_fim) + 1; base = Math.max(1, difDias(ini, prox));
+          if (modeloFixo(it) && it.data_fim && !it.prazo_indeterminado) {
+            var ini = mkOcc0(it, addMes(X, -1)).V;
+            if (ini <= it.data_fim && o.V > it.data_fim && !enviadaOcc(o)) {
+              var base = Math.max(1, difDias(ini, o.V)), dias = Math.min(base, difDias(ini, it.data_fim) + 1);
+              if (dias < base) {
+                o.final = { ini: ini, fim: it.data_fim, dias: dias, base: base, valor: Math.round(Number(it.valor || 0) * dias / base * 100) / 100 };
+                if (o.S > it.data_fim) o.S = it.data_fim;
               }
-              dias = Math.min(dias, base);
-              o.final = { ini: ini, fim: it.data_fim, dias: dias, base: base, valor: Math.round(Number(it.valor || 0) * dias / base * 100) / 100 };
-              o.S = it.data_fim;
             }
           }
           return o;
@@ -8265,7 +8260,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         // Modelo antigo: fatura com vencimento até a data de início da locação não existe.
         function antesDoInicio(o) {
           var it = o.it;
-          if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && o.S > it.data_fim && !o.final);
+          if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && mkOcc0(it, addMes(o.X, -1)).V > it.data_fim);
           return !!(it.data_inicio && o.V <= it.data_inicio);
         }
         function txtEnvio(it) { return modeloFixo(it) ? 'todo dia ' + parseInt(String(it.primeiro_envio).slice(8, 10), 10) : it.dias_antes + ' dias antes'; }
