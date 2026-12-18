@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v169 — 18/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v170 — 18/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -9531,7 +9531,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return { nome: c.nome, h: '<tr' + (ativo(c) ? '' : ' class="sx-row-enc"') + '><td><b>' + esc(c.nome) + '</b> <span class="sx-pill sx-ok">CLT</span><br><span class="sx-muted">' + esc(c.cpf || '') + '</span></td><td>' + esc(c.funcao || '—') + '</td><td>' + esc(e ? e.nome.split(' ').slice(0, 2).join(' ') : '—') + '</td>' +
               '<td>' + fd(c.admissao) + '</td><td>' + tempoCasa(c) + '</td>' + (CONS ? '' : '<td style="text-align:right;font-weight:700">' + brl(c.salario) + '</td>') +
               '<td>' + (ativo(c) ? '<span class="sx-pill sx-st-ok">ATIVO</span>' : '<span class="sx-pill sx-st-enc">DESLIGADO ' + fd(c.demissao) + '</span>') + '</td>' +
-              '<td class="sx-acoes">' + (CONS ? '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Ver cadastro</button>' : btnPasta('colaborador', c.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="c" data-id="' + c.id + '" title="Mudar de CLT para PJ">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-excluir" data-id="' + c.id + '">Excluir</button>') + '</td></tr>' };
+              '<td class="sx-acoes">' + (CONS ? btnPasta('colaborador', c.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Ver cadastro</button>' : btnPasta('colaborador', c.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="c" data-id="' + c.id + '" title="Mudar de CLT para PJ">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-excluir" data-id="' + c.id + '">Excluir</button>') + '</td></tr>' };
           });
           var rowsP = listaPj.map(function(p) {
             var e = empPorId(p.empresa_id);
@@ -11459,7 +11459,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           el.innerHTML = !l.length && todos.length ? '<div class="sx-vazio">Nenhum arquivo neste filtro.</div>' : l.length ? '<div class="sx-muted" style="margin-bottom:0.3rem">' + l.length + ' de ' + todos.length + ' arquivo(s)</div><div class="table-container"><table class="table-pls"><thead><tr><th>Arquivo</th><th>Tipo</th><th>Mês</th><th>Enviado</th><th></th></tr></thead><tbody>' + l.map(function(a) {
             return '<tr><td>' + (/pdf/.test(a.mime || '') ? '📄' : '🖼') + ' <b>' + esc(a.descricao || a.nome_arquivo) + '</b><br><span class="sx-muted">' + esc(a.nome_arquivo) + ' · ' + tamanhoTxt(a.tamanho || 0) + '</span></td>' +
               '<td>' + esc(catNome(cx.ent, a.categoria)) + '</td><td>' + (a.competencia ? esc(nomeMes(a.competencia)) : '—') + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '<br><span class="sx-muted">' + esc(a.enviado_por || '') + '</span></td>' +
-              '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="rh-arq-abrir" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-sx="rh-arq-edit" data-id="' + a.id + '">✏ Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-arq-del" data-id="' + a.id + '">Excluir</button></td></tr>';
+              '<td class="sx-acoes">' + (rhConsulta() ? '' : '<button type="button" class="btn-pls-secondary" data-sx="rh-arq-abrir" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-sx="rh-arq-edit" data-id="' + a.id + '">✏ Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-arq-del" data-id="' + a.id + '">Excluir</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada guardado ainda.</div>';
         }
         function abrirArquivo(id) {
@@ -16202,9 +16202,9 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-aj-reset': { var kk = a.getAttribute('data-k'); if (kk) { delete R.over[kk]; fecharModal(); renderDecimo(); } else { delete R.over[id + '|' + R.comp]; fecharModal(); renderRecibos(); } break; }
             case 'rh-fer-novo': abrirFerias(id); break;
             case 'rh-pasta': abrirPasta(a.getAttribute('data-ent'), id, a.getAttribute('data-cat'), a.getAttribute('data-comp')); break;
-            case 'rh-arq-abrir': abrirArquivo(id); break;
-            case 'rh-arq-edit': editarArquivo(id); break;
-            case 'rh-arq-del': excluirArquivo(id); break;
+            case 'rh-arq-abrir': if (!rhConsulta()) abrirArquivo(id); break;
+            case 'rh-arq-edit': if (!rhConsulta()) editarArquivo(id); break;
+            case 'rh-arq-del': if (!rhConsulta()) excluirArquivo(id); break;
             case 'rh-pj-mes': R.compPj = addMes(R.compPj, parseInt(a.getAttribute('data-d'), 10)); renderPj(); break;
             case 'rh-pj-novo': if (!rhConsulta()) abrirPrestador(null); break;
             case 'rh-r-des': desfazerRecibo(id); break;

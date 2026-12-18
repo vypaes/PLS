@@ -1654,15 +1654,14 @@ function arqsRhHtml(){
   var nome=function(v){var c=CATS_RH[rhCtx.ent].filter(function(x){return x[0]===v;})[0];return c?c[1]:v;};
   if($('rh-n'))$('rh-n').textContent=l.length;
   return l.length?l.map(function(a){
-    return '<div class="srv"><div class="tx"><b>'+(/pdf/.test(a.mime||'')?'📄':'🖼')+' '+esc(a.descricao||a.nome_arquivo)+'</b><small>'+esc(nome(a.categoria))+(a.competencia?' · '+a.competencia.slice(5)+'/'+a.competencia.slice(0,4):'')+' · '+br(String(a.created_at).slice(0,10))+'</small></div><button data-rh-abrir="'+a.id+'">Abrir</button><button data-rh-edit="'+a.id+'">✏</button><button data-rh-del="'+a.id+'">🗑</button></div>';
+    return '<div class="srv"><div class="tx"><b>'+(/pdf/.test(a.mime||'')?'📄':'🖼')+' '+esc(a.descricao||a.nome_arquivo)+'</b><small>'+esc(nome(a.categoria))+(a.competencia?' · '+a.competencia.slice(5)+'/'+a.competencia.slice(0,4):'')+' · '+br(String(a.created_at).slice(0,10))+'</small></div>'+(rhConsulta()?'':'<button data-rh-abrir="'+a.id+'">Abrir</button><button data-rh-edit="'+a.id+'">✏</button><button data-rh-del="'+a.id+'">🗑</button>')+'</div>';
   }).join(''):'<div class="empty">Nada guardado ainda.</div>';
 }
 function abrirPastaRh(ent,id){
   var dono=(ent==='colaborador'?RH.colab:RH.prest).filter(function(x){return x.id===id;})[0];if(!dono)return;
-  if(rhConsulta()){formCadRh(ent,id);return;}
   rhCtx={ent:ent,id:id,nome:dono.nome};
   var h='<h2>📁 '+esc(dono.nome)+'</h2><div class="hint" style="margin:2px 0 12px">Escolha o tipo e tire a foto (ou escolha da galeria / PDF).</div>'
-   +'<button class="btn sec2" data-rhed="1" style="width:100%;margin-bottom:12px">✏ Ver / editar cadastro</button><div class="fld"><label>Tipo do documento</label><select id="rh-cat">'+CATS_RH[ent].map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>';}).join('')+'</select></div>'
+   +'<button class="btn sec2" data-rhed="1" style="width:100%;margin-bottom:12px">'+(rhConsulta()?'👁 Ver cadastro':'✏ Ver / editar cadastro')+'</button><div class="fld"><label>Tipo do documento</label><select id="rh-cat">'+CATS_RH[ent].map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>';}).join('')+'</select></div>'
    +'<div class="row2"><div class="fld"><label>Mês (opcional)</label><input type="month" id="rh-comp"></div><div class="fld"><label>Descrição (opcional)</label><input id="rh-desc" placeholder="ex.: 2 dias"></div></div>'
    +'<div id="rh-per" style="display:none"><div class="row2"><div class="fld"><label>Atestado: do dia *</label><input type="date" id="rh-de"></div><div class="fld"><label>até o dia *</label><input type="date" id="rh-ate"></div></div><div class="hint" style="margin:-4px 0 10px">Vira falta justificada no controle de frequência (não desconta no recibo).</div></div>'
    +'<label class="btn" style="display:block;text-align:center">📷 Tirar foto<input id="rh-cam" type="file" accept="image/*" capture="environment" hidden></label>'
