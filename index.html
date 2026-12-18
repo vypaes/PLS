@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v168 — 18/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v169 — 18/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11355,7 +11355,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         });
 
         var CATS = {
-          colaborador: [{ v: 'atestado', t: 'Atestado médico' }, { v: 'recibo', t: 'Recibo de pagamento assinado' }, { v: 'contrato', t: 'Contrato / admissão' }, { v: 'documento', t: 'Documento pessoal' }, { v: 'aso', t: 'Exame / ASO' }, { v: 'ferias', t: 'Férias (aviso / recibo)' }, { v: 'outros', t: 'Outros' }],
+          colaborador: [{ v: 'atestado', t: 'Atestado médico' }, { v: 'recibo', t: 'Recibo de pagamento assinado' }, { v: 'contrato', t: 'Contrato / admissão' }, { v: 'documento', t: 'Documento pessoal' }, { v: 'aso', t: 'Exame / ASO' }, { v: 'ferias', t: 'Férias (aviso / recibo)' }, { v: 'decimo', t: '13º salário' }, { v: 'outros', t: 'Outros' }],
           prestador: [{ v: 'contrato', t: 'Contrato assinado' }, { v: 'nf', t: 'Nota fiscal' }, { v: 'recibo', t: 'Recibo assinado' }, { v: 'documento', t: 'Documento (CNPJ, etc.)' }, { v: 'outros', t: 'Outros' }]
         };
         var pastaCtx = null;
@@ -11396,7 +11396,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="sx-sec">Arquivos guardados</div>' +
             '<div class="sx-toolbar" style="margin-bottom:0.6rem"><select id="arq-f-cat" class="form-control sx-w"></select>' +
             '<input id="arq-f-q" class="form-control sx-w2" placeholder="Buscar por nome ou descrição…" autocomplete="off">' +
-            '<input id="arq-f-mes" type="month" class="form-control sx-w" title="Mês de referência"></div>' +
+            '<input id="arq-f-mes" type="month" class="form-control sx-w" title="Mês de referência">' +
+            '<select id="arq-f-ord" class="form-control sx-w" title="Ordem da lista"><option value="recente">Mais recentes primeiro</option><option value="antigo">Mais antigos primeiro</option><option value="nome">Nome (A → Z)</option><option value="mes">Mês de referência</option></select></div>' +
             '<div id="pasta-lista"></div>',
             'Enviar arquivo(s)', function() {
               var fs = $('arq-file').files;
@@ -11429,6 +11430,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('arq-f-cat').addEventListener('change', desenharPasta);
           $('arq-f-q').addEventListener('input', desenharPasta);
           $('arq-f-mes').addEventListener('change', desenharPasta);
+          $('arq-f-ord').addEventListener('change', desenharPasta);
           desenharPasta();
         }
         function desenharPasta() {
@@ -11443,7 +11445,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             }).join('');
             selF.value = fCat;
           }
-          var fQ = norm(($('arq-f-q') || {}).value || ''), fMes = ($('arq-f-mes') || {}).value || '';
+          var fQ = norm(($('arq-f-q') || {}).value || ''), fMes = ($('arq-f-mes') || {}).value || '', ord = ($('arq-f-ord') || {}).value || 'recente';
+          var nomeArq = function(a) { return norm(a.descricao || a.nome_arquivo || ''); };
+          if (ord === 'antigo') todos.reverse();
+          else if (ord === 'nome') todos.sort(function(a, b) { return nomeArq(a).localeCompare(nomeArq(b), 'pt-BR', { numeric: true }); });
+          else if (ord === 'mes') todos.sort(function(a, b) { return String(b.competencia || '').localeCompare(String(a.competencia || '')) || String(b.created_at).localeCompare(String(a.created_at)); });
           var l = todos.filter(function(a) {
             if (fCat && a.categoria !== fCat) return false;
             if (fMes && a.competencia !== fMes) return false;
@@ -11453,7 +11459,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           el.innerHTML = !l.length && todos.length ? '<div class="sx-vazio">Nenhum arquivo neste filtro.</div>' : l.length ? '<div class="sx-muted" style="margin-bottom:0.3rem">' + l.length + ' de ' + todos.length + ' arquivo(s)</div><div class="table-container"><table class="table-pls"><thead><tr><th>Arquivo</th><th>Tipo</th><th>Mês</th><th>Enviado</th><th></th></tr></thead><tbody>' + l.map(function(a) {
             return '<tr><td>' + (/pdf/.test(a.mime || '') ? '📄' : '🖼') + ' <b>' + esc(a.descricao || a.nome_arquivo) + '</b><br><span class="sx-muted">' + esc(a.nome_arquivo) + ' · ' + tamanhoTxt(a.tamanho || 0) + '</span></td>' +
               '<td>' + esc(catNome(cx.ent, a.categoria)) + '</td><td>' + (a.competencia ? esc(nomeMes(a.competencia)) : '—') + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '<br><span class="sx-muted">' + esc(a.enviado_por || '') + '</span></td>' +
-              '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="rh-arq-abrir" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-arq-del" data-id="' + a.id + '">Excluir</button></td></tr>';
+              '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="rh-arq-abrir" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-sx="rh-arq-edit" data-id="' + a.id + '">✏ Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-arq-del" data-id="' + a.id + '">Excluir</button></td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada guardado ainda.</div>';
         }
         function abrirArquivo(id) {
@@ -11463,6 +11469,22 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var u = r.data.signedUrl || r.data.signedURL;
             if (w) w.location.href = u; else window.location.href = u;
           }).catch(function(e) { if (w) w.close(); showToast('Não foi possível abrir: ' + (e.message || e), 5000); });
+        }
+        // renomear / trocar o tipo / mês de um arquivo já guardado, e voltar para a pasta
+        function editarArquivo(id) {
+          var a = R.arq.filter(function(x) { return x.id === id; })[0]; if (!a) return;
+          var cx = pastaCtx, volta = function() { abrirPasta(cx.ent, cx.id); };
+          abrirModal('✏ Editar arquivo', '<div class="form-grid">' +
+            '<div class="form-group full-width"><label class="form-label">Nome / descrição</label><input id="arq-e-desc" class="form-control" value="' + esc(a.descricao || a.nome_arquivo || '') + '"></div>' +
+            '<div class="form-group"><label class="form-label">Tipo</label><select id="arq-e-cat" class="form-control">' + opts(CATS[cx.ent], a.categoria) + '</select></div>' +
+            '<div class="form-group"><label class="form-label">Mês de referência</label><input id="arq-e-comp" type="month" class="form-control" value="' + esc(a.competencia || '') + '"></div></div>' +
+            '<div class="sx-muted" style="margin-top:.4rem">Arquivo original: ' + esc(a.nome_arquivo || '') + '</div>', 'Salvar', function() {
+            var d = { descricao: $('arq-e-desc').value.trim() || null, categoria: $('arq-e-cat').value, competencia: $('arq-e-comp').value || null };
+            return chk(sb.from('rh_arquivos').update(d).eq('id', id).select()).then(function(r) {
+              if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
+              Object.assign(a, d); showToast('Arquivo atualizado ✔'); setTimeout(volta, 50);
+            });
+          });
         }
         function excluirArquivo(id) {
           var a = R.arq.filter(function(x) { return x.id === id; })[0]; if (!a) return;
@@ -16181,6 +16203,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-fer-novo': abrirFerias(id); break;
             case 'rh-pasta': abrirPasta(a.getAttribute('data-ent'), id, a.getAttribute('data-cat'), a.getAttribute('data-comp')); break;
             case 'rh-arq-abrir': abrirArquivo(id); break;
+            case 'rh-arq-edit': editarArquivo(id); break;
             case 'rh-arq-del': excluirArquivo(id); break;
             case 'rh-pj-mes': R.compPj = addMes(R.compPj, parseInt(a.getAttribute('data-d'), 10)); renderPj(); break;
             case 'rh-pj-novo': if (!rhConsulta()) abrirPrestador(null); break;
