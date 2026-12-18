@@ -2126,8 +2126,13 @@ var PLSCOM = (function() {
               '<div class="pp-sg-l">Nome do responsável: ' + (resp ? '<u>' + esc(resp) + '</u>' : '<span class="pp-bl"></span>') + '</div>' +
               '<div class="pp-sg-l">CNPJ: ' + (cnpj ? '<u>' + esc(cnpj) + '</u>' : '<span class="pp-bl"></span>') + '</div></div>';
           }
+          if (loc && !ehContrato && !tot.diaria) {
+            // locação mensal: a proposta não é assinada; o cliente assina o Contrato de Locação (aba Contratos, depois de aprovada)
+            row('<div class="pp-keep" style="margin-top:6mm;font-size:.92em"><b>Formalização:</b> aprovada esta proposta, a locação será formalizada por meio do <b>Contrato de Locação</b>, que será enviado para assinatura.</div>');
+          } else {
           pend = '<h2 class="pp-h2 pp-h2-ac"><span>ACEITAÇÃO DA PROPOSTA</span></h2>';
           row('<div class="pp-sign">' + bloco(com, EMP.nome, lb.a, EMP.cnpj, com ? 'Vyctor Paes da Silva Dias' : '') + bloco(false, nomeAss.toUpperCase(), lb.b, p.cliente_cnpj || '', '') + '</div>');
+          }
 
           var grupo = d.modelo === 'PARCEIRO', logoDoc = grupo ? COM_IMG.logoGrupo : COM_IMG.logo, parc = d.parceiro || '';
           var titulo = (ehContrato ? 'CONTRATO DE LOCAÇÃO' : 'PROPOSTA COMERCIAL') + ' · Nº ' + (p.codigo || '000-00');

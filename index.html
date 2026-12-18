@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v166 — 18/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v168 — 18/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -9503,12 +9503,18 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return t;
         }
         function pjValor(p) { var v = Number(p.valor_mensal || 0); if (v > 0) return v; var t = 0; (p.servicos || []).forEach(function(x) { if (x.recorrente) t += Number(x.valor || 0); }); return t; }
+        // Sem a permissão "rh_completo" o RH só CONSULTA o cadastro: não vê salários, benefícios nem valores e não altera nada
+        function rhConsulta() { return !ehAdmin() && !(perfilAtual && perfilAtual.permissoes && perfilAtual.permissoes.rh_completo === true); }
         function renderColab() {
+          var CONS = rhConsulta();
+          var tb = document.querySelector('#rh-p-colab [data-sx="rh-empresas"]'); if (tb) tb.style.display = CONS ? 'none' : '';
+          tb = document.querySelector('#rh-p-colab [data-sx="rh-novo"]'); if (tb) tb.style.display = CONS ? 'none' : '';
+          tb = document.querySelector('#rh-p-colab [data-sx="rh-pj-novo"]'); if (tb) tb.style.display = CONS ? 'none' : '';
           var q = norm(R.fBusca), todos = R.colab, at = todos.filter(ativo), reg = R.fReg || '';
           var folha = 0, venc = 0, alerta = 0;
           at.forEach(function(c) { folha += folhaMensal(c); var s = feriasStatus(c); if (s.v === 2) venc++; else if (s.v === 1) alerta++; });
           var pat = R.prest.filter(prestAtivo); pat.forEach(function(p) { folha += pjValor(p); });
-          $('rh-kpis').innerHTML = kpi('Ativos', at.length + pat.length, at.length + ' CLT · ' + pat.length + ' PJ', '#16a34a') + kpi('Folha mensal estimada', brl(folha), 'salário + benefícios fixos + PJ', '#334155') +
+          $('rh-kpis').innerHTML = kpi('Ativos', at.length + pat.length, at.length + ' CLT · ' + pat.length + ' PJ', '#16a34a') + (CONS ? '' : kpi('Folha mensal estimada', brl(folha), 'salário + benefícios fixos + PJ', '#334155')) +
             kpi('Férias vencidas (CLT)', venc, '', 'var(--pls-red)') + kpi('Férias a vencer (90 dias)', alerta, '', 'var(--accent)') + kpi('Desligados / encerrados', (todos.length - at.length) + (R.prest.length - pat.length), '', '#64748b');
           var lista = reg === 'pj' ? [] : todos.filter(function(c) {
             if (R.fSit === 'ativos' && !ativo(c)) return false;
@@ -9523,19 +9529,19 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var rowsC = lista.map(function(c) {
             var e = empPorId(c.empresa_id), fs = feriasStatus(c);
             return { nome: c.nome, h: '<tr' + (ativo(c) ? '' : ' class="sx-row-enc"') + '><td><b>' + esc(c.nome) + '</b> <span class="sx-pill sx-ok">CLT</span><br><span class="sx-muted">' + esc(c.cpf || '') + '</span></td><td>' + esc(c.funcao || '—') + '</td><td>' + esc(e ? e.nome.split(' ').slice(0, 2).join(' ') : '—') + '</td>' +
-              '<td>' + fd(c.admissao) + '</td><td>' + tempoCasa(c) + '</td><td style="text-align:right;font-weight:700">' + brl(c.salario) + '</td>' +
+              '<td>' + fd(c.admissao) + '</td><td>' + tempoCasa(c) + '</td>' + (CONS ? '' : '<td style="text-align:right;font-weight:700">' + brl(c.salario) + '</td>') +
               '<td>' + (ativo(c) ? '<span class="sx-pill sx-st-ok">ATIVO</span>' : '<span class="sx-pill sx-st-enc">DESLIGADO ' + fd(c.demissao) + '</span>') + '</td>' +
-              '<td class="sx-acoes">' + btnPasta('colaborador', c.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="c" data-id="' + c.id + '" title="Mudar de CLT para PJ">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-excluir" data-id="' + c.id + '">Excluir</button></td></tr>' };
+              '<td class="sx-acoes">' + (CONS ? '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Ver cadastro</button>' : btnPasta('colaborador', c.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-editar" data-id="' + c.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="c" data-id="' + c.id + '" title="Mudar de CLT para PJ">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-excluir" data-id="' + c.id + '">Excluir</button>') + '</td></tr>' };
           });
           var rowsP = listaPj.map(function(p) {
             var e = empPorId(p.empresa_id);
             return { nome: p.nome, h: '<tr' + (prestAtivo(p) ? '' : ' class="sx-row-enc"') + '><td><b>' + esc(p.nome) + '</b> <span class="sx-pill sx-hoje">' + (ehDiarista(p) ? 'DIARISTA' : 'PJ') + '</span><br><span class="sx-muted">' + esc(p.cnpj ? 'CNPJ ' + p.cnpj : p.cpf ? 'CPF ' + p.cpf : '') + '</span></td><td>' + esc(p.funcao || '—') + '</td><td>' + esc(e ? e.nome.split(' ').slice(0, 2).join(' ') : '—') + '</td>' +
-              '<td>' + fd(p.inicio) + '</td><td>' + (p.contrato_assinado ? 'Contrato assinado' : '<span class="sx-muted">Sem contrato</span>') + '</td><td style="text-align:right;font-weight:700">' + brl(pjValor(p)) + '</td>' +
+              '<td>' + fd(p.inicio) + '</td><td>' + (p.contrato_assinado ? 'Contrato assinado' : '<span class="sx-muted">Sem contrato</span>') + '</td>' + (CONS ? '' : '<td style="text-align:right;font-weight:700">' + brl(pjValor(p)) + '</td>') +
               '<td>' + (prestAtivo(p) ? '<span class="sx-pill sx-st-ok">ATIVO</span>' : '<span class="sx-pill sx-st-enc">ENCERRADO ' + fd(p.fim) + '</span>') + '</td>' +
-              '<td class="sx-acoes">' + btnPasta('prestador', p.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-pj-editar" data-id="' + p.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="p" data-id="' + p.id + '" title="Mudar de PJ para CLT">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-pj-excluir" data-id="' + p.id + '">Excluir</button></td></tr>' };
+              '<td class="sx-acoes">' + (CONS ? '' : btnPasta('prestador', p.id) + '<button type="button" class="btn-pls-secondary" data-sx="rh-pj-editar" data-id="' + p.id + '">Editar</button> <button type="button" class="btn-pls-secondary" data-sx="rh-vinc" data-ent="p" data-id="' + p.id + '" title="Mudar de PJ para CLT">⇄ Vínculo</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-pj-excluir" data-id="' + p.id + '">Excluir</button>') + '</td></tr>' };
           });
           var todasL = rowsC.concat(rowsP).sort(function(a, b) { return norm(a.nome).localeCompare(norm(b.nome)); });
-          $('rh-tabela').innerHTML = todasL.length ? '<table class="table-pls"><thead><tr><th>Nome</th><th>Função</th><th>Empresa</th><th>Admissão / início</th><th>Tempo / contrato</th><th style="text-align:right">Salário / valor mensal</th><th>Situação</th><th></th></tr></thead><tbody>' +
+          $('rh-tabela').innerHTML = todasL.length ? '<table class="table-pls"><thead><tr><th>Nome</th><th>Função</th><th>Empresa</th><th>Admissão / início</th><th>Tempo / contrato</th>' + (CONS ? '' : '<th style="text-align:right">Salário / valor mensal</th>') + '<th>Situação</th><th></th></tr></thead><tbody>' +
             todasL.map(function(x) { return x.h; }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum colaborador. Clique em “Novo colaborador”.</div>';
         }
 
@@ -9606,6 +9612,18 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function abrirColab(id, nomePre) {
           var c = id ? colabPorId(id) : null;
+          if (rhConsulta()) {
+            // só consulta: sem salário, benefícios, FGTS e GestãoClick; campos travados; nada é gravado
+            if (!c) return;
+            abrirModal('Cadastro de ' + c.nome + ' (somente consulta)', formColab(c), 'Fechar', function() {});
+            ['rh-m-sal', 'rh-m-fgts', 'rh-m-gc'].forEach(function(i) { var e = $(i), g = e && e.closest('.form-group'); if (g) g.remove(); });
+            var cp = $('modal-generico-corpo');
+            [].slice.call(cp.querySelectorAll('.sx-sec')).forEach(function(x) { if (/^Benef/.test(x.textContent)) x.remove(); });
+            [$('rh-bens')].forEach(function(x) { if (x) x.remove(); });
+            [].slice.call(cp.querySelectorAll('.sx-bens-add')).forEach(function(x) { x.remove(); });
+            [].slice.call(cp.querySelectorAll('input,select,textarea,button')).forEach(function(x) { x.disabled = true; });
+            return;
+          }
           var regSel = c ? '' : '<div class="form-group" style="margin-bottom:.6rem"><label class="form-label">Regime</label><select id="rh-m-regime" class="form-control"><option value="clt" selected>CLT (colaborador)</option><option value="pj">PJ (prestador de serviço)</option><option value="diarista">Diarista (paga por dia trabalhado)</option></select></div>';
           abrirModal(c ? 'Editar colaborador' : 'Novo colaborador', regSel + formColab(c || (nomePre ? { nome: nomePre, salario: 0, fgts_separado: true, beneficios: [] } : null)), 'Salvar', function() {
             var bens = [];
@@ -11861,8 +11879,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div class="pp-sg-l">Nome do responsável: ' + (resp ? '<u>' + esc(resp) + '</u>' : '<span class="pp-bl"></span>') + '</div>' +
               '<div class="pp-sg-l">CNPJ: ' + (cnpj ? '<u>' + esc(cnpj) + '</u>' : '<span class="pp-bl"></span>') + '</div></div>';
           }
+          if (loc && !ehContrato && !tot.diaria) {
+            // locação mensal: a proposta não é assinada; o cliente assina o Contrato de Locação (aba Contratos, depois de aprovada)
+            row('<div class="pp-keep" style="margin-top:6mm;font-size:.92em"><b>Formalização:</b> aprovada esta proposta, a locação será formalizada por meio do <b>Contrato de Locação</b>, que será enviado para assinatura.</div>');
+          } else {
           pend = '<h2 class="pp-h2 pp-h2-ac"><span>ACEITAÇÃO DA PROPOSTA</span></h2>';
           row('<div class="pp-sign">' + bloco(com, EMP.nome, lb.a, EMP.cnpj, com ? 'Vyctor Paes da Silva Dias' : '') + bloco(false, nomeAss.toUpperCase(), lb.b, p.cliente_cnpj || '', '') + '</div>');
+          }
 
           var grupo = d.modelo === 'PARCEIRO', logoDoc = grupo ? COM_IMG.logoGrupo : COM_IMG.logo, parc = d.parceiro || '';
           var titulo = (ehContrato ? 'CONTRATO DE LOCAÇÃO' : 'PROPOSTA COMERCIAL') + ' · Nº ' + (p.codigo || '000-00');
@@ -12044,7 +12067,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var ass = fs.length ? fs.slice(0, 3).map(function(a) { return '<a href="#" class="sx-pill sx-st-ok" style="display:block;margin-bottom:3px;text-decoration:none" data-cm="pd-open" data-id="' + a.id + '" title="' + esc(a.nome) + '">📎 ' + esc(a.tipo) + '</a>'; }).join('') + (fs.length > 3 ? '<span class="sx-muted">+ ' + (fs.length - 3) + ' documento(s)</span>' : '') : '<span class="sx-pill sx-hoje">Falta anexar</span>';
               return '<tr><td><b>' + esc(p.codigo) + '</b></td><td>' + (p.tipo === 'locacao' ? 'Locação' : 'Manutenção') + '</td><td><b>' + esc(p.cliente_nome) + '</b></td><td>' + esc(resumoProp(p)) + '</td><td>' + fd(p.aprovada_em) + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + (ehDiaria(p) ? brl(totaisDe(p).total) : brl(p.valor_mensal)) + (ehDiaria(p) ? '<br><span class="sx-muted">total (diária' + (totaisDe(p).frete > 0 ? ' + frete ' + brl(totaisDe(p).frete) : '') + ')</span>' : '') + '</td><td>' + ass + '</td><td class="sx-acoes" style="white-space:normal">' +
-                '<button type="button" class="btn-pls-secondary" data-cm="pdf" data-id="' + p.id + '">🖨 PDF</button> ' + (p.tipo === 'locacao' && !ehDiaria(p) ? '<button type="button" class="btn-pls-secondary" data-cm="contrato" data-id="' + p.id + '" title="Imprime com todas as cláusulas, como contrato">📜 Contrato</button> ' : '') +
+                (p.tipo === 'locacao' && !ehDiaria(p) ? '<button type="button" class="btn-pls-primary" data-cm="contrato" data-id="' + p.id + '" title="Imprime o contrato com todas as cláusulas, para o cliente assinar">📜 Contrato (imprimir p/ assinar)</button> ' : '<button type="button" class="btn-pls-secondary" data-cm="pdf" data-id="' + p.id + '">🖨 PDF</button> ') +
                 '<button type="button" class="btn-pls-primary" data-cm="docs" data-id="' + p.id + '" title="Anexar, abrir, trocar ou excluir os documentos assinados">📎 Documentos' + (fs.length ? ' (' + fs.length + ')' : '') + '</button> ' +
                 '<button type="button" class="btn-pls-secondary" data-cm="ver-loc" data-id="' + p.id + '">Ver em Locações</button> ' +
                 '<button type="button" class="btn-pls-secondary sx-del" data-cm="reverter" data-id="' + p.id + '">Reverter</button></td></tr>';
@@ -12525,7 +12548,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return '<tr><td><b>' + esc(a.tipo) + '</b></td><td>' + esc(a.nome) + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '<br><span class="sx-muted">' + esc(a.criado_por || '') + '</span></td>' +
               '<td class="sx-acoes" style="white-space:normal"><button type="button" class="btn-pls-secondary" data-cm="pd-open" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-cm="pd-troca" data-id="' + a.id + '">Trocar arquivo</button> <button type="button" class="btn-pls-secondary sx-del" data-cm="pd-del" data-id="' + a.id + '">Excluir</button></td></tr>';
           }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum documento anexado ainda.</div>';
-          return h + '<h4 style="margin:1rem 0 0.4rem">➕ Anexar mais documentos</h4><div class="form-grid"><div class="form-group"><label class="form-label">Tipo</label><select id="pd-tipo" class="form-control">' + PD_TIPOS.map(function(t) { return '<option>' + t + '</option>'; }).join('') + '</select></div>' +
+          return h + '<h4 style="margin:1rem 0 0.4rem">➕ Anexar mais documentos</h4><div class="form-grid"><div class="form-group"><label class="form-label">Tipo</label><select id="pd-tipo" class="form-control">' + PD_TIPOS.map(function(t) { var pp = propPorId(pid) || (L.props && L.props[pid]), padrao = pp && pp.tipo === 'locacao' && !ehDiaria(pp) ? 'Contrato assinado' : 'Proposta assinada'; return '<option' + (t === padrao ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
             '<div class="form-group"><label class="form-label">Arquivos (PDF, JPG ou PNG, até 15 MB cada) — pode escolher vários</label><input id="pd-file" type="file" multiple class="form-control" accept="image/*,application/pdf"></div></div>' +
             '<button type="button" class="btn-pls-primary" data-cm="pd-add" data-id="' + pid + '">📎 Anexar</button>';
         }
@@ -16107,7 +16130,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'lo-ren-del': renRemover(id); break;
             case 'lo-imprimir': imprimirFaturas(); break;
             case 'rh-sub': subRh = a.getAttribute('data-v'); renderRh(); break;
-            case 'rh-novo': abrirColab(null); break;
+            case 'rh-novo': if (!rhConsulta()) abrirColab(null); break;
             case 'dia-sem': DIA.fim = isoAdd(DIA.fim || diaFimPadrao(), parseInt(a.getAttribute('data-d'), 10)); renderDia(); break;
             case 'dia-novo': abrirDiarista(null); break;
             case 'dia-editar': abrirDiarista(id); break;
@@ -16122,8 +16145,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'dia-atualizar': { var gg3 = R.diapag.filter(function(x) { return x.id === id; })[0]; if (gg3) { var n3 = diaDias(gg3.prestador_id, gg3.ini, gg3.fim).length; diaAtualizar(gg3.id, { dias: n3, dias_ponto: n3, total: diaTotal(n3, gg3.valor_diaria, gg3.ajustes) }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); } break; }
             case 'dia-fim': break;
             case 'rh-editar': abrirColab(id); break;
-            case 'rh-excluir': excluirColab(id); break;
-            case 'rh-empresas': abrirEmpresas(); break;
+            case 'rh-excluir': if (!rhConsulta()) excluirColab(id); break;
+            case 'rh-empresas': if (!rhConsulta()) abrirEmpresas(); break;
             case 'rh-emp-add': $('rh-emps').insertAdjacentHTML('beforeend', R._empLinha()); break;
             case 'rh-ben-add': {
               var p = a.getAttribute('data-p');
@@ -16160,7 +16183,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-arq-abrir': abrirArquivo(id); break;
             case 'rh-arq-del': excluirArquivo(id); break;
             case 'rh-pj-mes': R.compPj = addMes(R.compPj, parseInt(a.getAttribute('data-d'), 10)); renderPj(); break;
-            case 'rh-pj-novo': abrirPrestador(null); break;
+            case 'rh-pj-novo': if (!rhConsulta()) abrirPrestador(null); break;
             case 'rh-r-des': desfazerRecibo(id); break;
             case 'rh-rs-calc': R.rs.fgts = ($('rh-rs-fgts') || {}).value || ''; rsRecalc(); renderRescisao(); break;
             case 'rh-rs-add': $('rh-rs-lin').insertAdjacentHTML('beforeend', rsLinha({ desc: '', ref: '', venc: 0, dsc: 0 })); break;
@@ -16170,8 +16193,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-rs-pago': chk(sb.from('rh_rescisoes').update({ pago: a.getAttribute('data-v') === '1', data_pagamento: a.getAttribute('data-v') === '1' ? hoje() : null }).eq('id', id).select()).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
             case 'rh-rs-hdel': if (confirm('Desfazer esta rescisão? O registro será apagado (o cadastro do colaborador não muda). Os vales descontados nela voltam para o mês e os meses dela voltam a poder gerar recibo.')) chk(sb.from('rh_lancamentos').update({ desc_destino: null }).eq('desc_destino', 'resc-' + id).select()).then(function() { return chk(sb.from('rh_rescisoes').delete().eq('id', id).select()); }).then(carregarRh).then(renderRescisao).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
             case 'rh-pj-des': desfazerPj(id); break;
-            case 'rh-pj-editar': if (ehDiarista(prestPorId(id))) abrirDiarista(id); else abrirPrestador(id); break;
-            case 'rh-vinc': mudarVinculo(a.getAttribute('data-ent'), id); break;
+            case 'rh-pj-editar': if (rhConsulta()) break; if (ehDiarista(prestPorId(id))) abrirDiarista(id); else abrirPrestador(id); break;
+            case 'rh-vinc': if (rhConsulta()) break; mudarVinculo(a.getAttribute('data-ent'), id); break;
             case 'rh-pj-excluir': excluirPrestador(id); break;
             case 'rh-pj-gerar': gerarPj(id); break;
             case 'rh-pj-ajustar': abrirAjustePj(id); break;
@@ -16247,6 +16270,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         { k: 'setor_parceiros', g: 'setores', t: 'Parceiros (ver equipamentos, orçamentos e comissões)' },
         { k: 'setor_frota', g: 'setores', t: 'Frota (cadastro de equipamentos, sem valores)' },
         { k: 'setor_rh', g: 'setores', t: 'RH' },
+        { k: 'rh_completo', g: 'acoes', t: 'RH: ver salários, benefícios e valores e poder alterar o cadastro dos colaboradores (sem isso, só consulta o cadastro)' },
         { k: 'setor_comercial', g: 'setores', t: 'Comercial' },
         { k: 'setor_manutencao', g: 'setores', t: 'Manutenção' },
         { k: 'setor_clientes', g: 'setores', t: 'Clientes' },
