@@ -1839,7 +1839,7 @@ var PLSCOM = (function() {
         // =================================================================
         var EMP = {
           nome: 'PLS EMPILHADEIRAS', cnpj: '27.133.431/0001-82', cidade: 'Macaé',
-          fones: ['+55 22 2006-0763', '+55 22 99979-7662', '+55 22 99989-2079'], foneLinha: '+55 22 2006-0763 | 22 99979-7662 | 22 99989-2079',
+          fones: ['+55 22 99221-5454'], foneLinha: '+55 22 99221-5454',
           email: 'pls@plsempilhadeiras.com.br', site: 'plsempilhadeiras.com.br', insta: '@pls_empilhadeiras',
           end: 'Avenida Lacerda Agostinho, 110 | linha azul km 03 – Virgem Santa – Macaé RJ'
         };
@@ -1978,7 +1978,7 @@ var PLSCOM = (function() {
           porDia = bruto; if (diaria) bruto = r2(bruto * dias);
           var desc = d.descTipo === 'pct' ? r2(bruto * Number(d.desc || 0) / 100) : r2(Number(d.desc || 0));
           if (desc > bruto) desc = bruto; if (desc < 0) desc = 0;
-          return { bruto: r2(bruto), desc: desc, liq: r2(bruto - desc), mob: r2(mob), des: r2(des), diaria: diaria, dias: dias, porDia: r2(porDia) };
+          return { bruto: r2(bruto), desc: desc, liq: r2(bruto - desc), mob: r2(mob), des: r2(des), frete: r2(mob + des), total: r2(bruto - desc + mob + des), diaria: diaria, dias: dias, porDia: r2(porDia) };
         }
         function liqPorItem(p) {
           var t = totaisDe(p), itens = (p.dados && p.dados.itens) || [], out = [], soma = 0;
@@ -2109,6 +2109,7 @@ var PLSCOM = (function() {
                 if (tot.desc > 0) { L2.push({ k: rotDesc, v: '− ' + moedaPP(tot.desc) }); L2.push({ k: 'Valor mensal com desconto', v: moedaPP(tot.liq), b: 1 }); }
                 }
                 if (its2.length <= 1) { L2.push({ k: 'Mobilização', v: tot.mob ? moedaPP(tot.mob) : '—' }); L2.push({ k: 'Desmobilização', v: tot.des ? moedaPP(tot.des) : '—' }); }
+                if (tot.diaria && tot.frete > 0) L2.push({ k: 'Valor total (locação + mobilização + desmobilização)', v: moedaPP(tot.total) + ' (' + extMoeda(tot.total) + ')', b: 1 });
               } else {
                 if (tot.desc > 0) { L2.push({ k: 'Valor mensal', v: moedaPP(tot.bruto) }); L2.push({ k: rotDesc, v: '− ' + moedaPP(tot.desc) }); }
                 L2.push({ k: tot.desc > 0 ? 'Valor mensal com desconto' : 'Valor mensal', v: moedaPP(tot.liq) + ' (' + extMoeda(tot.liq) + ')', b: tot.desc > 0 });
@@ -2147,12 +2148,12 @@ var PLSCOM = (function() {
               '</div>' +
             '</section>';
           var header = '<div class="pp-head"><img src="' + logoDoc + '" alt="PLS"><b>' + esc(titulo) + '</b></div>';
-          var footerGrupo = '<div class="pp-foot pp-foot-fixed"><div><b>' + EMP.nome + '</b> · CNPJ ' + EMP.cnpj + ' · (22) 2006-0763 · ' + esc(EMP.email) + ' · Macaé/RJ<br>' + (function() {
+          var footerGrupo = '<div class="pp-foot pp-foot-fixed"><div><b>' + EMP.nome + '</b> · CNPJ ' + EMP.cnpj + ' · (22) 99221-5454 · ' + esc(EMP.email) + ' · Macaé/RJ<br>' + (function() {
             var PD = /big\s*maq/i.test(parc) ? { n: 'BIG MAQ EQUIPAMENTOS', c: '21.007.848/0001-12', t: '(11) 2746-3025', l: 'Itaquaquecetuba/SP' } : null;
             return PD ? '<b>' + PD.n + '</b> · CNPJ ' + PD.c + ' · ' + PD.t + ' · ' + PD.l : (parc ? '<b>' + esc(parc) + '</b>' : '');
           })() + '</div></div>';
           var footer = grupo ? footerGrupo : '<div class="pp-foot pp-foot-fixed"><div><b>' + EMP.nome + '</b> · CNPJ: ' + EMP.cnpj + ' | Avenida Lacerda Agostinho, 110 | Linha Azul km 03 · Virgem Santa · Macaé/RJ<br>' +
-            'Telefones: (22) 2006-0763 | (22) 99979-7662 | (22) 99989-2079 | E-mail: ' + esc(EMP.email) + '<br>Site: ' + esc(EMP.site) + ' | Instagram: ' + esc(EMP.insta) + '</div></div>';
+            'Telefone: (22) 99221-5454 | E-mail: ' + esc(EMP.email) + '<br>Site: ' + esc(EMP.site) + ' | Instagram: ' + esc(EMP.insta) + '</div></div>';
           if (loc && ehContrato && d.modelo === 'PARCEIRO') { rows = contratoGrupoRows(p, d, tot); cover = ''; }
           return '<div class="pp' + (grupo ? ' pp-grupo' : '') + '">' + cover + '<table class="pp-doc"><thead><tr><td>' + header + '</td></tr></thead><tbody>' + rows.join('') + '</tbody><tfoot><tr><td><div class="pp-foot-sp"></div></td></tr></tfoot></table>' + footer + '</div>';
         }
@@ -2931,7 +2932,7 @@ var PLSEQ = (function() {
 var PLSOS = (function() {
   var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
   var C = { sb: null, chk: function(p) { return p.then(function(r) { if (r.error) throw r.error; return r; }); }, nome: function() { return ''; }, tecnicos: function() { return []; }, clientes: function() { return []; }, logo: '', toast: function(m) { alert(m); }, onSaved: null, onClose: null, empresa: 'PLS EMPILHADEIRAS', admin: function() { return false; } };
-  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul) - Virgem Santa', l2: 'Macaé/RJ - CEP: 27948-005', tel: '(22)2006-0763 - (22)99979-7662', mail: 'pls@plsempilhadeiras.com.br', site: 'plsempilhadeiras.com.br', resp: 'Carlos Alberto Coelho Fernandes' };
+  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul) - Virgem Santa', l2: 'Macaé/RJ - CEP: 27948-005', tel: '(22) 99221-5454', mail: 'pls@plsempilhadeiras.com.br', site: 'plsempilhadeiras.com.br', resp: 'Carlos Alberto Coelho Fernandes' };
   var CONDS = [['Operando normalmente.', 'Operando'], ['Operando com pendências.', 'Com pendências'], ['Fora de operação.', 'Parado']];
   var S = null, ROOT = null, REG = null, PDFB = null, PDFN = '', PODE_EXC = false, EQS = [], PODE_SIG = null;
   var BUCKET = 'man-fotos';
@@ -3283,7 +3284,7 @@ var PLSOS = (function() {
 var PLSENT = (function() {
   var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
   var C = { sb: null, chk: function(p) { return p.then(function(r) { if (r.error) throw r.error; return r; }); }, nome: function() { return ''; }, tecnicos: function() { return []; }, clientes: function() { return []; }, logo: '', toast: function(m) { alert(m); }, onSaved: null, onClose: null, admin: function() { return false; } };
-  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22)2006-0763 - (22)99979-7662' };
+  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22) 99221-5454' };
   var UNS = ['un', 'pç', 'cx', 'kg', 'L', 'm', 'jogo', 'par', 'galão', 'balde', 'botija'];
   var S = null, ROOT = null, REG = null, PDFB = null, PDFN = '', PODE_EXC = false;
   var BUCKET = 'man-fotos';
@@ -3796,7 +3797,7 @@ var PLSMOV = (function() {
   var OPN = { carga: 'Carga', descarga: 'Descarga', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', ambos: '⬆⬇ Carga e descarga' };
   function opNome(o, ic) { var m = ic ? OPI : OPN; return m[o] || m.carga; }
   var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos', PDFB = null, PDFN = '';
-  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22)2006-0763 - (22)99979-7662' };
+  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22) 99221-5454' };
   function stor() { return C.sb.storage.from(BUCKET); }
   function novoId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now() + Math.random().toString(16).slice(2); }
   function subirDataUrl(d) { var p = 'mov/' + novoId() + '.jpg'; return fetch(d).then(function(r) { return r.blob(); }).then(function(b) { return stor().upload(p, b, { contentType: 'image/jpeg', upsert: false }); }).then(function(r) { if (r.error) throw r.error; return p; }); }
