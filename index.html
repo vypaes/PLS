@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v178 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v179 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8244,7 +8244,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return Promise.all([
             chk(sb.from('loc_itens').select('*').order('created_at')),
             chk(sb.from('loc_faturas').select('*').gte('competencia', de)),
-            chk(sb.from('com_propostas').select('id,codigo,tipo,status,assinado_path,assinado_nome')).catch(function() { return { data: [] }; }),
+            chk(sb.from('com_propostas').select('id,codigo,tipo,status,assinado_path,assinado_nome,dados')).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_anexos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_renovacoes').select('*').order('created_at')).catch(function() { return { data: [] }; }),
             chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
