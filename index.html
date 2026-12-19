@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v173 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v174 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11363,8 +11363,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         });
 
         var CATS = {
-          colaborador: [{ v: 'atestado', t: 'Atestado médico' }, { v: 'recibo', t: 'Recibo de pagamento assinado' }, { v: 'contrato', t: 'Contrato / admissão' }, { v: 'documento', t: 'Documento pessoal' }, { v: 'aso', t: 'Exame / ASO' }, { v: 'ferias', t: 'Férias (aviso / recibo)' }, { v: 'decimo', t: '13º salário' }, { v: 'outros', t: 'Outros' }],
-          prestador: [{ v: 'contrato', t: 'Contrato assinado' }, { v: 'nf', t: 'Nota fiscal' }, { v: 'recibo', t: 'Recibo assinado' }, { v: 'documento', t: 'Documento (CNPJ, etc.)' }, { v: 'outros', t: 'Outros' }]
+          colaborador: [{ v: 'atestado', t: 'Atestado médico' }, { v: 'recibo', t: 'Recibo de pagamento assinado' }, { v: 'contrato', t: 'Contrato / admissão' }, { v: 'documento', t: 'Documento pessoal' }, { v: 'aso', t: 'Exame / ASO' }, { v: 'ferias', t: 'Férias (aviso / recibo)' }, { v: 'decimo', t: '13º salário' }, { v: 'rescisao', t: 'Rescisão de contrato' }, { v: 'outros', t: 'Outros' }],
+          prestador: [{ v: 'contrato', t: 'Contrato assinado' }, { v: 'nf', t: 'Nota fiscal' }, { v: 'recibo', t: 'Recibo assinado' }, { v: 'documento', t: 'Documento (CNPJ, etc.)' }, { v: 'rescisao', t: 'Rescisão de contrato' }, { v: 'outros', t: 'Outros' }]
         };
         var pastaCtx = null;
         function arqDe(ent, id) { return R.arq.filter(function(a) { return a.entidade === ent && a.entidade_id === id; }); }
@@ -11541,7 +11541,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             selF.value = fCat;
           }
           var fQ = norm(($('arq-f-q') || {}).value || ''), fMes = ($('arq-f-mes') || {}).value || '', ord = ($('arq-f-ord') || {}).value || 'recente';
-          var nomeArq = function(a) { return norm(a.descricao || a.nome_arquivo || ''); };
+          var nomeArq = function(a) { return norm(catNome(cx.ent, a.categoria) + ' ' + (a.descricao || a.nome_arquivo || '')); };
           if (ord === 'antigo') todos.reverse();
           else if (ord === 'nome') todos.sort(function(a, b) { return nomeArq(a).localeCompare(nomeArq(b), 'pt-BR', { numeric: true }); });
           else if (ord === 'mes') todos.sort(function(a, b) { return String(b.competencia || '').localeCompare(String(a.competencia || '')) || String(b.created_at).localeCompare(String(a.created_at)); });
@@ -11552,7 +11552,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return true;
           });
           el.innerHTML = !l.length && todos.length ? '<div class="sx-vazio">Nenhum arquivo neste filtro.</div>' : l.length ? '<div class="sx-muted" style="margin-bottom:0.3rem">' + l.length + ' de ' + todos.length + ' arquivo(s)</div><div class="table-container"><table class="table-pls"><thead><tr><th>Arquivo</th><th>Tipo</th><th>Mês</th><th>Enviado</th><th></th></tr></thead><tbody>' + l.map(function(a) {
-            return '<tr><td>' + (/pdf/.test(a.mime || '') ? '📄' : '🖼') + ' <b>' + esc(a.descricao || a.nome_arquivo) + '</b><br><span class="sx-muted">' + esc(a.nome_arquivo) + ' · ' + tamanhoTxt(a.tamanho || 0) + '</span></td>' +
+            return '<tr><td>' + (/pdf/.test(a.mime || '') ? '📄' : '🖼') + ' <b>' + esc(catNome(cx.ent, a.categoria)) + '</b><br><span class="sx-muted">' + esc(a.descricao && a.descricao !== a.nome_arquivo ? a.descricao + ' · ' : '') + esc(a.nome_arquivo) + ' · ' + tamanhoTxt(a.tamanho || 0) + '</span></td>' +
               '<td>' + esc(catNome(cx.ent, a.categoria)) + '</td><td>' + (a.competencia ? esc(nomeMes(a.competencia)) : '—') + '</td><td>' + fd(String(a.created_at).slice(0, 10)) + '<br><span class="sx-muted">' + esc(a.enviado_por || '') + '</span></td>' +
               '<td class="sx-acoes">' + (rhConsulta() ? '' : '<button type="button" class="btn-pls-secondary" data-sx="rh-arq-abrir" data-id="' + a.id + '">Abrir</button> <button type="button" class="btn-pls-secondary" data-sx="rh-arq-edit" data-id="' + a.id + '">✏ Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-arq-del" data-id="' + a.id + '">Excluir</button>') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nada guardado ainda.</div>';

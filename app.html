@@ -1354,8 +1354,8 @@ function enviarLanc(ev){
 /* ---------- RH: pasta digital (anexar atestados, recibos assinados, notas...) ---------- */
 var RH={colab:[],prest:[],arq:[],ok:false}, rhV='colab', rhBusca='', rhTodos=false, rhCtx=null;
 var CATS_RH={
-  colaborador:[['atestado','Atestado médico'],['recibo','Recibo de pagamento assinado'],['contrato','Contrato / admissão'],['documento','Documento pessoal'],['aso','Exame / ASO'],['ferias','Férias (aviso / recibo)'],['decimo','13º salário'],['outros','Outros']],
-  prestador:[['contrato','Contrato assinado'],['nf','Nota fiscal'],['recibo','Recibo assinado'],['documento','Documento (CNPJ, etc.)'],['outros','Outros']]
+  colaborador:[['atestado','Atestado médico'],['recibo','Recibo de pagamento assinado'],['contrato','Contrato / admissão'],['documento','Documento pessoal'],['aso','Exame / ASO'],['ferias','Férias (aviso / recibo)'],['decimo','13º salário'],['rescisao','Rescisão de contrato'],['outros','Outros']],
+  prestador:[['contrato','Contrato assinado'],['nf','Nota fiscal'],['recibo','Recibo assinado'],['documento','Documento (CNPJ, etc.)'],['rescisao','Rescisão de contrato'],['outros','Outros']]
 };
 function ehParc(){return !!(perfil&&perfil.parceiro&&perfil.papel!=='admin');}
 function temParc(){return ehParc()||ehAdmin()||!!(perfil&&perfil.permissoes&&perfil.permissoes.setor_parceiros===true);}
@@ -1647,14 +1647,15 @@ function telaRh(){
 }
 function arqsRhHtml(){
   var l=RH.arq.filter(function(a){return rhCtx&&a.entidade===rhCtx.ent&&a.entidade_id===rhCtx.id;});
-  var ord=($('rh-ord')||{}).value||'recente',nm=function(a){return String(a.descricao||a.nome_arquivo||'').toLowerCase();};
+  var ord=($('rh-ord')||{}).value||'recente',nm=function(a){return (nomeCat(a.categoria)+' '+String(a.descricao||a.nome_arquivo||'')).toLowerCase();};
+  var nomeCat=function(v){var c=CATS_RH[rhCtx.ent].filter(function(x){return x[0]===v;})[0];return c?c[1]:v;};
   if(ord==='antigo')l=l.slice().reverse();
   else if(ord==='nome')l=l.slice().sort(function(a,b){return nm(a).localeCompare(nm(b),'pt-BR',{numeric:true});});
   else if(ord==='mes')l=l.slice().sort(function(a,b){return String(b.competencia||'').localeCompare(String(a.competencia||''));});
   var nome=function(v){var c=CATS_RH[rhCtx.ent].filter(function(x){return x[0]===v;})[0];return c?c[1]:v;};
   if($('rh-n'))$('rh-n').textContent=l.length;
   return l.length?l.map(function(a){
-    return '<div class="srv"><div class="tx"><b>'+(/pdf/.test(a.mime||'')?'📄':'🖼')+' '+esc(a.descricao||a.nome_arquivo)+'</b><small>'+esc(nome(a.categoria))+(a.competencia?' · '+a.competencia.slice(5)+'/'+a.competencia.slice(0,4):'')+' · '+br(String(a.created_at).slice(0,10))+'</small></div>'+(rhConsulta()?'':'<button data-rh-abrir="'+a.id+'">Abrir</button><button data-rh-edit="'+a.id+'">✏</button><button data-rh-del="'+a.id+'">🗑</button>')+'</div>';
+    return '<div class="srv"><div class="tx"><b>'+(/pdf/.test(a.mime||'')?'📄':'🖼')+' '+esc(nome(a.categoria))+'</b><small>'+esc(a.descricao&&a.descricao!==a.nome_arquivo?a.descricao:a.nome_arquivo)+(a.competencia?' · '+a.competencia.slice(5)+'/'+a.competencia.slice(0,4):'')+' · '+br(String(a.created_at).slice(0,10))+'</small></div>'+(rhConsulta()?'':'<button data-rh-abrir="'+a.id+'">Abrir</button><button data-rh-edit="'+a.id+'">✏</button><button data-rh-del="'+a.id+'">🗑</button>')+'</div>';
   }).join(''):'<div class="empty">Nada guardado ainda.</div>';
 }
 function abrirPastaRh(ent,id){
