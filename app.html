@@ -2400,7 +2400,7 @@ var PLSCOM = (function() {
     if (p.status === 'APROVADA') docsPar(id);
   }
   // ---------- documentos assinados (anexar por foto: várias páginas viram um PDF só) ----------
-  var DOCS = {}, DTIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo / renovação', 'Outro'], PG = null;
+  var DOCS = {}, DTIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo', 'Termo de responsabilidade', 'Outro'], PG = null;
   function docsPar(pid) {
     return X.chk(X.sb.from('com_proposta_arquivos').select('*').eq('proposta_id', pid).order('created_at')).then(function(r) { DOCS[pid] = r.data || []; }).catch(function() { DOCS[pid] = DOCS[pid] || []; }).then(function() { pintaDocs(pid); });
   }

@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v176 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v177 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8945,7 +8945,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return h;
         }
         // ---------- documentos e renovações da locação ----------
-        var DOC_TIPOS = ['Contrato assinado', 'Ordem de compra', 'Aditivo / renovação', 'Outro'];
+        var DOC_TIPOS = ['Contrato assinado', 'Ordem de compra', 'Aditivo', 'Termo de responsabilidade', 'Outro'];
         function docsCorpo(id) {
           var it = L.itens.filter(function(x) { return x.id === id; })[0]; if (!it) return '';
           var pr = it.proposta_id && L.props[it.proposta_id], an = L.anex[id] || [], rn = (L.ren[id] || []).slice().sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
@@ -12181,7 +12181,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td style="text-align:right;font-weight:700">' + (ehDiaria(p) ? brl(totaisDe(p).total) : brl(p.valor_mensal)) + (ehDiaria(p) ? '<br><span class="sx-muted">' + p.dados.dias + ' diária(s) × ' + brl(totaisDe(p).porDia) + (totaisDe(p).frete > 0 ? ' + frete ' + brl(totaisDe(p).frete) : '') + '</span>' : '<br><span class="sx-muted">/mês</span>') + '</td><td>' + badgeCom(p) + (p.motivo && st === 'RECUSADA' ? '<br><span class="sx-muted">' + esc(p.motivo) + '</span>' : '') + '</td><td class="sx-acoes" style="white-space:normal">' + b + '</td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma proposta ainda. Clique em “Proposta de locação” ou “Proposta de manutenção”.</div>';
         }
-        var PD_TIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo / renovação', 'Outro'];
+        var PD_TIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo', 'Termo de responsabilidade', 'Outro'];
         function renderContratosCom() {
           var q = norm(C.cBusca), ap = C.props.filter(function(p) { return p.status === 'APROVADA'; });
           var rec = 0, semAss = 0; ap.forEach(function(p) { if (!ehDiaria(p)) rec += Number(p.valor_mensal || 0); if (!(C.pf[p.id] || []).length) semAss++; });
