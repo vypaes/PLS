@@ -2228,6 +2228,9 @@ var PLSCOM = (function() {
     }).catch(function(e) { PS.err = (e && e.message) || String(e); }).then(function() { PS.carregando = false; X.repaint(); });
   }
   function livres() { return PS.loc.filter(function(i) { return i.ativo !== false && i.status === 'DISPONÍVEL'; }); }
+  // Proposta: mostra TODAS as máquinas em operação; locada/em manutenção só gera aviso (o bloqueio fica na aprovação do contrato)
+  function todasEq() { return PS.loc.filter(function(i) { return i.ativo !== false && i.status !== 'BAIXADO'; }).sort(function(a, b) { return String(a.equipamento).localeCompare(String(b.equipamento)); }); }
+  function avisoEq(i) { return (!i || !i.status || i.status === 'DISPONÍVEL') ? '' : i.status + (i.cliente ? ' — ' + i.cliente : ''); }
   function emOutra(itemId, exceto) {
     return PS.props.filter(function(p) { return p.id !== exceto && p.tipo === 'locacao' && (p.status === 'RASCUNHO' || p.status === 'ENVIADA') && ((p.dados && p.dados.itens) || []).some(function(i) { return i.item_id === itemId; }); });
   }
@@ -2466,16 +2469,17 @@ var PLSCOM = (function() {
     var dia = E.modalidade === 'diaria';
     return E.itens.map(function(i, k) {
       return '<div class="box pe-it" data-i="' + k + '"><div class="t"><span>' + esc(i.equipamento) + (i.foto_path ? ' 📷' : '') + '</span><button type="button" data-pc="rm-eq" data-i="' + k + '">Remover</button></div>' +
+        (avisoEq(PS.loc.filter(function(x) { return x.id === i.item_id; })[0]) ? '<div class="hint" style="color:#b45309;background:#fef3c7;border-radius:8px;padding:6px 8px;margin:4px 0">⚠ Esta máquina está ' + esc(avisoEq(PS.loc.filter(function(x) { return x.id === i.item_id; })[0])) + '. Pode enviar a proposta, mas o contrato só poderá ser criado quando ela estiver DISPONÍVEL.</div>' : '') +
         '<div class="fld"><label>' + (dia ? 'Valor da diária (R$)' : 'Valor mensal (R$)') + ' *</label><input type="text" inputmode="decimal" class="pe-v" value="' + esc(numStr(i.valor)) + '"></div>' +
         '<div class="row2"><div class="fld"><label>Mobilização (R$)</label><input type="text" inputmode="decimal" class="pe-m" value="' + esc(numStr(i.mob)) + '"></div><div class="fld"><label>Desmobilização (R$)</label><input type="text" inputmode="decimal" class="pe-d" value="' + esc(numStr(i.desmob)) + '"></div></div></div>';
     }).join('');
   }
   function seletorEq() {
     var usados = {}; E.itens.forEach(function(i) { usados[i.item_id] = 1; });
-    var lv = livres().filter(function(i) { return !usados[i.id]; });
-    return '<select id="pe-add-eq"><option value="">➕ Adicionar equipamento DISPONÍVEL (' + lv.length + ')…</option>' + lv.map(function(i) {
+    var lv = todasEq().filter(function(i) { return !usados[i.id]; });
+    return '<select id="pe-add-eq"><option value="">➕ Adicionar equipamento da frota (' + lv.length + ')…</option>' + lv.map(function(i) {
       var ou = emOutra(i.id, E.id);
-      return '<option value="' + esc(i.id) + '">' + esc(i.equipamento) + ' — ' + brl(i.valor) + '/mês' + (ou.length ? ' ⚠ já no orçamento ' + esc(ou[0].codigo) : '') + '</option>';
+      return '<option value="' + esc(i.id) + '">' + esc(i.equipamento) + ' — ' + brl(i.valor) + '/mês' + (avisoEq(i) ? ' 🔴 ' + esc(avisoEq(i)) : '') + (ou.length ? ' ⚠ já no orçamento ' + esc(ou[0].codigo) : '') + '</option>';
     }).join('') + '</select>';
   }
   function blocoMan() {
@@ -2497,7 +2501,7 @@ var PLSCOM = (function() {
       '<div class="fld"><label>Endereço do cliente (vem do cadastro)</label><input type="text" id="pe-end" value="' + esc(E.end) + '" placeholder="Rua, número, bairro, cidade/UF"></div>' +
       (loc ? '<div class="fld"><label>Validade da proposta (dias)</label><input type="number" id="pe-validade" min="1" max="365" value="' + E.validade + '"></div>' : '');
     if (loc) {
-      h += '<div class="sec">EQUIPAMENTOS (SÓ OS DISPONÍVEIS)</div><div class="fld" id="pe-sel">' + seletorEq() + '</div><div id="pe-itens">' + blocoItens() + '</div>' +
+      h += '<div class="sec">EQUIPAMENTOS</div><div class="fld" id="pe-sel">' + seletorEq() + '</div><div id="pe-itens">' + blocoItens() + '</div>' +
         '<div class="sec">MODALIDADE, ENTREGA E PAGAMENTO</div><div class="fld"><label>Modalidade da locação</label><select id="pe-modalidade">' + opts([{ v: 'mensal', t: 'Mensal' }, { v: 'diaria', t: 'Por diária' }], E.modalidade || 'mensal') + '</select></div>' +
         '<div class="fld" id="pe-g-dias" style="' + (dia ? '' : 'display:none') + '"><label>Quantidade de diárias *</label><input type="number" id="pe-dias" min="1" max="365" value="' + (E.dias || '') + '"></div>' +
         '<div class="fld" id="pe-g-mensal" style="' + (dia ? 'display:none' : '') + '"><label>Período mínimo de locação (dias) *</label><input type="number" id="pe-periodo" min="1" max="3650" value="' + (E.periodoMin || '') + '"></div>' +
@@ -2596,6 +2600,7 @@ var PLSCOM = (function() {
     if (t.id === 'pe-add-eq' && t.value) {
       coletar(); var it = PS.loc.filter(function(x) { return x.id === t.value; })[0];
       if (it) E.itens.push({ item_id: it.id, equipamento: it.equipamento, valor: Number(it.valor || 0), mob: Number(it.mobilizacao || 0), desmob: Number(it.desmobilizacao || 0), ficha: it.ficha || '', foto_path: it.foto_path || null });
+      if (it && avisoEq(it)) { try { toast('⚠ ' + it.equipamento + ' está ' + avisoEq(it) + '. Pode seguir com a proposta; só não dá para criar o contrato enquanto não estiver DISPONÍVEL.'); } catch (e) {} }
       $('pe-itens').innerHTML = blocoItens(); $('pe-sel').innerHTML = seletorEq(); resumo(); return;
     }
     if (t.id === 'pe-cliente') {

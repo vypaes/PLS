@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v170 — 18/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v171 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11985,6 +11985,15 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return L.itens.filter(function(i) { return i.tipo === 'locacao' && i.ativo !== false && i.status === 'DISPONÍVEL'; })
             .sort(function(a, b) { return String(a.equipamento).localeCompare(String(b.equipamento)); });
         }
+        // Proposta: lista TODAS as máquinas em operação (não só as disponíveis). Se estiver locada/em manutenção, só avisa; o bloqueio fica na aprovação do contrato.
+        function equipTodos() {
+          return L.itens.filter(function(i) { return i.tipo === 'locacao' && i.ativo !== false && i.status !== 'BAIXADO'; })
+            .sort(function(a, b) { return String(a.equipamento).localeCompare(String(b.equipamento)); });
+        }
+        function avisoStatusEq(i) {
+          if (!i || !i.status || i.status === 'DISPONÍVEL') return '';
+          return i.status + (i.cliente ? ' — ' + i.cliente : '');
+        }
         function emProposta(itemId, exceto) {
           return C.props.filter(function(p) {
             return p.id !== exceto && p.tipo === 'locacao' && (p.status === 'RASCUNHO' || p.status === 'ENVIADA') &&
@@ -12264,7 +12273,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return '<table class="table-pls"><thead><tr><th>Equipamento</th><th style="width:190px">Base de operação / local</th><th style="width:64px">Qtd</th><th style="width:120px">' + (E.modalidade === 'diaria' ? 'Diária unit. (R$)' : 'Valor unit. mensal (R$)') + '</th><th style="width:105px">Mobiliz. (R$)</th><th style="width:105px">Desmobiliz. (R$)</th><th style="width:150px">Prazo</th><th></th></tr></thead><tbody>' +
             E.itens.map(function(i, k) {
               var cad = L.itens.filter(function(x) { return x.id === i.item_id; })[0] || {}, liv = !!i.livre;
-              return '<tr class="cm-it" data-i="' + k + '"><td>' + (liv ? '<textarea class="form-control cm-it-desc" rows="3" placeholder="ex.: Empilhadeira diesel, capacidade de 10 t., com célula de carga. Elevação máxima dos garfos de 3 m, torre duplex">' + esc(i.equipamento) + '</textarea><span class="sx-pill" style="background:#fef3c7;color:#92400e" title="Será cadastrado na frota ao aprovar">✍ digitado — cadastrar na aprovação</span>' : '<b>' + esc(i.equipamento) + '</b>' + (i.foto_path ? ' <span title="Com foto">📷</span>' : ' <span class="sx-muted" title="Cadastre uma foto em Locações → Locações e frota">sem foto</span>') + '<div class="sx-muted" style="font-size:.75rem">Dono: ' + esc(cad.dono || '—') + '</div>') + '</td>' +
+              return '<tr class="cm-it" data-i="' + k + '"><td>' + (liv ? '<textarea class="form-control cm-it-desc" rows="3" placeholder="ex.: Empilhadeira diesel, capacidade de 10 t., com célula de carga. Elevação máxima dos garfos de 3 m, torre duplex">' + esc(i.equipamento) + '</textarea><span class="sx-pill" style="background:#fef3c7;color:#92400e" title="Será cadastrado na frota ao aprovar">✍ digitado — cadastrar na aprovação</span>' : '<b>' + esc(i.equipamento) + '</b>' + (i.foto_path ? ' <span title="Com foto">📷</span>' : ' <span class="sx-muted" title="Cadastre uma foto em Locações → Locações e frota">sem foto</span>') + '<div class="sx-muted" style="font-size:.75rem">Dono: ' + esc(cad.dono || '—') + '</div>' + (avisoStatusEq(cad) ? '<div style="font-size:.76rem;color:#b45309;background:#fef3c7;border-radius:6px;padding:2px 6px;margin-top:3px">⚠ Esta máquina está ' + esc(avisoStatusEq(cad)) + '. A proposta pode ser enviada, mas o contrato só poderá ser criado quando ela estiver DISPONÍVEL.</div>' : '')) + '</td>' +
                 '<td><textarea class="form-control cm-it-loc" rows="2" placeholder="ex.: MODEC-CAJU — Rua Gen. Gurjão, 105, Rio de Janeiro-RJ">' + esc(i.local || '') + '</textarea></td>' +
                 '<td><input class="form-control cm-it-q" type="number" min="1" value="' + qtdI(i) + '"' + (liv ? '' : ' readonly title="Máquina da frota: 1 unidade"') + '></td>' +
                 '<td><input class="form-control cm-it-v" inputmode="decimal" value="' + numStr(i.valor) + '"></td><td><input class="form-control cm-it-m" inputmode="decimal" value="' + numStr(i.mob) + '"></td><td><input class="form-control cm-it-d" inputmode="decimal" value="' + numStr(i.desmob) + '"></td>' +
@@ -12274,11 +12283,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function seletorEquip() {
           var E = C.ed, usados = {}; E.itens.forEach(function(i) { usados[i.item_id] = 1; });
-          var livres = equipLivres().filter(function(i) { return !usados[i.id]; });
-          return '<select id="cm-add-eq" class="form-control" style="max-width:520px"><option value="">➕ Adicionar equipamento DISPONÍVEL (' + livres.length + ')…</option>' +
+          var livres = equipTodos().filter(function(i) { return !usados[i.id]; });
+          return '<select id="cm-add-eq" class="form-control" style="max-width:520px"><option value="">➕ Adicionar equipamento da frota (' + livres.length + ')…</option>' +
             livres.map(function(i) {
               var outras = emProposta(i.id, E.id);
-              return '<option value="' + i.id + '">' + esc(i.equipamento) + ' — ' + brl(i.valor) + '/mês' + (outras.length ? '  ⚠ já na proposta ' + esc(outras[0].codigo) : '') + '</option>';
+              var av = avisoStatusEq(i);
+              return '<option value="' + i.id + '">' + esc(i.equipamento) + ' — ' + brl(i.valor) + '/mês' + (av ? '  🔴 ' + esc(av) : '') + (outras.length ? '  ⚠ já na proposta ' + esc(outras[0].codigo) : '') + '</option>';
             }).join('') + '</select>';
         }
         function linhasMan() {
@@ -12669,6 +12679,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             coletar();
             var it = L.itens.filter(function(x) { return x.id === t.value; })[0];
             if (it) E.itens.push({ item_id: it.id, equipamento: it.equipamento, valor: Number(it.valor || 0), mob: Number(it.mobilizacao || 0), desmob: Number(it.desmobilizacao || 0), ficha: it.ficha || '', foto_path: it.foto_path || null });
+            if (it && avisoStatusEq(it)) showToast('⚠ ' + it.equipamento + ' está ' + avisoStatusEq(it) + '. Pode seguir com a proposta, mas não dá para criar o contrato enquanto ela não estiver DISPONÍVEL.', 8000);
             $('cm-itens').innerHTML = linhasItens(); $('cm-seletor').innerHTML = seletorEquip(); aplicarAuto(); resumoValores(); return;
           }
           if (t.id === 'cm-cliente') {
