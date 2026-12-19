@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v177 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v178 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8264,7 +8264,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           });
         }
         // Fim do contrato de locação: no dia do prazo final (ou depois) o equipamento volta sozinho para DISPONÍVEL e o contrato vai para o histórico (Finalizadas),
-        // sem depender de fatura. Os dados do contrato ficam no item só para as faturas pendentes continuarem aparecendo; quando todas forem enviadas, são limpos.
+        // sem depender de fatura. Os dados do contrato ficam no item para as faturas continuarem aparecendo (pendentes OU já enviadas, até passar o vencimento da fatura final: 40 dias após o fim); só depois são limpos.
         function pendenteOcc(it, limite) {
           if (!it.dia_vencimento || it.dias_antes == null) return false;
           for (var k = -3; k <= 8; k++) { var o = mkOcc(it, addMes(compAtual(), k)); if (!antesDoInicio(o) && o.S >= PRIMEIRO_ENVIO && o.S <= limite && !enviadaOcc(o)) return true; }
@@ -8274,7 +8274,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (L.liberando || !L.itens) return;
           var t = hoje();
           var venc = L.itens.filter(function(it) { return it.tipo !== 'servico' && it.ativo && it.status === 'LOCADA' && it.cliente && !it.prazo_indeterminado && it.data_fim && it.data_fim <= t; });
-          var limpar = L.itens.filter(function(it) { return it.tipo !== 'servico' && it.status !== 'LOCADA' && it.cliente && !it.prazo_indeterminado && it.data_fim && it.data_fim <= t && !pendenteOcc(it, it.data_fim); });
+          var limpar = L.itens.filter(function(it) { return it.tipo !== 'servico' && it.status !== 'LOCADA' && it.cliente && !it.prazo_indeterminado && it.data_fim && it.data_fim <= t && addDias(it.data_fim, 40) < t && !pendenteOcc(it, it.data_fim); });
           if (!venc.length && !limpar.length) return;
           L.liberando = true;
           var zera = { cliente: null, dia_vencimento: null, dias_antes: null, dia_envio: null, primeiro_envio: null, primeiro_venc: null, primeiro_repasse: null, proposta_id: null, data_inicio: null, data_fim: null, prazo_indeterminado: false, contrato_modelo: 'PLS', comissao_tipo: null, comissao_valor: null, repasse_valor: null, repasse_dia: null };
