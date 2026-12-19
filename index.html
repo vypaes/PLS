@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v171 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v172 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -10959,6 +10959,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           f.t.semP = 0; var hj = hoje();
           f.dias.forEach(function(s) { if (s.st === 'trab' && s.d > hj) { s.st = 'prev'; f.t.trab--; f.t.minTrab -= s.min; } });
           if (FQ.allOk !== FQ.mes || !FQ.ini || c.bate_ponto === false) return f;
+          // dia de folga/DSR/feriado COM ponto batido: não pode aparecer só como "Folga" — vira "Trabalhou na folga" (a hora extra já aparece ao lado)
+          f.dias.forEach(function(s) { if ((s.st === 'folgaesc' || s.st === 'dsr' || s.st === 'feriado') && s.d >= FQ.ini && s.d <= hj && FQ.has[c.id + '|' + s.d]) { s.ant = s.st; s.st = 'trabfolga'; } });
           var agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
           f.dias.forEach(function(s) {
             if (s.st !== 'trab' || s.d < FQ.ini || s.d > hj || FQ.has[c.id + '|' + s.d]) return;
@@ -10978,7 +10980,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var geral = '<div class="sx-sec" style="margin-top:1rem">Resumo de todos — ' + esc(nomeMes(FQ.mes)) + '</div><div class="table-container"><table class="table-pls"><thead><tr><th>Colaborador</th><th>Jornada</th><th>Dias de escala</th><th>Trabalhou</th><th>Faltas</th><th>Atestado (dias)</th><th>Horas trabalhadas</th><th>Desconto previsto</th></tr></thead><tbody>' +
             lista.map(function(x) { var t = fqAjusta(x, rhFreq(x, FQ.mes)).t; return '<tr><td><a href="#" data-fq="ver" data-id="' + x.id + '">' + esc(x.nome) + '</a></td><td>' + esc(jornNomeHoje(x)) + '</td><td>' + t.prev + '</td><td>' + t.trab + '</td><td>' + (t.faltas ? '<b style="color:#dc2626">' + t.faltas + '</b>' : 0) + (t.semP ? ' <span style="color:#dc2626" title="dias de trabalho sem ponto batido, ainda sem tratativa">(+' + t.semP + ' sem ponto)</span>' : '') + '</td><td>' + t.atestado + '</td><td>' + fmtHm(t.minTrab) + ' / ' + fmtHm(t.minPrev) + '</td><td>' + (t.descFaltas + t.descDsr ? brl(t.descFaltas + t.descDsr) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
           if (!c) { $('rh-freq').innerHTML = '<div class="sx-vazio">Nenhum colaborador.</div>'; return; }
-          var f = fqAjusta(c, rhFreq(c, FQ.mes)), t = f.t, cor = { prev: '#94a3b8', semponto: '#dc2626', hoje: '#94a3b8', trab: '#16a34a', falta: '#dc2626', atestado: '#2563eb', abonada: '#7c3aed', folgacomp: '#0891b2', dsr: '#94a3b8', folgaesc: '#94a3b8', feriado: '#d97706', ferias: '#0d9488', fora: '#cbd5e1' }, nm = { prev: 'Dia de trabalho (ainda não chegou)', semponto: 'Falta (sem ponto)', hoje: 'Hoje — aguardando ponto', trab: 'Trabalhou', falta: 'FALTA', atestado: 'Atestado', abonada: 'Falta abonada', folgacomp: 'Folga/compensação', dsr: 'DSR', folgaesc: 'Folga (escala)', feriado: 'Feriado', ferias: 'Férias', fora: '—' };
+          var f = fqAjusta(c, rhFreq(c, FQ.mes)), t = f.t, cor = { prev: '#94a3b8', semponto: '#dc2626', hoje: '#94a3b8', trab: '#16a34a', falta: '#dc2626', atestado: '#2563eb', abonada: '#7c3aed', folgacomp: '#0891b2', dsr: '#94a3b8', folgaesc: '#94a3b8', trabfolga: '#d97706', feriado: '#d97706', ferias: '#0d9488', fora: '#cbd5e1' }, nm = { prev: 'Dia de trabalho (ainda não chegou)', semponto: 'Falta (sem ponto)', hoje: 'Hoje — aguardando ponto', trab: 'Trabalhou', falta: 'FALTA', atestado: 'Atestado', abonada: 'Falta abonada', folgacomp: 'Folga/compensação', dsr: 'DSR', folgaesc: 'Folga (escala)', trabfolga: 'Trabalhou na folga', feriado: 'Feriado', ferias: 'Férias', fora: '—' };
           var card = function(v, l, k) { return '<div style="flex:1;min-width:120px;border:1px solid #e2e8f0;border-radius:10px;padding:.5rem .7rem;background:#fff"><div style="font-size:1.25rem;font-weight:800;color:' + (k || '#0f172a') + '">' + v + '</div><div class="sx-muted">' + l + '</div></div>'; };
           var ocs = ocorDe(c).filter(function(o) { return o.inicio.slice(0, 7) <= FQ.mes && o.fim.slice(0, 7) >= FQ.mes; });
           el.innerHTML = '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0">' +
@@ -11101,8 +11103,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var det = j.alt_dow != null ? ' (Grupo A: ' + nA + ', Grupo B: ' + (alvo.length - nA) + ')' : '';
           if (!confirm('Colocar “' + jornCurto(j) + '” em vigor a partir de ' + fd(ini) + ' para ' + (alvo.length === 1 ? alvo[0].nome : alvo.length + ' colaboradores') + det + '?')) return;
           var rows = alvo.map(function(x) { return { pessoa_id: x.id, jornada_id: jid, inicio: ini, alt_ref: j.alt_dow != null ? (grp(x) === 'B' ? isoAdd(ref, 7) : ref) : null }; });
-          chk(sb.from('rh_escala_vig').upsert(rows, { onConflict: 'pessoa_id,inicio' }).select('*')).then(function(r) {
+          // cada colaborador tem UMA escala em vigor: a nova substitui qualquer escala cadastrada para depois dessa data (senão a antiga "futura" passaria por cima)
+          var conflitos = (R.vig || []).filter(function(v) { return ids.indexOf(v.pessoa_id) >= 0 && v.inicio > ini; });
+          Promise.all(ids.map(function(pid) { return chk(sb.from('rh_escala_vig').delete().eq('pessoa_id', pid).gt('inicio', ini)); })).then(function() {
+            R.vig = (R.vig || []).filter(function(v) { return !(ids.indexOf(v.pessoa_id) >= 0 && v.inicio > ini); });
+            return chk(sb.from('rh_escala_vig').upsert(rows, { onConflict: 'pessoa_id,inicio' }).select('*'));
+          }).then(function(r) {
             var novos = r.data || rows; R.vig = (R.vig || []).filter(function(v) { return !novos.some(function(n) { return n.pessoa_id === v.pessoa_id && n.inicio === v.inicio; }); }).concat(novos);
+            if (conflitos.length) showToast(conflitos.length + ' escala(s) marcada(s) para depois de ' + fd(ini) + ' foram removidas: cada colaborador fica com uma escala só.', 7000);
             showToast('Jornada aplicada a ' + rows.length + ' colaborador(es) ✔'); renderFreq(); fecharModal(); setTimeout(function() { fqJornadas(c); }, 60);
           }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
