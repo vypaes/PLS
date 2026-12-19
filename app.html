@@ -1671,6 +1671,89 @@ function abrirPastaRh(ent,id){
   var sh=$('sheet');sh.innerHTML=h;sh.setAttribute('data-id','');sh.setAttribute('data-cur','rh');$('sheet-bg').classList.add('on');
   $('rh-arqs').innerHTML=arqsRhHtml();
 }
+// Ajuste da foto antes de guardar (enquadrar/recortar e girar), como no WhatsApp. Resolve com o arquivo ajustado, o original ("Foto inteira") ou null (cancelar).
+function ajustarFoto(file) {
+  return new Promise(function(resolve) {
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) return resolve(file);
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onerror = function() { URL.revokeObjectURL(url); resolve(file); };
+    img.onload = function() {
+      URL.revokeObjectURL(url);
+      var src = document.createElement('canvas'); src.width = img.naturalWidth; src.height = img.naturalHeight; src.getContext('2d').drawImage(img, 0, 0);
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#0b1220;display:flex;flex-direction:column;touch-action:none;font-family:system-ui,sans-serif';
+      var bt = 'border:0;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer;';
+      ov.innerHTML = '<div style="color:#e2e8f0;text-align:center;padding:10px 12px;font-size:15px;font-weight:600">Enquadre a foto: arraste os cantos e as bordas</div>' +
+        '<div class="aj-box" style="flex:1;position:relative;overflow:hidden;min-height:0"><canvas class="aj-cv" style="position:absolute;left:0;top:0;touch-action:none"></canvas></div>' +
+        '<div style="display:flex;gap:8px;padding:10px;flex-wrap:wrap;justify-content:center">' +
+        '<button type="button" class="aj-g" style="' + bt + 'background:#334155;color:#fff">↻ Girar</button>' +
+        '<button type="button" class="aj-i" style="' + bt + 'background:#334155;color:#fff">Foto inteira</button>' +
+        '<button type="button" class="aj-c" style="' + bt + 'background:#7f1d1d;color:#fff">Cancelar</button>' +
+        '<button type="button" class="aj-ok" style="' + bt + 'background:#16a34a;color:#fff">✂ Recortar e usar</button></div>';
+      document.body.appendChild(ov);
+      var box = ov.querySelector('.aj-box'), cv = ov.querySelector('.aj-cv'), ctx = cv.getContext('2d');
+      var W = src.width, H = src.height, sc = 1, ox = 0, oy = 0, R = { x: 0, y: 0, w: W, h: H }, drag = null, MIN = 40;
+      function layout() {
+        var bw = box.clientWidth, bh = box.clientHeight; if (!bw || !bh) return;
+        cv.width = bw; cv.height = bh; sc = Math.min((bw - 24) / W, (bh - 24) / H); ox = (bw - W * sc) / 2; oy = (bh - H * sc) / 2; draw();
+      }
+      function draw() {
+        ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(src, ox, oy, W * sc, H * sc);
+        var x = ox + R.x * sc, y = oy + R.y * sc, w = R.w * sc, h = R.h * sc;
+        ctx.fillStyle = 'rgba(0,0,0,.55)';
+        ctx.fillRect(ox, oy, W * sc, y - oy); ctx.fillRect(ox, y + h, W * sc, oy + H * sc - y - h); ctx.fillRect(ox, y, x - ox, h); ctx.fillRect(x + w, y, ox + W * sc - x - w, h);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+        for (var i = 1; i < 3; i++) { ctx.moveTo(x + w * i / 3, y); ctx.lineTo(x + w * i / 3, y + h); ctx.moveTo(x, y + h * i / 3); ctx.lineTo(x + w, y + h * i / 3); }
+        ctx.stroke(); ctx.fillStyle = '#fff';
+        hand().forEach(function(p) { ctx.beginPath(); ctx.arc(p.px, p.py, 9, 0, 7); ctx.fill(); });
+      }
+      function hand() {
+        var x = ox + R.x * sc, y = oy + R.y * sc, w = R.w * sc, h = R.h * sc, o = [];
+        [['l', 't'], ['', 't'], ['r', 't'], ['r', ''], ['r', 'b'], ['', 'b'], ['l', 'b'], ['l', '']].forEach(function(m) { o.push({ hx: m[0], hy: m[1], px: m[0] === 'l' ? x : m[0] === 'r' ? x + w : x + w / 2, py: m[1] === 't' ? y : m[1] === 'b' ? y + h : y + h / 2 }); });
+        return o;
+      }
+      function pos(e) { var b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; }
+      cv.addEventListener('pointerdown', function(e) {
+        var p = pos(e), best = null, bd = 34;
+        hand().forEach(function(h) { var d = Math.hypot(h.px - p.x, h.py - p.y); if (d < bd) { bd = d; best = h; } });
+        var ix = (p.x - ox) / sc, iy = (p.y - oy) / sc;
+        if (best) drag = { m: 'h', hx: best.hx, hy: best.hy };
+        else if (ix >= R.x && ix <= R.x + R.w && iy >= R.y && iy <= R.y + R.h) drag = { m: 'mv', dx: ix - R.x, dy: iy - R.y };
+        if (drag) { try { cv.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); }
+      });
+      cv.addEventListener('pointermove', function(e) {
+        if (!drag) return; var p = pos(e), ix = Math.max(0, Math.min(W, (p.x - ox) / sc)), iy = Math.max(0, Math.min(H, (p.y - oy) / sc));
+        if (drag.m === 'mv') { R.x = Math.max(0, Math.min(W - R.w, ix - drag.dx)); R.y = Math.max(0, Math.min(H - R.h, iy - drag.dy)); }
+        else {
+          var x2 = R.x + R.w, y2 = R.y + R.h;
+          if (drag.hx === 'l') R.x = Math.min(ix, x2 - MIN); if (drag.hx === 'r') x2 = Math.max(ix, R.x + MIN);
+          if (drag.hy === 't') R.y = Math.min(iy, y2 - MIN); if (drag.hy === 'b') y2 = Math.max(iy, R.y + MIN);
+          R.w = x2 - R.x; R.h = y2 - R.y;
+        }
+        draw(); e.preventDefault();
+      });
+      var fim = function() { drag = null; }; cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+      function sair(v) { window.removeEventListener('resize', layout); ov.remove(); resolve(v); }
+      ov.querySelector('.aj-g').onclick = function() {
+        var n = document.createElement('canvas'); n.width = src.height; n.height = src.width; var c2 = n.getContext('2d'); c2.translate(n.width, 0); c2.rotate(Math.PI / 2); c2.drawImage(src, 0, 0);
+        src = n; W = n.width; H = n.height; R = { x: 0, y: 0, w: W, h: H }; layout();
+      };
+      ov.querySelector('.aj-c').onclick = function() { sair(null); };
+      ov.querySelector('.aj-i').onclick = function() {
+        if (W === img.naturalWidth && H === img.naturalHeight && R.w === W && R.h === H) return sair(file);
+        R = { x: 0, y: 0, w: W, h: H }; ov.querySelector('.aj-ok').onclick();
+      };
+      ov.querySelector('.aj-ok').onclick = function() {
+        var o = document.createElement('canvas'); o.width = Math.round(R.w); o.height = Math.round(R.h);
+        o.getContext('2d').drawImage(src, Math.round(R.x), Math.round(R.y), o.width, o.height, 0, 0, o.width, o.height);
+        o.toBlob(function(b) { if (!b) return sair(file); sair(new File([b], String(file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92);
+      };
+      window.addEventListener('resize', layout); setTimeout(layout, 30);
+    };
+    img.src = url;
+  });
+}
 function comprimirImg(file){
   return new Promise(function(resolve){
     if(!/^image\/(jpeg|png|webp)$/.test(file.type))return resolve({blob:file,mime:file.type,nome:file.name});
@@ -1702,12 +1785,15 @@ function subirRh(fileList){
   function prox(){
     if(!lista.length)return Promise.resolve();
     var f=lista.shift();
-    return comprimirImg(f).then(function(o){
+    return ajustarFoto(f).then(function(f2){
+    if(!f2)return;
+    return comprimirImg(f2).then(function(o){
       if(o.blob.size>15*1048576)throw new Error('"'+f.name+'" passa de 15 MB.');
       var caminho=cx.ent+'/'+cx.id+'/'+uuid()+'-'+nomeSeg(o.nome);
       return chk(sb.storage.from('rh-arquivos').upload(caminho,o.blob,{contentType:o.mime||'application/octet-stream',upsert:false})).then(function(){
         return chk(sb.from('rh_arquivos').insert({entidade:cx.ent,entidade_id:cx.id,categoria:tipo,descricao:desc,competencia:comp,nome_arquivo:o.nome,caminho:caminho,mime:o.mime,tamanho:o.blob.size,enviado_por:perfil?perfil.nome:null}).select());
       }).then(function(r){RH.arq.unshift(r.data[0]);feitos++;if(!primeiro)primeiro=r.data[0].id;if(rhCtx&&$('rh-arqs'))$('rh-arqs').innerHTML=arqsRhHtml();});
+    });
     }).then(prox);
   }
   prox().then(function(){if(!ehAt||!feitos)return;return chk(sb.from('rh_ocorrencias').insert({colaborador_id:cx.id,tipo:'atestado',inicio:de,fim:ate,obs:desc,arquivo_id:primeiro,criado_por:perfil?perfil.nome:null}).select('id'));}).then(function(){toast('✔ '+feitos+' arquivo(s) guardado(s)'+(ehAt?' · atestado lançado na frequência':''));}).catch(function(e){toast('⚠ '+erro(e),5000);});
