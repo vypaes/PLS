@@ -2277,7 +2277,7 @@ var PLSCOM = (function() {
   // UI do app: lista de orçamentos, editor, detalhe e PDF
   // =====================================================================
   var X = { sb: null, chk: null, toast: function() {}, nome: function() { return ''; }, clientes: function() { return []; }, repaint: function() {}, admin: function() { return false; } };
-  var PS = { props: [], loc: [], ok: false, carregando: false, q: '', fTipo: '', fSt: '', err: '' };
+  var PS = { props: [], loc: [], ok: false, carregando: false, q: '', fTipo: '', fSt: 'ABERTAS', err: '' };
   var E = null, ROOT = null, CUR = null;
   function $(id) { return document.getElementById(id); }
   function hojeISO() { var d = new Date(); function p(n) { return n < 10 ? '0' + n : '' + n; } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
@@ -2328,14 +2328,14 @@ var PLSCOM = (function() {
     var q = String(PS.q || '').toLowerCase();
     var lista = PS.props.filter(function(p) {
       if (PS.fTipo && p.tipo !== PS.fTipo) return false;
-      if (PS.fSt === 'VENCIDA') { if (!vencida(p)) return false; } else if (PS.fSt && p.status !== PS.fSt) return false;
+      if (PS.fSt === 'ABERTAS') { if (p.status !== 'RASCUNHO' && p.status !== 'ENVIADA') return false; } else if (PS.fSt === 'VENCIDA') { if (!vencida(p)) return false; } else if (PS.fSt && p.status !== PS.fSt) return false;
       return !q || (p.cliente_nome + ' ' + p.codigo + ' ' + (p.destinatario || '') + ' ' + resumoProp(p)).toLowerCase().indexOf(q) >= 0;
     });
     var ab = PS.props.filter(function(p) { return p.status === 'ENVIADA'; }), vc = ab.filter(vencida).length, sum = ab.reduce(function(s, p) { return s + Number(p.valor_mensal || 0); }, 0);
     var h = '<div class="pseg" style="grid-template-columns:1fr 1fr"><button type="button" data-pc="novo" data-tipo="locacao">＋ Locação</button><button type="button" data-pc="novo" data-tipo="manutencao">＋ Manutenção</button></div>' +
       '<div class="stats"><div class="stat org"><b>' + ab.length + '</b><span>Em aberto</span></div><div class="stat red"><b>' + vc + '</b><span>Vencidas</span></div><div class="stat blu"><b style="font-size:15px">' + brl(sum) + '</b><span>Valor em aberto</span></div></div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px"><select id="pc-ft" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff"><option value="">Todos os tipos</option><option value="locacao"' + (PS.fTipo === 'locacao' ? ' selected' : '') + '>Locação</option><option value="manutencao"' + (PS.fTipo === 'manutencao' ? ' selected' : '') + '>Manutenção</option></select>' +
-      '<select id="pc-fs" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff"><option value="">Todas as situações</option>' + ['RASCUNHO', 'ENVIADA', 'VENCIDA', 'APROVADA', 'RECUSADA'].map(function(s) { return '<option value="' + s + '"' + (PS.fSt === s ? ' selected' : '') + '>' + (s === 'VENCIDA' ? 'Vencida' : ST[s][0]) + '</option>'; }).join('') + '</select></div>' +
+      '<select id="pc-fs" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff"><option value="ABERTAS"' + (PS.fSt === 'ABERTAS' ? ' selected' : '') + '>A tratar (rascunho + enviada)</option><option value=""' + (PS.fSt === '' ? ' selected' : '') + '>Todas as situações</option>' + ['RASCUNHO', 'ENVIADA', 'VENCIDA', 'APROVADA', 'RECUSADA'].map(function(s) { return '<option value="' + s + '"' + (PS.fSt === s ? ' selected' : '') + '>' + (s === 'VENCIDA' ? 'Vencida' : ST[s][0]) + '</option>'; }).join('') + '</select></div>' +
       '<input class="q" id="pc-q" placeholder="Buscar cliente, nº ou equipamento" value="' + esc(PS.q) + '">';
     h += lista.length ? lista.map(function(p) {
       var st = ST[p.status] || [p.status, ''], vv = vencida(p);

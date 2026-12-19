@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v174 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v175 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11616,7 +11616,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           email: 'pls@plsempilhadeiras.com.br', site: 'plsempilhadeiras.com.br', insta: '@pls_empilhadeiras',
           end: 'Avenida Lacerda Agostinho, 110 | linha azul km 03 – Virgem Santa – Macaé RJ'
         };
-        var C = { props: [], pf: {}, cfg: {}, carregado: false, sub: 'propostas', fTipo: '', fSt: '', fBusca: '', cBusca: '', ed: null, urls: {}, mdTipo: 'locacao' };
+        var C = { props: [], pf: {}, cfg: {}, carregado: false, sub: 'propostas', fTipo: '', fSt: 'ABERTAS', fBusca: '', cBusca: '', ed: null, urls: {}, mdTipo: 'locacao' };
         var FICHA_PADRAO = 'Marca: \nModelo: \nCapacidade Nominal de Carga: \nTorre: \nGarfo: \nCombustível: \nMotor: \nPneus: \nItens de Segurança: ';
         var ST_COM = { RASCUNHO: 'Rascunho', ENVIADA: 'Enviada', APROVADA: 'Aprovada', RECUSADA: 'Recusada', CANCELADA: 'Cancelada' };
 
@@ -12113,7 +12113,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<button type="button" class="btn-pls-primary" data-cm="novo" data-tipo="locacao">➕ Proposta de locação</button>' +
                 '<button type="button" class="btn-pls-primary" data-cm="novo" data-tipo="manutencao">➕ Proposta de manutenção</button>' +
                 '<select id="cm-f-tipo" class="form-control sx-w"><option value="">Todos os tipos</option><option value="locacao">Locação</option><option value="manutencao">Manutenção</option></select>' +
-                '<select id="cm-f-st" class="form-control sx-w"><option value="">Todos os status</option><option value="RASCUNHO">Rascunho</option><option value="ENVIADA">Enviada</option><option value="APROVADA">Aprovada</option><option value="RECUSADA">Recusada</option></select>' +
+                '<select id="cm-f-st" class="form-control sx-w"><option value="ABERTAS" selected>A tratar (rascunho + enviada)</option><option value="">Todos os status</option><option value="RASCUNHO">Rascunho</option><option value="ENVIADA">Enviada</option><option value="APROVADA">Aprovada</option><option value="RECUSADA">Recusada</option></select>' +
                 '<input id="cm-f-busca" class="form-control sx-w2" placeholder="Buscar cliente, número ou equipamento…">' +
               '</div>' +
               '<div id="cm-kpis" class="kpi-grid"></div><div class="table-container" id="cm-tabela"></div>' +
@@ -12164,7 +12164,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             kpi('Vencidas (sem resposta)', venc, 'validade expirada', 'var(--accent)') + kpi('Aprovadas no mês', apMes, '', '#16a34a') + kpi('Recusadas', cnt.RECUSADA, '', 'var(--pls-red)');
           var lista = todas.filter(function(p) {
             if (C.fTipo && p.tipo !== C.fTipo) return false;
-            if (C.fSt && p.status !== C.fSt) return false;
+            if (C.fSt === 'ABERTAS') { if (p.status !== 'RASCUNHO' && p.status !== 'ENVIADA') return false; } else if (C.fSt && p.status !== C.fSt) return false;
             return !q || norm(p.cliente_nome + ' ' + p.codigo + ' ' + (p.destinatario || '') + ' ' + resumoProp(p)).indexOf(q) >= 0;
           });
           $('cm-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Nº</th><th>Tipo</th><th>Cliente</th><th>Equipamentos</th><th>Emissão</th><th style="text-align:right">Valor</th><th>Status</th><th></th></tr></thead><tbody>' +
