@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v175 — 19/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v176 — 19/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -12688,7 +12688,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           return Promise.all([carregarCom(), carregarLoc()]).then(function() { var el = $('pd-corpo'); if (el) el.innerHTML = pdCorpo(pid); renderCom(); if (setorAtual === 'locacoes') renderLoc(); });
         }
         function pdSubir(pid, f) {
-          return comprimirImagem(f).then(function(o) {
+          return ajustarFoto(f).then(function(f2) { return f2 ? comprimirImagem(f2) : null; }).then(function(o) {
+            if (!o) return null;
             if (o.blob.size > 15 * 1048576) throw new Error('“' + f.name + '” passa de 15 MB.');
             var caminho = 'contratos/' + pid + '/' + novoUUID() + '-' + nomeSeguro(o.nome);
             return chk(sb.storage.from('com-arquivos').upload(caminho, o.blob, { contentType: o.mime || 'application/octet-stream', upsert: false })).then(function() { return { nome: o.nome, caminho: caminho }; });
@@ -12697,7 +12698,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function pdAdd(pid) {
           var fl = [].slice.call($('pd-file').files || []), tipo = $('pd-tipo').value; if (!fl.length) { showToast('Escolha pelo menos um arquivo.', 3500); return; }
           showToast('Enviando ' + fl.length + ' arquivo(s)…', 2500);
-          fl.reduce(function(pr, f) { return pr.then(function() { return pdSubir(pid, f).then(function(r) { return chk(sb.from('com_proposta_arquivos').insert({ proposta_id: pid, tipo: tipo, nome: r.nome, caminho: r.caminho, criado_por: nomeUsuario() }).select()); }); }); }, Promise.resolve())
+          fl.reduce(function(pr, f) { return pr.then(function() { return pdSubir(pid, f).then(function(r) { if (!r) return; return chk(sb.from('com_proposta_arquivos').insert({ proposta_id: pid, tipo: tipo, nome: r.nome, caminho: r.caminho, criado_por: nomeUsuario() }).select()); }); }); }, Promise.resolve())
             .then(function() { return pdRepintar(pid); }).then(function() { showToast('Documento(s) anexado(s) ✔'); }).catch(function(e) { pdRepintar(pid); showToast('Erro: ' + (e.message || e), 6000); });
         }
         function pdAbrir(aid) {
@@ -12714,7 +12715,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf';
           inp.onchange = function() {
             var f = inp.files[0]; if (!f) return; showToast('Enviando…', 2500);
-            pdSubir(a.proposta_id, f).then(function(r) { return chk(sb.from('com_proposta_arquivos').update({ nome: r.nome, caminho: r.caminho }).eq('id', aid).select()).then(function() { sb.storage.from('com-arquivos').remove([a.caminho]); }); })
+            pdSubir(a.proposta_id, f).then(function(r) { if (!r) return; return chk(sb.from('com_proposta_arquivos').update({ nome: r.nome, caminho: r.caminho }).eq('id', aid).select()).then(function() { sb.storage.from('com-arquivos').remove([a.caminho]); }); })
               .then(function() { return pdRepintar(a.proposta_id); }).then(function() { showToast('Arquivo trocado ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 6000); });
           };
           inp.click();

@@ -2387,7 +2387,7 @@ var PLSCOM = (function() {
     if (p.motivo) linhas.push(['Motivo da recusa', p.motivo]);
     if (p.status === 'APROVADA') linhas.push(['Aprovada em', fd(p.aprovada_em)]);
     var corpo = '<div class="tit" style="font-size:20px;font-weight:800;margin-bottom:6px">Orçamento ' + esc(p.codigo) + ' <span class="badge ' + (vv ? 'red' : st[1]) + '">' + (vv ? 'Vencida' : st[0]) + '</span></div>' + kv(linhas) +
-      (p.status === 'APROVADA' ? '<div class="dica">Orçamento aprovado. A aprovação e o contrato ficam no sistema (computador); aqui você pode abrir o PDF.</div>' :
+      (p.status === 'APROVADA' ? '<div class="dica">Orçamento aprovado. A aprovação e o contrato ficam no sistema (computador); aqui você pode abrir o PDF e anexar os documentos assinados.</div><div id="pc-docs"></div>' :
         '<div class="dica">Para <b>aprovar</b> e gerar o contrato, use o sistema no computador. Aqui você cria, edita, envia o PDF e marca como enviada ou recusada.</div>');
     var b = '<button type="button" class="pk-btn" data-pc="pdf" data-id="' + esc(id) + '">📄 PDF</button>';
     if (p.status === 'RASCUNHO') b += '<button type="button" class="pk-btn v" data-pc="enviada" data-id="' + esc(id) + '">✔ Marcar enviada</button>';
@@ -2397,7 +2397,125 @@ var PLSCOM = (function() {
     b += '<button type="button" class="pk-btn g" data-pc="dup" data-id="' + esc(id) + '">Duplicar</button>';
     if (p.status !== 'APROVADA') b += '<button type="button" class="pk-btn r" data-pc="excluir" data-id="' + esc(id) + '">Excluir</button>';
     shell('Orçamento ' + p.codigo, corpo, b);
+    if (p.status === 'APROVADA') docsPar(id);
   }
+  // ---------- documentos assinados (anexar por foto: várias páginas viram um PDF só) ----------
+  var DOCS = {}, DTIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo / renovação', 'Outro'], PG = null;
+  function docsPar(pid) {
+    return X.chk(X.sb.from('com_proposta_arquivos').select('*').eq('proposta_id', pid).order('created_at')).then(function(r) { DOCS[pid] = r.data || []; }).catch(function() { DOCS[pid] = DOCS[pid] || []; }).then(function() { pintaDocs(pid); });
+  }
+  function pintaDocs(pid) {
+    var el = $('pc-docs'); if (!el || CUR !== pid) return; var l = DOCS[pid] || [];
+    el.innerHTML = '<div style="font-weight:800;margin:14px 0 6px">📎 DOCUMENTOS ASSINADOS (' + l.length + ')</div>' + (l.length ? l.map(function(a) {
+      return '<div style="display:flex;gap:6px;align-items:center;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:6px"><div style="flex:1;min-width:0"><b>' + esc(a.tipo) + '</b><div style="font-size:12px;color:#64748b;overflow:hidden;text-overflow:ellipsis">' + esc(a.nome) + ' · ' + fd(String(a.created_at).slice(0, 10)) + (a.criado_por ? ' · ' + esc(a.criado_por) : '') + '</div></div>' +
+        '<button type="button" data-pc="doc-open" data-aid="' + a.id + '" style="padding:8px 12px;border:0;border-radius:8px;background:#e2e8f0">Abrir</button><button type="button" data-pc="doc-del" data-aid="' + a.id + '" data-id="' + pid + '" style="padding:8px 12px;border:0;border-radius:8px;background:#fee2e2;color:#b91c1c">Excluir</button></div>';
+    }).join('') : '<div style="color:#64748b;font-size:13px;margin-bottom:6px">Nenhum documento anexado.</div>') +
+      '<button type="button" class="pk-btn" data-pc="doc-novo" data-id="' + pid + '" style="width:100%;margin-top:6px">📎 Anexar documento (foto das páginas)</button>';
+  }
+  function docAbrir(aid) {
+    var a = null; Object.keys(DOCS).forEach(function(k) { DOCS[k].forEach(function(x) { if (x.id === aid) a = x; }); }); if (!a) return;
+    var w = window.open('', '_blank');
+    X.chk(X.sb.storage.from('com-arquivos').createSignedUrl(a.caminho, 300)).then(function(r) { var u = r.data.signedUrl || r.data.signedURL; if (w) w.location.href = u; else location.href = u; }).catch(function(e) { if (w) w.close(); X.toast('Não foi possível abrir: ' + ((e && e.message) || e)); });
+  }
+  function docExcluir(aid, pid) {
+    var a = (DOCS[pid] || []).filter(function(x) { return x.id === aid; })[0]; if (!a || !confirm('Excluir “' + a.tipo + '”?')) return;
+    X.chk(X.sb.from('com_proposta_arquivos').delete().eq('id', aid).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); X.sb.storage.from('com-arquivos').remove([a.caminho]); return docsPar(pid); })
+      .then(function() { X.toast('Documento excluído.'); }).catch(function(e) { X.toast('Erro: ' + ((e && e.message) || e)); });
+  }
+  // página fotografada -> JPEG reduzido (até 1800 px)
+  function paginaDe(file) {
+    return new Promise(function(res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onerror = function() { URL.revokeObjectURL(url); rej(new Error('Não foi possível ler a foto.')); };
+      im.onload = function() {
+        var k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function(b) { b ? res({ blob: b, w: c.width, h: c.height, thumb: URL.createObjectURL(b) }) : rej(new Error('Falha ao preparar a foto.')); }, 'image/jpeg', 0.8);
+      };
+      im.src = url;
+    });
+  }
+  // PDF simples com uma página por foto (JPEG embutido)
+  function montarPdf(pgs) {
+    return Promise.all(pgs.map(function(p) { return p.blob.arrayBuffer(); })).then(function(bufs) {
+      var parts = [], off = 0, xr = [], enc = new TextEncoder();
+      function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; }
+      function obj(n, body) { xr[n] = off; add(n + ' 0 obj\n' + body + '\nendobj\n'); }
+      var n = pgs.length, kids = []; for (var i = 0; i < n; i++) kids.push((3 + 3 * i) + ' 0 R');
+      add('%PDF-1.4\n'); obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>');
+      pgs.forEach(function(p, i) {
+        var h = Math.round(595 * p.h / p.w), cs = 'q 595 0 0 ' + h + ' 0 0 cm /Im0 Do Q', b = 3 + 3 * i;
+        obj(b, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ' + h + '] /Resources << /XObject << /Im0 ' + (b + 2) + ' 0 R >> >> /Contents ' + (b + 1) + ' 0 R >>');
+        obj(b + 1, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+        xr[b + 2] = off; add((b + 2) + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bufs[i].byteLength + ' >>\nstream\n'); add(new Uint8Array(bufs[i])); add('\nendstream\nendobj\n');
+      });
+      var tot = 3 * n + 3, xp = off; add('xref\n0 ' + tot + '\n0000000000 65535 f \n');
+      for (var k = 1; k < tot; k++) add(String(xr[k]).padStart(10, '0') + ' 00000 n \n');
+      add('trailer\n<< /Size ' + tot + ' /Root 1 0 R >>\nstartxref\n' + xp + '\n%%EOF');
+      return new Blob(parts, { type: 'application/pdf' });
+    });
+  }
+  function docNovo(pid) {
+    var p = propPorId(pid); if (!p) return;
+    PG = { pid: pid, pags: [], tipo: (p.tipo === 'locacao' && !ehDiaria(p)) ? 'Contrato assinado' : 'Proposta assinada', ocupado: false };
+    var ov = $('pcm-doc'); if (!ov) { ov = document.createElement('div'); ov.id = 'pcm-doc'; ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:99990;background:#fff;display:flex;flex-direction:column;font-family:system-ui,sans-serif'; document.body.appendChild(ov); }
+    ov.style.display = 'flex'; pintaDocNovo();
+  }
+  function pintaDocNovo() {
+    var ov = $('pcm-doc'); if (!ov || !PG) return; var n = PG.pags.length, bt = 'border:0;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;';
+    ov.innerHTML = '<div style="padding:12px 14px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center"><b>📎 Anexar documento</b><button type="button" data-pd="x" style="background:none;border:0;color:#fff;font-size:15px">Cancelar</button></div>' +
+      '<div style="flex:1;overflow:auto;padding:14px"><label style="font-weight:700;font-size:13px">Tipo do documento</label><select id="pd-t" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin:4px 0 12px;background:#fff">' + DTIPOS.map(function(t) { return '<option' + (t === PG.tipo ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>' +
+      '<div style="font-weight:700;font-size:13px;margin-bottom:6px">Páginas (' + n + ')</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">' + (n ? PG.pags.map(function(g, i) {
+        return '<div style="position:relative;width:96px;text-align:center;font-size:12px">' + (g.pdf ? '<div style="height:120px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-radius:8px">📄 PDF</div>' : '<img src="' + g.thumb + '" style="width:96px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1">') + 'Pág. ' + (i + 1) +
+          '<button type="button" data-pd="rm" data-i="' + i + '" style="position:absolute;right:2px;top:2px;border:0;border-radius:50%;width:26px;height:26px;background:#dc2626;color:#fff">✕</button></div>';
+      }).join('') : '<div style="color:#64748b;font-size:13px">Nenhuma página ainda. Tire a foto da primeira página.</div>') + '</div>' +
+      '<label style="display:block;text-align:center;background:#ea580c;color:#fff;' + bt + '">📷 Tirar foto da página ' + (n + 1) + '<input id="pd-cam" type="file" accept="image/*" capture="environment" hidden></label>' +
+      '<label style="display:block;text-align:center;background:#e2e8f0;color:#0f172a;margin-top:8px;' + bt + '">🖼 Galeria / PDF<input id="pd-gal" type="file" accept="image/*,application/pdf" multiple hidden></label>' +
+      '<div style="color:#64748b;font-size:12px;margin-top:8px">Cada foto abre para você enquadrar. Várias fotos viram um único PDF, na ordem das páginas.</div></div>' +
+      '<div style="padding:12px;border-top:1px solid #e2e8f0"><button type="button" data-pd="ok" ' + (n && !PG.ocupado ? '' : 'disabled') + ' style="width:100%;background:#16a34a;color:#fff;' + bt + (n && !PG.ocupado ? '' : 'opacity:.5;') + '">' + (PG.ocupado ? 'Enviando…' : '✔ Guardar documento' + (n > 1 ? ' (' + n + ' páginas)' : '')) + '</button></div>';
+  }
+  function docAddArqs(files) {
+    var lista = [].slice.call(files || []);
+    function prox() {
+      if (!lista.length) return Promise.resolve();
+      var f = lista.shift();
+      if (/pdf/i.test(f.type)) { PG.pags.push({ pdf: f }); pintaDocNovo(); return prox(); }
+      return ajustarFoto(f).then(function(f2) { if (!f2) return; return paginaDe(f2).then(function(g) { PG.pags.push(g); pintaDocNovo(); }); }).catch(function(e) { X.toast('⚠ ' + ((e && e.message) || e)); }).then(prox);
+    }
+    return prox();
+  }
+  function docGuardar() {
+    if (!PG || PG.ocupado || !PG.pags.length) return; var pid = PG.pid, p = propPorId(pid), tipo = ($('pd-t') || {}).value || PG.tipo, fotos = PG.pags.filter(function(g) { return g.blob; }), pdfs = PG.pags.filter(function(g) { return g.pdf; });
+    PG.ocupado = true; PG.tipo = tipo; pintaDocNovo();
+    var base = tipo + ' ' + (p ? p.codigo : ''), envios = [];
+    var pr = Promise.resolve();
+    if (fotos.length === 1) envios.push({ blob: fotos[0].blob, mime: 'image/jpeg', nome: base + '.jpg' });
+    if (fotos.length > 1) pr = montarPdf(fotos).then(function(b) { envios.push({ blob: b, mime: 'application/pdf', nome: base + '.pdf' }); });
+    pr.then(function() {
+      pdfs.forEach(function(g, i) { envios.push({ blob: g.pdf, mime: 'application/pdf', nome: base + (pdfs.length > 1 ? ' (' + (i + 1) + ')' : '') + '.pdf' }); });
+      return envios.reduce(function(q, o) {
+        return q.then(function() {
+          if (o.blob.size > 15 * 1048576) throw new Error('Arquivo acima de 15 MB.');
+          var caminho = 'contratos/' + pid + '/' + uuid() + '-' + nomeSeg(o.nome);
+          return X.chk(X.sb.storage.from('com-arquivos').upload(caminho, o.blob, { contentType: o.mime, upsert: false })).then(function() {
+            return X.chk(X.sb.from('com_proposta_arquivos').insert({ proposta_id: pid, tipo: tipo, nome: o.nome, caminho: caminho, criado_por: X.nome() || null }).select());
+          });
+        });
+      }, Promise.resolve());
+    }).then(function() { var ov = $('pcm-doc'); if (ov) ov.style.display = 'none'; PG = null; X.toast('✔ Documento anexado'); return docsPar(pid); })
+      .catch(function(e) { if (PG) { PG.ocupado = false; pintaDocNovo(); } X.toast('⚠ ' + ((e && e.message) || e)); });
+  }
+  document.addEventListener('click', function(e) {
+    var t = e.target.closest ? e.target.closest('[data-pd]') : null; if (!t || !PG) return; var a = t.getAttribute('data-pd');
+    if (a === 'x') { var ov = $('pcm-doc'); if (ov) ov.style.display = 'none'; PG = null; return; }
+    if (a === 'rm') { PG.pags.splice(parseInt(t.getAttribute('data-i'), 10), 1); pintaDocNovo(); return; }
+    if (a === 'ok') { docGuardar(); }
+  });
+  document.addEventListener('change', function(e) {
+    var t = e.target; if (!PG || !t) return;
+    if (t.id === 'pd-t') { PG.tipo = t.value; return; }
+    if (t.id === 'pd-cam' || t.id === 'pd-gal') { var fs = t.files; PG.tipo = ($('pd-t') || {}).value || PG.tipo; docAddArqs(fs).then(function() { t.value = ''; }); }
+  });
   function mudar(id, st, extra) {
     return X.chk(X.sb.from('com_propostas').update(Object.assign({ status: st }, extra || {})).eq('id', id).select()).then(function(r) {
       if (!r.data || !r.data.length) throw new Error('Sem permissão.'); return carregar(true);
@@ -2664,6 +2782,9 @@ var PLSCOM = (function() {
     if (a === 'recarregar') { PS.ok = false; PS.err = ''; X.repaint(); return; }
     if (a === 'abrir') { abrir(id); return; }
     if (a === 'pdf') { pdf(id); return; }
+    if (a === 'doc-novo') { docNovo(id); return; }
+    if (a === 'doc-open') { docAbrir(t.getAttribute('data-aid')); return; }
+    if (a === 'doc-del') { docExcluir(t.getAttribute('data-aid'), id); return; }
     if (a === 'enviada') { mudar(id, 'ENVIADA', { enviada_em: hojeISO() }); return; }
     if (a === 'recusar') { recusar(id); return; }
     if (a === 'reabrir') { mudar(id, 'ENVIADA', { recusada_em: null, motivo: null }); return; }
