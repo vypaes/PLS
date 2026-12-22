@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1220">
+<title>Ponto — PLS Empilhadeiras</title>
+<link rel="icon" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto PLS">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1220;color:#e2e8f0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#app{min-height:100%;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:6px}.top img{height:34px;background:#fff;border-radius:8px;padding:3px 6px}
+.top b{font-size:15px;color:#94a3b8;font-weight:600}
+#nome{font-size:26px;font-weight:800;margin:10px 0 0}#rel{font-size:54px;font-weight:800;letter-spacing:1px;margin:2px 0}#dia{color:#94a3b8;margin-bottom:14px;font-size:15px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.b{border:2px solid #334155;background:#1e293b;color:#e2e8f0;border-radius:16px;padding:20px 8px;font-size:18px;font-weight:700;cursor:pointer;line-height:1.2}
+.b small{display:block;font-weight:500;font-size:12px;color:#94a3b8;margin-top:4px}
+.b.sug{border-color:#f59e0b;background:#f59e0b;color:#111}.b.sug small{color:#422006}
+.b:disabled{opacity:.5}
+.card{background:#111c33;border:1px solid #1e293b;border-radius:14px;padding:12px 14px;margin-top:12px}
+.card h4{margin:0 0 6px;font-size:13px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px}
+.li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #1e293b;font-size:16px}.li:last-child{border:0}
+.err{background:#7f1d1d;color:#fff;border-radius:12px;padding:14px;margin:12px 0;font-size:16px;line-height:1.4}
+.aviso{background:#78350f;color:#fff;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}
+.ok{background:#14532d;color:#fff;border-radius:16px;padding:26px 16px;text-align:center;margin:16px 0}.ok .g{font-size:60px}.ok .t{font-size:26px;font-weight:800}.ok .h{font-size:44px;font-weight:800;margin:6px 0}
+.cam{position:fixed;inset:0;background:#000;z-index:10;display:none;flex-direction:column}
+.cam video{flex:1;width:100%;min-height:0;object-fit:cover;transform:scaleX(-1)}
+.cam .bar{padding:16px;display:flex;gap:10px;background:#0b1220}.cam .bar button{flex:1;border:0;border-radius:14px;padding:18px;font-size:18px;font-weight:800}
+.cam .t{position:absolute;top:0;left:0;right:0;padding:14px;text-align:center;background:linear-gradient(#000a,#0000);font-weight:700}
+.foot{margin-top:auto;padding-top:18px;color:#64748b;font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><img src="Logotipo_PLS.png" alt="PLS"><b>Ponto pelo celular</b></div>
+  <div id="conteudo"><div class="card">Carregando…</div></div>
+  <div class="foot" id="foot"></div>
+</div>
+<div class="cam" id="cam"><div class="t" id="cam-t">Posicione o rosto</div><video id="video" autoplay playsinline muted></video>
+  <div class="bar"><button id="cam-x" style="background:#334155;color:#fff">Cancelar</button><button id="cam-ok" style="background:#16a34a;color:#fff">📷 Tirar foto e registrar</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+var SB_URL='https://wboxpzwfirfsakaayzet.supabase.co';
+var SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indib3hwendmaXJmc2FrYWF5emV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5MjQyNTMsImV4cCI6MjEwNzUwMDI1M30.qrgb41gsM2kXj4tou-k_talGUQOwcjNFuVImQF6UK74';
+var sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+var $=function(i){return document.getElementById(i);};
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var TOKEN=(new URLSearchParams(location.search).get('t')||'').trim();
+// o link vale para a pessoa: se abrir sem o código, tenta o que ficou guardado neste aparelho
+try{if(TOKEN)localStorage.setItem('pls-pe-t',TOKEN);else TOKEN=localStorage.getItem('pls-pe-t')||'';}catch(e){}
+function devId(){var d='';try{d=localStorage.getItem('pls-pe-dev')||'';}catch(e){}
+  if(!d||d.length<16){d=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('d'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));try{localStorage.setItem('pls-pe-dev',d);}catch(e){}}
+  return d;}
+// descrição do aparelho (o navegador não informa o modelo exato do iPhone)
+function info(){var u=navigator.userAgent||'',m;
+  if((m=/Android ([\d.]+)[^;)]*;\s*([^;)]+?)(?: Build|\)|;)/.exec(u)))return 'Android '+m[1]+' · '+m[2].trim();
+  if(/Android/.test(u))return 'Android';
+  if((m=/(iPhone|iPad).*OS ([\d_]+)/.exec(u)))return m[1]+' · iOS '+m[2].replace(/_/g,'.');
+  return (navigator.platform||'Aparelho')+' · navegador';}
+var DEV=devId(),INFO=info(),OFF=0,EST=null,TIPOS={entrada:'Entrada',saida_int:'Saída p/ intervalo',retorno:'Retorno do intervalo',saida:'Saída'};
+function agora(){return new Date(Date.now()+OFF);}
+function hhmm(d){return new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}
+function rpc(n,a){return sb.rpc(n,a).then(function(r){if(r.error)throw r.error;return r.data;});}
+// atalho "Adicionar à tela inicial" já com o link da pessoa
+(function(){try{var url=location.origin+location.pathname+'?t='+encodeURIComponent(TOKEN),b=location.origin+location.pathname.replace(/[^/]*$/,'');
+  var mf={name:'Ponto — PLS Empilhadeiras',short_name:'Ponto PLS',start_url:url,scope:location.origin+location.pathname,display:'standalone',orientation:'portrait',background_color:'#0b1220',theme_color:'#0b1220',icons:[{src:b+'icon-192.png',sizes:'192x192',type:'image/png'},{src:b+'icon-512.png',sizes:'512x512',type:'image/png'}]};
+  var l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}));document.head.appendChild(l);}catch(e){}})();
+
+function msgErr(e){var m=(e&&e.message)||String(e);if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Sem internet. Conecte-se e tente de novo.';return m;}
+function sugestao(b){var u=b.length?b[b.length-1].tipo:'';return {'':'entrada',entrada:'saida',saida_int:'retorno',retorno:'saida',saida:'entrada'}[u]||'entrada';}
+function tela(){
+  var c=$('conteudo');
+  if(!EST){return;}
+  if(EST.estado!=='ok'){c.innerHTML='<div class="err"><b>Este celular ainda não está liberado.</b><br>Este link já foi aberto em outro aparelho. O pedido de liberação foi enviado ao RH. Avise o RH e tente de novo depois que eles aprovarem.</div><button class="b" id="r" style="width:100%">Tentar de novo</button>';$('r').onclick=iniciar;return;}
+  var b=EST.batidas||[],sug=sugestao(b);
+  c.innerHTML='<div id="nome">'+esc(EST.nome)+'</div><div id="rel"></div><div id="dia"></div><div id="msg"></div>'+
+    '<div class="btns">'+['entrada','saida_int','retorno','saida'].map(function(t){return '<button class="b'+(t===sug?' sug':'')+'" data-t="'+t+'">'+TIPOS[t]+(t===sug?'<small>sugerido agora</small>':'')+'</button>';}).join('')+'</div>'+
+    '<div class="card"><h4>Hoje</h4>'+(b.length?b.map(function(x){return '<div class="li"><span>'+TIPOS[x.tipo]+'</span><b>'+hhmm(x.hora)+'</b></div>';}).join(''):'<div style="color:#94a3b8">Nenhuma marcação hoje.</div>')+'</div>';
+  c.querySelectorAll('.b[data-t]').forEach(function(x){x.onclick=function(){abrirCam(x.getAttribute('data-t'));};});
+  relogio();
+}
+function relogio(){var r=$('rel');if(!r)return;var d=agora();r.textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'America/Sao_Paulo'});$('dia').textContent=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',timeZone:'America/Sao_Paulo'});}
+setInterval(relogio,1000);
+
+var stream=null,TIPO=null,POS=null,GPSERR='';
+function pegarGps(){POS=null;GPSERR='';
+  if(!navigator.geolocation){GPSERR='Este aparelho não tem localização.';return;}
+  navigator.geolocation.getCurrentPosition(function(p){POS={lat:p.coords.latitude,lng:p.coords.longitude,prec:Math.round(p.coords.accuracy||0)};},function(e){GPSERR=e&&e.code===1?'Localização negada. Libere o acesso à localização do navegador.':'Não foi possível pegar a localização.';},{enableHighAccuracy:true,timeout:20000,maximumAge:0});}
+function abrirCam(t){TIPO=t;pegarGps();$('msg')&&($('msg').innerHTML='');
+  $('cam-t').textContent=TIPOS[t]+' — posicione o rosto';$('cam').style.display='flex';
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){stream=s;$('video').srcObject=s;}).catch(function(){fecharCam();erro('Não foi possível abrir a câmera. Libere a câmera para este site nas configurações do navegador.');});}
+function fecharCam(){$('cam').style.display='none';if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}}
+function erro(m){var e=$('msg');if(e)e.innerHTML='<div class="err">'+esc(m)+'</div>';else $('conteudo').insertAdjacentHTML('afterbegin','<div class="err">'+esc(m)+'</div>');}
+$('cam-x').onclick=fecharCam;
+$('cam-ok').onclick=function(){
+  var v=$('video');if(!v.videoWidth){return;}
+  var c=document.createElement('canvas');c.width=240;c.height=Math.round(240*v.videoHeight/v.videoWidth);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  var foto=c.toDataURL('image/jpeg',0.55),btn=$('cam-ok');btn.disabled=true;btn.textContent='Enviando…';
+  // espera o GPS por até 8 s para não registrar sem localização à toa
+  var t0=Date.now();(function esp(){if(POS||GPSERR||Date.now()-t0>8000)return enviar(foto,btn);setTimeout(esp,300);})();
+};
+function enviar(foto,btn){
+  rpc('ponto_ext_bater',{p_t:TOKEN,p_dev:DEV,p_info:INFO,p_tipo:TIPO,p_foto:foto,p_lat:POS?POS.lat:null,p_lng:POS?POS.lng:null,p_prec:POS?POS.prec:null}).then(function(x){
+    fecharCam();btn.disabled=false;btn.textContent='📷 Tirar foto e registrar';
+    $('conteudo').innerHTML='<div class="ok"><div class="g">✔</div><div class="t">'+esc(TIPOS[x.tipo])+'</div><div class="h">'+hhmm(x.hora)+'</div><div>'+esc(x.nome)+'</div></div>'+
+      (x.gps?'<div class="card">📍 Localização registrada.</div>':'<div class="aviso">⚠ Ponto registrado <b>sem localização</b>. '+esc(GPSERR||'')+' O RH vai ver essa informação.</div>')+'<button class="b" id="v" style="width:100%">Voltar</button>';
+    $('v').onclick=iniciar;
+  }).catch(function(e){fecharCam();btn.disabled=false;btn.textContent='📷 Tirar foto e registrar';erro(msgErr(e));});
+}
+function iniciar(){
+  if(!TOKEN){$('conteudo').innerHTML='<div class="err">Link incompleto. Abra de novo o link que o RH enviou.</div>';return;}
+  var t0=Date.now();
+  rpc('ponto_ext_estado',{p_t:TOKEN,p_dev:DEV,p_info:INFO}).then(function(x){EST=x;try{OFF=new Date(x.agora).getTime()-(t0+Date.now())/2;if(!isFinite(OFF))OFF=0;}catch(e){}tela();$('foot').textContent='Aparelho: '+INFO;})
+   .catch(function(e){$('conteudo').innerHTML='<div class="err">'+esc(msgErr(e))+'</div><button class="b" id="r" style="width:100%">Tentar de novo</button>';$('r').onclick=iniciar;});
+}
+iniciar();
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&EST&&EST.estado==='ok'&&!$('cam').style.display.match(/flex/))iniciar();});
+})();
+</script>
+</body>
+</html>
