@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v182 — 22/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v183 — 22/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11283,7 +11283,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           ctx.fillStyle = '#fff'; ctx.font = '800 46px Arial, sans-serif'; ctx.fillText(ass, W / 2, 1248);
           ctx.font = '600 32px Arial, sans-serif'; ctx.fillStyle = T.ac; ctx.fillText('PLS Empilhadeiras', W / 2, 1296);
         }
-        function muRedesenhar() { var cv = $('mu-cv'); if (cv && $('mu-tema')) { try { muDesenhar(cv); localStorage.setItem('pls-mural', JSON.stringify({ tema: $('mu-tema').value, tit: $('mu-tit').value, sub: $('mu-sub').value, txt: $('mu-txt').value, lista: $('mu-lista').checked, ass: $('mu-ass').value })); } catch (e) { console.error(e); } } }
+        function muLegAuto() {
+          var tit = $('mu-tit').value.trim(), sub = $('mu-sub').value.trim(), it = $('mu-txt').value.split('\n').map(function(x) { return x.trim(); }).filter(Boolean), ico = MU_TEMAS[$('mu-tema').value].ico, ass = $('mu-ass').value.trim() || 'A Direção';
+          if (!tit && !it.length) return '';
+          return ico + ' *' + (tit || 'Comunicado') + '*\n' + (sub ? sub + '\n' : '') + '\nConfira os detalhes na imagem 👆\n\n_' + ass + ' — PLS Empilhadeiras_';
+        }
+        function muRedesenhar() { var cv = $('mu-cv'); if (cv && $('mu-tema')) { try { if (!MU.legEd) $('mu-leg').value = muLegAuto(); muDesenhar(cv); localStorage.setItem('pls-mural', JSON.stringify({ tema: $('mu-tema').value, tit: $('mu-tit').value, sub: $('mu-sub').value, txt: $('mu-txt').value, lista: $('mu-lista').checked, ass: $('mu-ass').value, leg: $('mu-leg').value, legEd: !!MU.legEd })); } catch (e) { console.error(e); } } }
         function muTemaPadrao() { var T = MU_TEMAS[$('mu-tema').value]; return T; }
         function renderMural() {
           var el = $('rh-mural'); if (!el) return;
@@ -11297,12 +11302,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<label class="sx-muted" style="margin-top:8px;display:block">Texto — uma informação por linha</label><textarea id="mu-txt" class="form-control" rows="9" placeholder="24/12 (quinta): trabalhamos normalmente&#10;25/12 (sexta): Natal — feriado&#10;26/12 (sábado): todos liberados&#10;Retornamos segunda, 28/12"></textarea>' +
               '<div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-mic">🎤 Ditar</button><button type="button" class="btn-pls-primary" id="mu-ia" style="background:#7c3aed">✨ Organizar texto</button><button type="button" class="btn-pls-secondary" id="mu-sep">↵ Só separar em linhas</button><label class="sx-muted" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="mu-lista" checked> Mostrar em lista</label></div>' +
               '<div id="mu-micmsg" class="sx-muted" style="min-height:1.2em"></div>' +
+              '<label class="sx-muted" style="margin-top:8px;display:block">Texto curto para enviar junto com a imagem (WhatsApp)</label><textarea id="mu-leg" class="form-control" rows="5"></textarea><div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-legcp">📋 Copiar texto</button><button type="button" class="btn-pls-secondary" id="mu-legauto">↻ Refazer texto</button></div>' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Assinatura</label><input id="mu-ass" class="form-control" value="A Direção">' +
               '<div class="sx-toolbar" style="margin-top:10px"><button type="button" class="btn-pls-secondary" id="mu-aniv">🎂 Preencher com aniversariantes do mês</button><button type="button" class="btn-pls-secondary" id="mu-limpar">🗑 Limpar</button></div>' +
               '</div><div style="flex:1 1 340px;min-width:300px;max-width:480px"><canvas id="mu-cv" style="width:100%;height:auto;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)"></canvas>' +
               '<div class="sx-toolbar" style="margin-top:10px"><button type="button" class="btn-pls-primary" id="mu-baixar">⬇ Baixar imagem</button><button type="button" class="btn-pls-secondary" id="mu-compart">📤 Compartilhar</button></div></div></div>';
             var sv = null; try { sv = JSON.parse(localStorage.getItem('pls-mural') || 'null'); } catch (e) {}
-            if (sv) { $('mu-tema').value = MU_TEMAS[sv.tema] ? sv.tema : 'aviso'; $('mu-tit').value = sv.tit || ''; $('mu-sub').value = sv.sub || ''; $('mu-txt').value = sv.txt || ''; $('mu-lista').checked = sv.lista !== false; $('mu-ass').value = sv.ass || 'A Direção'; } else $('mu-tema').value = 'aviso';
+            if (sv) { $('mu-tema').value = MU_TEMAS[sv.tema] ? sv.tema : 'aviso'; $('mu-tit').value = sv.tit || ''; $('mu-sub').value = sv.sub || ''; $('mu-txt').value = sv.txt || ''; $('mu-lista').checked = sv.lista !== false; $('mu-ass').value = sv.ass || 'A Direção'; if (sv.legEd) { MU.legEd = true; $('mu-leg').value = sv.leg || ''; } } else $('mu-tema').value = 'aviso';
             ['mu-tema', 'mu-tit', 'mu-sub', 'mu-txt', 'mu-lista', 'mu-ass'].forEach(function(i) { $(i).addEventListener('input', muRedesenhar); $(i).addEventListener('change', muRedesenhar); });
             $('mu-tema').addEventListener('change', function() { if (!$('mu-tit').value.trim()) { var d = { natal: 'Feliz Natal!', anonovo: 'Feliz Ano Novo!', feriado: 'Feriado', aviso: 'Comunicado', expediente: 'Aviso de expediente', aniv: 'Aniversariantes do mês' }[$('mu-tema').value]; $('mu-tit').value = d; muRedesenhar(); } });
             $('mu-sep').onclick = function() { var t = $('mu-txt').value.replace(/\s*\n\s*/g, ' ').replace(/([.!?;])\s+/g, '$1\n'); $('mu-txt').value = t.replace(/\.\s*$/gm, '').trim(); muRedesenhar(); };
@@ -11320,7 +11326,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             }
             function muOrganizar(auto) {
               var btn = $('mu-ia'), txt = $('mu-txt').value, tit = $('mu-tit').value;
-              if (!(txt.trim() || tit.trim())) { showToast('Escreva ou dite o comunicado primeiro.'); return; }
+              if (!(txt.trim() || tit.trim())) { showToast('Escreva ou dite o comunicado primeiro.'); return; } MU.legEd = false;
               var h = new Date(), hoje = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0') + ' (' + MU_DIAS[h.getDay()] + ')';
               btn.disabled = true; var ot = btn.textContent; btn.textContent = '✨ Organizando…';
               var fim = function() { btn.disabled = false; btn.textContent = ot; muRedesenhar(); };
@@ -11328,11 +11334,14 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 var d = r && r.data; if (r.error || !d) throw new Error((r.error && r.error.message) || 'sem resposta');
                 if (d.erro === 'sem_chave') { var it = muLocal(txt); $('mu-txt').value = it.join('\n'); showToast('Organizei de forma simples (sem a IA ligada): separei em linhas e ajustei datas e acentos. Para a IA completa, falta ativar a chave — veja o aviso do Claude.', 8000); return; }
                 if (d.erro) throw new Error(d.erro);
-                if (d.tema && MU_TEMAS[d.tema]) $('mu-tema').value = d.tema; if (d.titulo) $('mu-tit').value = d.titulo; $('mu-sub').value = d.subtitulo || ''; $('mu-txt').value = (d.itens || []).join('\n'); $('mu-lista').checked = true;
+                if (d.tema && MU_TEMAS[d.tema]) $('mu-tema').value = d.tema; if (d.titulo) $('mu-tit').value = d.titulo; $('mu-sub').value = d.subtitulo || ''; $('mu-txt').value = (d.itens || []).join('\n'); $('mu-lista').checked = true; if (d.legenda) { MU.legEd = true; $('mu-leg').value = d.legenda; } else MU.legEd = false;
                 showToast('Texto organizado ✔ — confira e ajuste se quiser.');
               }).catch(function(e) { var it = muLocal(txt); if (it.length) $('mu-txt').value = it.join('\n'); showToast('IA indisponível (' + (e.message || e) + '). Organizei de forma simples.', 7000); }).then(fim, fim);
             }
             $('mu-ia').onclick = function() { muOrganizar(false); };
+            $('mu-leg').addEventListener('input', function() { MU.legEd = true; muRedesenhar(); });
+            $('mu-legauto').onclick = function() { MU.legEd = false; muRedesenhar(); showToast('Texto refeito a partir do comunicado.'); };
+            $('mu-legcp').onclick = function() { var l = $('mu-leg'); l.select(); try { navigator.clipboard.writeText(l.value).then(function() { showToast('Texto copiado ✔'); }, function() { document.execCommand('copy'); showToast('Texto copiado ✔'); }); } catch (e) { document.execCommand('copy'); showToast('Texto copiado ✔'); } };
             $('mu-limpar').onclick = function() { if (confirm('Limpar o comunicado?')) { $('mu-tit').value = ''; $('mu-sub').value = ''; $('mu-txt').value = ''; muRedesenhar(); } };
             $('mu-aniv').onclick = function() {
               PLSANIV.carregar().then(function() {
