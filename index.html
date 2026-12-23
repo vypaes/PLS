@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v183 — 22/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v184 — 22/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11242,46 +11242,40 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           }
         }
         function muDesenhar(cv) {
-          var W = 1080, H = 1350, ctx = cv.getContext('2d'); cv.width = W; cv.height = H;
+          var W = 1080, ctx = cv.getContext('2d'), mc = document.createElement('canvas').getContext('2d');
           var tema = $('mu-tema').value, T = MU_TEMAS[tema], titulo = $('mu-tit').value.trim(), corpo = $('mu-txt').value.replace(/\r/g, '').trim(), lista = $('mu-lista').checked, ass = $('mu-ass').value.trim() || 'A Direção', sub = $('mu-sub').value.trim();
+          var MW = 920, fs, ls, linhas = corpo ? corpo.split('\n').map(function(x) { return x.trim(); }).filter(Boolean) : [], f2 = 46, blocos, hh = 0, subL = [];
+          // 1) medir tudo (a imagem cresce para baixo se o texto precisar de espaço)
+          for (fs = 84; fs >= 52; fs -= 4) { mc.font = '900 ' + fs + 'px Arial, sans-serif'; ls = muWrap(mc, titulo || 'Título do comunicado', MW); if (ls.length <= 3) break; }
+          if (sub) { mc.font = '600 34px Arial, sans-serif'; subL = muWrap(mc, sub, MW); }
+          var yT = 330, yS = yT + ls.length * fs * 1.08 + 14, yB = yS + (subL.length ? subL.length * 42 + 10 : 0) + 20 + 34;
+          function medir(f) { mc.font = '600 ' + f + 'px Arial, sans-serif'; var mw = lista ? MW - 100 : MW; blocos = linhas.map(function(l) { return muWrap(mc, l, mw); }); hh = 0; blocos.forEach(function(bl) { hh += lista ? bl.length * f * 1.2 + 34 + 14 : bl.length * f * 1.3 + f * 0.5; }); }
+          medir(f2);
+          while (yB + hh + 190 > 1900 && f2 > 30) { f2 -= 2; medir(f2); }
+          var FOOT = 170, H = Math.max(1350, Math.round(yB + hh + 40 + FOOT));
+          cv.width = W; cv.height = H;
+          // 2) desenhar
           var g = ctx.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, T.g[0]); g.addColorStop(0.55, T.g[1]); g.addColorStop(1, T.g[2]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
           muDecor(ctx, W, H, tema, T);
           ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-          // logo
-          ctx.fillStyle = '#fff'; muRR(ctx, W / 2 - 250, 52, 500, 160, 28); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24; ctx.fill(); ctx.shadowBlur = 0;
-          if (MU.logo && MU.logo.width) { var lh = 120, lw = lh * MU.logo.width / MU.logo.height; if (lw > 440) { lw = 440; lh = lw * MU.logo.height / MU.logo.width; } ctx.drawImage(MU.logo, W / 2 - lw / 2, 72 + (120 - lh) / 2, lw, lh); } else { ctx.fillStyle = '#0b2a5b'; ctx.font = '800 56px Arial, sans-serif'; ctx.fillText('PLS EMPILHADEIRAS', W / 2, 150); }
-          // selo
-          ctx.font = '800 34px Arial, sans-serif'; var bt = T.badge, bw = ctx.measureText(bt).width + 80; ctx.fillStyle = T.ac; muRR(ctx, W / 2 - bw / 2, 250, bw, 64, 32); ctx.fill(); ctx.fillStyle = '#1f1300'; ctx.fillText(bt, W / 2, 295);
-          ctx.font = '84px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(T.ico, W / 2, 415);
-          // título
-          var ty = 450, fs, ls, MW = 900; ctx.fillStyle = T.tx;
-          for (fs = 92; fs >= 52; fs -= 4) { ctx.font = '900 ' + fs + 'px Arial, sans-serif'; ls = muWrap(ctx, titulo || 'Título do comunicado', MW); if (ls.length <= 3) break; }
-          ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12; ls.forEach(function(l, i) { ctx.fillText(l, W / 2, ty + fs * 0.9 + i * fs * 1.08); }); ctx.shadowBlur = 0;
-          var y0 = ty + ls.length * fs * 1.08 + 24;
-          if (sub) { ctx.font = '600 34px Arial, sans-serif'; ctx.fillStyle = T.ac; muWrap(ctx, sub, MW).forEach(function(l) { ctx.fillText(l, W / 2, y0 + 30); y0 += 42; }); y0 += 6; }
-          ctx.fillStyle = T.ac; muRR(ctx, W / 2 - 70, y0, 140, 8, 4); ctx.fill(); y0 += 36;
-          // corpo
-          var yMax = 1135, area = yMax - y0, linhas = corpo ? corpo.split('\n').map(function(s) { return s.trim(); }).filter(Boolean) : [];
-          if (linhas.length) {
-            var f2, blocos, hh;
-            for (f2 = 54; f2 >= 24; f2 -= 2) {
-              ctx.font = '600 ' + f2 + 'px Arial, sans-serif'; var mw = lista ? MW - 90 : MW; blocos = linhas.map(function(l) { return muWrap(ctx, l, mw); });
-              hh = 0; blocos.forEach(function(b) { hh += lista ? b.length * f2 * 1.2 + 34 + 14 : b.length * f2 * 1.3 + f2 * 0.5; });
-              if (hh <= area) break;
-            }
-            var yy = y0 + Math.max(0, (area - hh) / 2);
-            blocos.forEach(function(b, k) {
-              if (lista) {
-                var h1 = b.length * f2 * 1.2 + 34; ctx.fillStyle = 'rgba(0,0,0,.30)'; muRR(ctx, 90, yy, 900, h1, 26); ctx.fill(); ctx.fillStyle = T.ac; ctx.beginPath(); ctx.arc(138, yy + h1 / 2, 14, 0, 7); ctx.fill();
-                ctx.textAlign = 'left'; ctx.fillStyle = T.tx; b.forEach(function(l, j) { ctx.fillText(l, 180, yy + 17 + f2 * 0.95 + j * f2 * 1.2); }); ctx.textAlign = 'center'; yy += h1 + 14;
-              } else { ctx.fillStyle = T.tx; b.forEach(function(l, j) { ctx.fillText(l, W / 2, yy + f2 + j * f2 * 1.3); }); yy += b.length * f2 * 1.3 + f2 * 0.5; }
-            });
-          }
-          // rodapé
-          ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(0, 1170, W, 180);
-          ctx.fillStyle = T.ac; ctx.fillRect(0, 1170, W, 6);
-          ctx.fillStyle = '#fff'; ctx.font = '800 46px Arial, sans-serif'; ctx.fillText(ass, W / 2, 1248);
-          ctx.font = '600 32px Arial, sans-serif'; ctx.fillStyle = T.ac; ctx.fillText('PLS Empilhadeiras', W / 2, 1296);
+          ctx.fillStyle = '#fff'; muRR(ctx, W / 2 - 230, 48, 460, 146, 26); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 24; ctx.fill(); ctx.shadowBlur = 0;
+          if (MU.logo && MU.logo.width) { var lh = 108, lw = lh * MU.logo.width / MU.logo.height; if (lw > 400) { lw = 400; lh = lw * MU.logo.height / MU.logo.width; } ctx.drawImage(MU.logo, W / 2 - lw / 2, 48 + (146 - lh) / 2, lw, lh); } else { ctx.fillStyle = '#0b2a5b'; ctx.font = '800 50px Arial, sans-serif'; ctx.fillText('PLS EMPILHADEIRAS', W / 2, 135); }
+          ctx.font = '800 34px Arial, sans-serif'; var bt = T.ico + '  ' + T.badge + '  ' + T.ico, bw = ctx.measureText(bt).width + 70; ctx.fillStyle = T.ac; muRR(ctx, W / 2 - bw / 2, 222, bw, 66, 33); ctx.fill(); ctx.fillStyle = '#1f1300'; ctx.fillText(bt, W / 2, 267);
+          ctx.fillStyle = T.tx; ctx.font = '900 ' + fs + 'px Arial, sans-serif'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12;
+          ls.forEach(function(l, i) { ctx.fillText(l, W / 2, yT + fs * 0.9 + i * fs * 1.08); }); ctx.shadowBlur = 0;
+          var y0 = yS;
+          if (subL.length) { ctx.font = '600 34px Arial, sans-serif'; ctx.fillStyle = T.ac; subL.forEach(function(l) { ctx.fillText(l, W / 2, y0 + 30); y0 += 42; }); y0 += 10; }
+          y0 += 12; ctx.fillStyle = T.ac; muRR(ctx, W / 2 - 70, y0, 140, 8, 4); ctx.fill();
+          var yy = yB; ctx.font = '600 ' + f2 + 'px Arial, sans-serif';
+          blocos.forEach(function(bl) {
+            if (lista) {
+              var h1 = bl.length * f2 * 1.2 + 34; ctx.fillStyle = 'rgba(0,0,0,.30)'; muRR(ctx, 70, yy, 940, h1, 26); ctx.fill(); ctx.fillStyle = T.ac; ctx.beginPath(); ctx.arc(116, yy + h1 / 2, 13, 0, 7); ctx.fill();
+              ctx.textAlign = 'left'; ctx.fillStyle = T.tx; bl.forEach(function(l, j) { ctx.fillText(l, 154, yy + 17 + f2 * 0.95 + j * f2 * 1.2); }); ctx.textAlign = 'center'; yy += h1 + 14;
+            } else { ctx.fillStyle = T.tx; bl.forEach(function(l, j) { ctx.fillText(l, W / 2, yy + f2 + j * f2 * 1.3); }); yy += bl.length * f2 * 1.3 + f2 * 0.5; }
+          });
+          ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(0, H - FOOT, W, FOOT); ctx.fillStyle = T.ac; ctx.fillRect(0, H - FOOT, W, 6);
+          ctx.fillStyle = '#fff'; ctx.font = '800 46px Arial, sans-serif'; ctx.fillText(ass, W / 2, H - FOOT + 78);
+          ctx.font = '600 32px Arial, sans-serif'; ctx.fillStyle = T.ac; ctx.fillText('PLS Empilhadeiras', W / 2, H - FOOT + 126);
         }
         function muLegAuto() {
           var tit = $('mu-tit').value.trim(), sub = $('mu-sub').value.trim(), it = $('mu-txt').value.split('\n').map(function(x) { return x.trim(); }).filter(Boolean), ico = MU_TEMAS[$('mu-tema').value].ico, ass = $('mu-ass').value.trim() || 'A Direção';
@@ -11364,8 +11358,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               try { rec.start(); $('mu-mic').textContent = '⏹ Parar'; msg.textContent = '🔴 Ouvindo… fale o comunicado.'; } catch (e) { rec = null; }
             };
             function muNome() { var t = ($('mu-tit').value || 'comunicado').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return 'pls-' + (t || 'comunicado') + '.png'; }
-            $('mu-baixar').onclick = function() { muRedesenhar(); $('mu-cv').toBlob(function(b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = muNome(); document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }, 'image/png'); };
-            $('mu-compart').onclick = function() { muRedesenhar(); $('mu-cv').toBlob(function(b) { var f = new File([b], muNome(), { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f], title: $('mu-tit').value || 'Comunicado PLS' }).catch(function() {}); else showToast('Seu navegador não compartilha direto — use “Baixar imagem”.'); }, 'image/png'); };
+            function muBlob(cb) { muRedesenhar(); $('mu-cv').toBlob(cb, 'image/png'); }
+            function muCompartilhar(b) { var f = new File([b], muNome(), { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: $('mu-tit').value || 'Comunicado PLS' }).catch(function() {}); return true; } return false; }
+            function muVer(b) {
+              var url = URL.createObjectURL(b), o = document.createElement('div'); o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);overflow:auto;padding:12px;text-align:center';
+              o.innerHTML = '<div style="color:#fff;font-size:16px;margin:6px 0 10px"><b>Para salvar:</b> segure o dedo sobre a imagem e escolha <b>“Salvar na galeria / Salvar nas Fotos”</b>.</div><img src="' + url + '" style="width:100%;max-width:560px;border-radius:10px"><div style="margin:12px"><button type="button" class="btn-pls-primary" id="mu-ov-c">📤 Compartilhar / enviar</button> <button type="button" class="btn-pls-secondary" id="mu-ov-x">Fechar</button></div>';
+              document.body.appendChild(o); o.querySelector('#mu-ov-x').onclick = function() { o.remove(); URL.revokeObjectURL(url); }; o.querySelector('#mu-ov-c').onclick = function() { if (!muCompartilhar(b)) showToast('Segure o dedo na imagem para salvar.'); };
+            }
+            var muMovel = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+            $('mu-baixar').onclick = function() { muBlob(function(b) { if (muMovel) { muVer(b); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = muNome(); document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }); };
+            $('mu-compart').onclick = function() { muBlob(function(b) { if (!muCompartilhar(b)) { if (muMovel) muVer(b); else showToast('Seu navegador não compartilha direto — use “Baixar imagem”.'); } }); };
             var im = new Image(); im.onload = function() { MU.logo = im; muRedesenhar(); }; im.src = 'Logotipo_PLS.png';
           }
           muRedesenhar();
