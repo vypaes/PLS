@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v184 — 22/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v185 — 22/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11297,6 +11297,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               '<div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-mic">🎤 Ditar</button><button type="button" class="btn-pls-primary" id="mu-ia" style="background:#7c3aed">✨ Organizar texto</button><button type="button" class="btn-pls-secondary" id="mu-sep">↵ Só separar em linhas</button><label class="sx-muted" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="mu-lista" checked> Mostrar em lista</label></div>' +
               '<div id="mu-micmsg" class="sx-muted" style="min-height:1.2em"></div>' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Texto curto para enviar junto com a imagem (WhatsApp)</label><textarea id="mu-leg" class="form-control" rows="5"></textarea><div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-legcp">📋 Copiar texto</button><button type="button" class="btn-pls-secondary" id="mu-legauto">↻ Refazer texto</button></div>' +
+              '<div style="margin-top:12px;padding:10px;border:1px dashed #94a3b8;border-radius:10px"><b>📟 Mostrar no tablet do ponto</b><div class="sx-muted" style="font-size:.8rem">A imagem aparece pequena na tela do relógio de ponto; quem toca, vê grande. Por padrão aparece <b>2 dias antes</b> do acontecimento e some no dia dele.</div>' +
+              '<div class="sx-toolbar" style="margin-top:6px"><label class="sx-muted">Data do acontecimento</label><input id="mu-ev" type="date" class="form-control sx-w"><label class="sx-muted">Mostrar de</label><input id="mu-de" type="date" class="form-control sx-w"><label class="sx-muted">até</label><input id="mu-ate" type="date" class="form-control sx-w"></div>' +
+              '<div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-pub">📟 Publicar no tablet</button></div><div id="mu-pubs" style="margin-top:8px"></div></div>' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Assinatura</label><input id="mu-ass" class="form-control" value="A Direção">' +
               '<div class="sx-toolbar" style="margin-top:10px"><button type="button" class="btn-pls-secondary" id="mu-aniv">🎂 Preencher com aniversariantes do mês</button><button type="button" class="btn-pls-secondary" id="mu-limpar">🗑 Limpar</button></div>' +
               '</div><div style="flex:1 1 340px;min-width:300px;max-width:480px"><canvas id="mu-cv" style="width:100%;height:auto;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25)"></canvas>' +
@@ -11368,6 +11371,32 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             var muMovel = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
             $('mu-baixar').onclick = function() { muBlob(function(b) { if (muMovel) { muVer(b); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = muNome(); document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }); };
             $('mu-compart').onclick = function() { muBlob(function(b) { if (!muCompartilhar(b)) { if (muMovel) muVer(b); else showToast('Seu navegador não compartilha direto — use “Baixar imagem”.'); } }); };
+
+            function muAddDias(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+            function muEvAuto() { // primeira data dd/mm do texto que ainda não passou
+              var h = new Date(), hj = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'), best = '', m, re = /(\d{1,2})\/(\d{1,2})/g, t = $('mu-txt').value;
+              while ((m = re.exec(t))) { var iso = h.getFullYear() + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0'); if (iso >= hj && (!best || iso < best)) best = iso; }
+              return best;
+            }
+            function muEvPrazo(manual) { var ev = $('mu-ev').value; if (!ev) return; $('mu-de').value = muAddDias(ev, -2); $('mu-ate').value = muAddDias(ev, -1); }
+            $('mu-ev').addEventListener('change', muEvPrazo);
+            $('mu-ev').value = muEvAuto(); muEvPrazo();
+            function muListarPubs() {
+              var el = $('mu-pubs'); chk(sb.from('rh_mural').select('id,titulo,imagem,exibir_de,exibir_ate,ativo').order('exibir_ate', { ascending: false }).limit(12)).then(function(r) {
+                var l = r.data || []; el.innerHTML = l.length ? '<div class="sx-muted" style="font-size:.8rem;margin-bottom:4px">Publicados no tablet:</div>' + l.map(function(x) { var hj = new Date().toISOString().slice(0, 10), st = x.exibir_ate < hj ? 'encerrado' : x.exibir_de > hj ? 'agendado' : 'no ar agora';
+                  return '<div style="display:flex;gap:8px;align-items:center;border-bottom:1px solid #e2e8f0;padding:4px 0"><img src="' + x.imagem + '" style="height:46px;border-radius:6px"><div style="flex:1"><b>' + esc(x.titulo) + '</b><br><span class="sx-muted">' + fd(x.exibir_de) + ' a ' + fd(x.exibir_ate) + ' · ' + st + '</span></div><button type="button" class="btn-pls-secondary sx-del" data-mudel="' + x.id + '">Remover</button></div>'; }).join('') : '';
+              }).catch(function() { el.innerHTML = ''; });
+            }
+            $('mu-pubs').addEventListener('click', function(ev) { var b = ev.target.closest('[data-mudel]'); if (!b || !confirm('Remover este comunicado do tablet?')) return; chk(sb.from('rh_mural').delete().eq('id', b.getAttribute('data-mudel'))).then(function() { showToast('Removido do tablet ✔'); muListarPubs(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); });
+            $('mu-pub').onclick = function() {
+              var ev = $('mu-ev').value, de = $('mu-de').value, ate = $('mu-ate').value, tit = $('mu-tit').value.trim();
+              if (!tit || !$('mu-txt').value.trim()) { showToast('Escreva o comunicado primeiro.'); return; }
+              if (!de || !ate || ate < de) { showToast('Confira as datas de "mostrar de / até".'); return; }
+              muRedesenhar(); var src = $('mu-cv'), c2 = document.createElement('canvas'); c2.width = 720; c2.height = Math.round(720 * src.height / src.width); c2.getContext('2d').drawImage(src, 0, 0, c2.width, c2.height);
+              var img = c2.toDataURL('image/jpeg', 0.82); $('mu-pub').disabled = true;
+              chk(sb.from('rh_mural').insert({ titulo: tit, imagem: img, legenda: $('mu-leg').value || null, data_evento: ev || null, exibir_de: de, exibir_ate: ate })).then(function() { showToast('Publicado no tablet ✔ (aparece de ' + fd(de) + ' a ' + fd(ate) + ')', 6000); muListarPubs(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 6000); }).then(function() { $('mu-pub').disabled = false; });
+            };
+            muListarPubs();
             var im = new Image(); im.onload = function() { MU.logo = im; muRedesenhar(); }; im.src = 'Logotipo_PLS.png';
           }
           muRedesenhar();
