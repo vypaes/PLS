@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v181 — 22/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v182 — 22/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -11289,13 +11289,13 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var el = $('rh-mural'); if (!el) return;
           if (!MU.ok) {
             MU.ok = true;
-            el.innerHTML = '<div class="sx-dica" style="margin-top:0">Escreva (ou <b>dite pelo microfone 🎤</b>) o aviso, escolha o tema e baixe a <b>imagem</b> pronta, com a logo da PLS e a assinatura da direção, para postar no grupo. Cada linha do texto vira um item do aviso.</div>' +
+            el.innerHTML = '<div class="sx-dica" style="margin-top:0">Escreva (ou <b>dite pelo microfone 🎤</b>) o aviso, escolha o tema e baixe a <b>imagem</b> pronta, com a logo da PLS e a assinatura da direção, para postar no grupo. Pode falar ou digitar do jeito que vier e clicar em <b>✨ Organizar texto</b>: o sistema corrige o português, põe os acentos, separa em linhas, escolhe título e tema. Depois é só conferir e ajustar. Cada linha do texto vira um item do aviso.</div>' +
               '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 340px;min-width:300px;max-width:560px">' +
               '<label class="sx-muted">Tema</label><select id="mu-tema" class="form-control">' + Object.keys(MU_TEMAS).map(function(k) { return '<option value="' + k + '">' + MU_TEMAS[k].nome + '</option>'; }).join('') + '</select>' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Título</label><input id="mu-tit" class="form-control" placeholder="Ex.: Funcionamento no fim de ano">' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Subtítulo (opcional)</label><input id="mu-sub" class="form-control" placeholder="Ex.: Atenção, equipe!">' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Texto — uma informação por linha</label><textarea id="mu-txt" class="form-control" rows="9" placeholder="24/12 (quinta): trabalhamos normalmente&#10;25/12 (sexta): Natal — feriado&#10;26/12 (sábado): todos liberados&#10;Retornamos segunda, 28/12"></textarea>' +
-              '<div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-mic">🎤 Ditar</button><button type="button" class="btn-pls-secondary" id="mu-sep">↵ Separar frases em linhas</button><label class="sx-muted" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="mu-lista" checked> Mostrar em lista</label></div>' +
+              '<div class="sx-toolbar" style="margin-top:6px"><button type="button" class="btn-pls-primary" id="mu-mic">🎤 Ditar</button><button type="button" class="btn-pls-primary" id="mu-ia" style="background:#7c3aed">✨ Organizar texto</button><button type="button" class="btn-pls-secondary" id="mu-sep">↵ Só separar em linhas</button><label class="sx-muted" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="mu-lista" checked> Mostrar em lista</label></div>' +
               '<div id="mu-micmsg" class="sx-muted" style="min-height:1.2em"></div>' +
               '<label class="sx-muted" style="margin-top:8px;display:block">Assinatura</label><input id="mu-ass" class="form-control" value="A Direção">' +
               '<div class="sx-toolbar" style="margin-top:10px"><button type="button" class="btn-pls-secondary" id="mu-aniv">🎂 Preencher com aniversariantes do mês</button><button type="button" class="btn-pls-secondary" id="mu-limpar">🗑 Limpar</button></div>' +
@@ -11306,6 +11306,33 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             ['mu-tema', 'mu-tit', 'mu-sub', 'mu-txt', 'mu-lista', 'mu-ass'].forEach(function(i) { $(i).addEventListener('input', muRedesenhar); $(i).addEventListener('change', muRedesenhar); });
             $('mu-tema').addEventListener('change', function() { if (!$('mu-tit').value.trim()) { var d = { natal: 'Feliz Natal!', anonovo: 'Feliz Ano Novo!', feriado: 'Feriado', aviso: 'Comunicado', expediente: 'Aviso de expediente', aniv: 'Aniversariantes do mês' }[$('mu-tema').value]; $('mu-tit').value = d; muRedesenhar(); } });
             $('mu-sep').onclick = function() { var t = $('mu-txt').value.replace(/\s*\n\s*/g, ' ').replace(/([.!?;])\s+/g, '$1\n'); $('mu-txt').value = t.replace(/\.\s*$/gm, '').trim(); muRedesenhar(); };
+
+            var MU_DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], MU_MES = { janeiro: 1, fevereiro: 2, marco: 3, 'março': 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+            var MU_ACE = { nao: 'não', sera: 'será', estarao: 'estarão', funcionario: 'funcionário', funcionarios: 'funcionários', feriado: 'feriado', sabado: 'sábado', domingo: 'domingo', terca: 'terça', ate: 'até', esta: 'está', ja: 'já', so: 'só', tambem: 'também', voce: 'você', voces: 'vocês', atencao: 'atenção', comunicado: 'comunicado', diretoria: 'diretoria', direcao: 'direção', funcionamento: 'funcionamento', retornaremos: 'retornaremos', liberados: 'liberados', confraternizacao: 'confraternização', universal: 'universal', reuniao: 'reunião', obrigatorio: 'obrigatório', horario: 'horário', horarios: 'horários', expediente: 'expediente', empresa: 'empresa', producao: 'produção', manutencao: 'manutenção', locacao: 'locação', entao: 'então', sera: 'será', havera: 'haverá', teremos: 'teremos', numero: 'número', proximo: 'próximo', proxima: 'próxima', ultimo: 'último', dia: 'dia', alem: 'além', apos: 'após', porem: 'porém', ate: 'até', tera: 'terá', fara: 'fará', pode: 'pode', gerencia: 'gerência', parabens: 'parabéns', saude: 'saúde', felicitacoes: 'felicitações', ferias: 'férias', unico: 'único', util: 'útil', uteis: 'úteis', area: 'área', agua: 'água', voltaremos: 'voltaremos', segunda: 'segunda', quarta: 'quarta', quinta: 'quinta', sexta: 'sexta' };
+            function muLocal(txt) {
+              var hoje = new Date(), ano = hoje.getFullYear();
+              var t = String(txt).replace(/\s+/g, ' ').trim();
+              t = t.replace(/\bdia\s+(\d{1,2})\s+de\s+([a-zçãé]+)(?:\s+de\s+(\d{4}))?/gi, function(m, d, mes, a) { var n = MU_MES[mes.toLowerCase()]; if (!n) return m; var y = +a || ano, dt = new Date(y, n - 1, +d); return String(d).padStart(2, '0') + '/' + String(n).padStart(2, '0') + ' (' + MU_DIAS[dt.getDay()] + ')'; });
+              t = t.replace(/(^|[^\d\/])(\d{1,2})\/(\d{1,2})(?!\d|\/|\s*\()/g, function(m, pre, d, mo) { var dt = new Date(ano, +mo - 1, +d); return pre + String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0') + ' (' + MU_DIAS[dt.getDay()] + ')'; });
+              t = t.replace(/[A-Za-zÀ-ÿ]+/g, function(w) { var k = w.toLowerCase(); return MU_ACE[k] && MU_ACE[k] !== k ? (w[0] === w[0].toUpperCase() ? MU_ACE[k].charAt(0).toUpperCase() + MU_ACE[k].slice(1) : MU_ACE[k]) : w; });
+              var itens = t.split(/(?<=[.!?;])\s+|\s+(?=(?:\d{2}\/\d{2}\b))/).map(function(x) { x = x.trim().replace(/[.;]+$/, ''); return x ? x.charAt(0).toUpperCase() + x.slice(1) : ''; }).filter(Boolean);
+              return itens;
+            }
+            function muOrganizar(auto) {
+              var btn = $('mu-ia'), txt = $('mu-txt').value, tit = $('mu-tit').value;
+              if (!(txt.trim() || tit.trim())) { showToast('Escreva ou dite o comunicado primeiro.'); return; }
+              var h = new Date(), hoje = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0') + ' (' + MU_DIAS[h.getDay()] + ')';
+              btn.disabled = true; var ot = btn.textContent; btn.textContent = '✨ Organizando…';
+              var fim = function() { btn.disabled = false; btn.textContent = ot; muRedesenhar(); };
+              sb.functions.invoke('mural-ia', { body: { texto: txt, titulo: tit, hoje: hoje } }).then(function(r) {
+                var d = r && r.data; if (r.error || !d) throw new Error((r.error && r.error.message) || 'sem resposta');
+                if (d.erro === 'sem_chave') { var it = muLocal(txt); $('mu-txt').value = it.join('\n'); showToast('Organizei de forma simples (sem a IA ligada): separei em linhas e ajustei datas e acentos. Para a IA completa, falta ativar a chave — veja o aviso do Claude.', 8000); return; }
+                if (d.erro) throw new Error(d.erro);
+                if (d.tema && MU_TEMAS[d.tema]) $('mu-tema').value = d.tema; if (d.titulo) $('mu-tit').value = d.titulo; $('mu-sub').value = d.subtitulo || ''; $('mu-txt').value = (d.itens || []).join('\n'); $('mu-lista').checked = true;
+                showToast('Texto organizado ✔ — confira e ajuste se quiser.');
+              }).catch(function(e) { var it = muLocal(txt); if (it.length) $('mu-txt').value = it.join('\n'); showToast('IA indisponível (' + (e.message || e) + '). Organizei de forma simples.', 7000); }).then(fim, fim);
+            }
+            $('mu-ia').onclick = function() { muOrganizar(false); };
             $('mu-limpar').onclick = function() { if (confirm('Limpar o comunicado?')) { $('mu-tit').value = ''; $('mu-sub').value = ''; $('mu-txt').value = ''; muRedesenhar(); } };
             $('mu-aniv').onclick = function() {
               PLSANIV.carregar().then(function() {
@@ -11324,7 +11351,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = false; var base = $('mu-txt').value;
               rec.onresult = function(ev) { var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' '; $('mu-txt').value = (base ? base.replace(/\s*$/, '') + ' ' : '') + t.trim(); muRedesenhar(); };
               rec.onerror = function(ev) { msg.textContent = ev.error === 'not-allowed' ? 'Permita o microfone no navegador.' : 'Erro no microfone: ' + ev.error; };
-              rec.onend = function() { rec = null; $('mu-mic').textContent = '🎤 Ditar'; if (!/Permita|Erro/.test(msg.textContent)) msg.textContent = 'Pronto. Confira o texto e use “Separar frases em linhas”.'; };
+              rec.onend = function() { rec = null; $('mu-mic').textContent = '🎤 Ditar'; if (!/Permita|Erro/.test(msg.textContent)) { msg.textContent = 'Pronto, organizando o texto…'; if ($('mu-txt').value.trim()) muOrganizar(true); } };
               try { rec.start(); $('mu-mic').textContent = '⏹ Parar'; msg.textContent = '🔴 Ouvindo… fale o comunicado.'; } catch (e) { rec = null; }
             };
             function muNome() { var t = ($('mu-tit').value || 'comunicado').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return 'pls-' + (t || 'comunicado') + '.png'; }
