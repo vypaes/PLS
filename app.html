@@ -963,7 +963,7 @@ function dcPintar(){
   var el=$('dc-lista');if(!el)return;
   if(OSL===null||ENL===null||CKL===null||MVL===null){el.innerHTML='<div class="empty">Carregando…</div>';return;}
   var l=dcLista(),n={os:0,en:0,ck:0,tr:0,cg:0};l.forEach(function(x){n[x.t]++;});
-  var ch=$('dc-tipos');if(ch)ch.innerHTML=[['','Todos',l.length],['os','🧾 OS',n.os],['en','📦 Entregas',n.en],['tr','🚚 Transportes',n.tr],['cg','🏗️ Carga/desc.',n.cg],['ck','✅ Checklists',n.ck]].map(function(x){return '<button type="button" class="chip'+(DCF.tipo===x[0]?' on':'')+'" data-dct="'+x[0]+'">'+x[1]+' ('+x[2]+')</button>';}).join('');
+  var ch=$('dc-tipos');if(ch)ch.innerHTML=[['','Todos',l.length],['os','🧾 OS',n.os],['en','📦 Entregas',n.en],['tr','🚚 Transportes',n.tr],['cg','🏗️ Carga/desc./mov.',n.cg],['ck','✅ Checklists',n.ck]].map(function(x){return '<button type="button" class="chip'+(DCF.tipo===x[0]?' on':'')+'" data-dct="'+x[0]+'">'+x[1]+' ('+x[2]+')</button>';}).join('');
   l=l.filter(function(x){return !DCF.tipo||x.t===DCF.tipo;});
   el.innerHTML=l.length?l.map(function(x){return x.t==='os'?osItem(x.o):x.t==='en'?enItem(x.o):(x.t==='tr'||x.t==='cg')?mvItem(x.o):ckItem(x.o);}).join(''):'<div class="empty">Nada encontrado'+(DCF.mes!=='todos'?' neste mês. Em <b>Mês</b>, escolha “Todos os meses” para ver o histórico completo.':'.')+'</div>';
 }
@@ -974,7 +974,7 @@ function dcCarregar(){
 function telaDocs(){
   setTimeout(function(){dcPintar();dcCarregar();},0);
   var nb=function(a,ic,t,d){return '<button type="button" class="btn" '+a+' style="margin:0 0 8px;text-align:left;display:flex;gap:10px;align-items:center"><span style="font-size:22px">'+ic+'</span><span>'+t+'<br><small style="font-weight:500;opacity:.85">'+d+'</small></span></button>';};
-  return '<div class="sec" style="margin-top:4px">Novo documento</div>'+nb('data-osnovo="1"','🧾','Ordem de serviço','Manutenção / serviço no equipamento')+nb('data-ennovo="1"','📦','Entrega de material','Material entregue ou recolhido no cliente')+nb('data-mvnovo="transporte"','🚚','Transporte','Veículo ou equipamento transportado')+nb('data-mvnovo="carga"','🏗️','Carga e descarga','Carga, descarga ou os dois · equipamento, gaiola, power pack…')+nb('data-ck="novo"','✅','Checklist de entrada / saída','Vistoria do equipamento')
+  return '<div class="sec" style="margin-top:4px">Novo documento</div>'+nb('data-osnovo="1"','🧾','Ordem de serviço','Manutenção / serviço no equipamento')+nb('data-ennovo="1"','📦','Entrega de material','Material entregue ou recolhido no cliente')+nb('data-mvnovo="transporte"','🚚','Transporte','Veículo ou equipamento transportado')+nb('data-mvnovo="carga"','🏗️','Carga, descarga e movimentação','Equipamento, gaiola, power pack, material…')+nb('data-ck="novo"','✅','Checklist de entrada / saída','Vistoria do equipamento')
    +'<div class="sec">Histórico dos clientes</div><div class="fld"><label>Cliente</label><select id="dc-cli"><option value="">Todos os clientes</option>'+D.clientes.map(function(n){return '<option'+(n===DCF.cli?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></div>'
    +'<div class="fld"><label>Mês</label><select id="dc-mes">'+PLSU.mesesOpts(DCF.mes)+'</select></div>'
    +'<input class="q" id="dc-q" placeholder="Buscar nº, equipamento, material, técnico" value="'+esc(DCF.q)+'"><div class="chips" id="dc-tipos"></div><div id="dc-lista"></div>';
@@ -4032,8 +4032,8 @@ var PLSMOV = (function() {
   var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
   var C = { sb: null, chk: function(p) { return p.then(function(r) { if (r.error) throw r.error; return r; }); }, nome: function() { return ''; }, tecnicos: function() { return []; }, clientes: function() { return []; }, toast: function(m) { alert(m); }, onSaved: null, onClose: null, admin: function() { return false; } };
   var TP = { transporte: { ic: '🚚', nome: 'Transporte', novo: 'Novo transporte', oque: 'Veículo / equipamento transportado *', oqueph: 'Ex.: Empilhadeira Hyster 2,5 t · Caminhão placa ABC1D23', de: 'Saiu de', para: 'Foi para', relph: 'O que aconteceu: carregamento, trajeto, ocorrências, quem recebeu…' },
-             carga: { ic: '🏗️', nome: 'Carga e descarga', novo: 'Nova carga / descarga', oque: 'O que foi carregado / descarregado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, ocorrências…' } };
-  var OPN = { carga: 'Carga', descarga: 'Descarga', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', ambos: '⬆⬇ Carga e descarga' };
+             carga: { ic: '🏗️', nome: 'Carga, descarga e movimentação', novo: 'Nova carga / descarga / movimentação', oque: 'O que foi carregado / descarregado / movimentado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, ocorrências…' } };
+  var OPN = { carga: 'Carga', descarga: 'Descarga', movimentacao: 'Movimentação', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', movimentacao: '↔ Movimentação', ambos: '⬆⬇ Carga e descarga' };
   function opNome(o, ic) { var m = ic ? OPI : OPN; return m[o] || m.carga; }
   var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos', PDFB = null, PDFN = '';
   var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22) 99221-5454' };
@@ -4068,11 +4068,11 @@ var PLSMOV = (function() {
     $('m-fotos').innerHTML = S.fotos.length ? '<div class="thumbs">' + S.fotos.map(function(f, i) { return '<div class="th"><button type="button" class="x" data-a="fdel" data-i="' + i + '">✕</button><img loading="lazy" src="' + f.src + '" alt=""><input type="text" placeholder="Legenda (opcional)" value="' + esc(f.leg || '') + '"></div>'; }).join('') + '</div>' : '<div class="sub">Tire foto do equipamento carregado / da operação.</div>';
   }
   function eqSel() {
-    if (!window.PLSDOC || !PLSDOC.seletorEquip) return;
+    if (typeof PLSDOC === 'undefined' || !PLSDOC.seletorEquip) return;
     PLSDOC.seletorEquip($('m-eqsel'), S.cliente, S.equip_id, function(e) {
       S.equip_id = e ? e.id : null; var v = $('m-vei'); if (!v) return;
       if (e) v.value = PLSEQ.nomeEquip(e) + (e.serie ? ' — série ' + e.serie : '');
-    }, 'Equipamento do cliente (toque para escolher — o registro vai para a pasta dele):', 'Este cliente ainda não tem equipamento cadastrado. Descreva abaixo o que foi ' + (S.tipo === 'carga' ? 'carregado / descarregado.' : 'transportado.'));
+    }, 'Equipamento do cliente (toque para escolher — o registro vai para a pasta dele):', 'Este cliente ainda não tem equipamento cadastrado. Descreva abaixo o que foi ' + (S.tipo === 'carga' ? 'carregado / descarregado / movimentado.' : 'transportado.'));
   }
   function telaForm() {
     abrirRoot(); var t = TP[S.tipo];
@@ -4080,7 +4080,7 @@ var PLSMOV = (function() {
     var corpo =
       '<div class="hd">CLIENTE</div><div class="fld"><label>Cliente cadastrado *</label><input type="text" id="m-cli" value="' + esc(S.cliente) + '" placeholder="Digite para buscar o cliente" autocomplete="off"><div id="m-clilist"></div><div id="m-cliaviso"></div></div><div id="m-resto">' +
       '<div class="hd">' + t.nome.toUpperCase() + '</div><div class="row2"><div class="fld"><label>Data *</label><input type="date" id="m-d" value="' + esc(S.data) + '"></div><div class="fld"><label>Horário *</label><input type="time" id="m-h" value="' + esc(S.hora) + '"></div></div>' +
-      (S.tipo === 'carga' ? '<div class="fld"><label>Operação *</label><div class="seg" id="m-op" style="grid-template-columns:1fr 1fr 1.5fr">' + ['carga', 'descarga', 'ambos'].map(function(o) { return '<button type="button" data-op="' + o + '" class="' + ((S.operacao || 'carga') === o ? 'on' : '') + '">' + opNome(o, true) + '</button>'; }).join('') + '</div></div>' : '') +
+      (S.tipo === 'carga' ? '<div class="fld"><label>Operação *</label><div class="seg" id="m-op" style="grid-template-columns:1fr 1fr">' + ['carga', 'descarga', 'movimentacao', 'ambos'].map(function(o) { return '<button type="button" data-op="' + o + '" class="' + ((S.operacao || 'carga') === o ? 'on' : '') + '">' + opNome(o, true) + '</button>'; }).join('') + '</div></div>' : '') +
       '<div id="m-eqsel"></div>' + f('m-vei', t.oque, S.veiculo, t.oqueph) + f('m-de', t.de, S.origem, S.tipo === 'carga' ? 'Onde foi feita a operação' : 'Endereço / local de saída') + (t.para ? f('m-para', t.para, S.destino, 'Endereço / local de destino') : '') +
       f('m-acomp', 'Acompanhante do serviço', S.acomp, 'Quem acompanhou (nome do cliente / responsável no local)') + '<div class="fld"><label>Responsável (PLS) *</label>' + selTec(S.resp) + '</div>' + (C.tecnicos().length ? '' : '<div class="avcli">⚠ Nenhum técnico cadastrado. Cadastre em <b>Gerencial → Cadastro de Técnicos</b>.</div>') +
       '<div class="hd">FOTOS</div><div id="m-fotos"></div><label class="btn2" style="display:block;text-align:center">📷 Adicionar fotos<input type="file" accept="image/*" multiple id="m-fi" style="display:none"></label>' +
@@ -4113,7 +4113,7 @@ var PLSMOV = (function() {
     colher(); var t = TP[S.tipo];
     if (!S.cliente || (nomesCli().indexOf(S.cliente) < 0 && !S.id)) { C.toast('Escolha o cliente na lista.'); return; }
     if (!S.data || !S.hora) { C.toast('Informe a data e o horário.'); return; }
-    if (!S.veiculo) { C.toast('Informe ' + (S.tipo === 'carga' ? 'o que foi carregado/descarregado.' : 'o veículo/equipamento transportado.')); return; }
+    if (!S.veiculo) { C.toast('Informe ' + (S.tipo === 'carga' ? 'o que foi carregado / descarregado / movimentado.' : 'o veículo/equipamento transportado.')); return; }
     if (!S.resp) { C.toast('Escolha o responsável.'); return; }
     var eraNovo = !S.id, b = $('m-save'); b.disabled = true; b.textContent = 'Salvando…';
     Promise.all(S.fotos.map(function(f) { if (f.path || !f.src) return 0; return U.recomprimir(f.src, 1280, 0.6).then(subirDataUrl).then(function(p) { f.path = p; }); })).then(function() {
@@ -4137,7 +4137,7 @@ var PLSMOV = (function() {
   }
   // PDF no mesmo padrão visual da OS / Entrega (laranja, preto e logo PLS)
   function gerarPdf(r) {
-    var fotos = r.fotos || [], t = TP[r.tipo] || TP.transporte, titulo = (r.tipo === 'carga' ? 'CARGA E DESCARGA' : 'TRANSPORTE');
+    var fotos = r.fotos || [], t = TP[r.tipo] || TP.transporte, titulo = (r.tipo === 'carga' ? 'CARGA, DESCARGA E MOVIMENTAÇÃO' : 'TRANSPORTE');
     return Promise.all(fotos.map(fotoBlobUrl)).then(function(urls) {
       return Promise.all([U.carregarImg(C.logo)].concat(urls.map(U.carregarImg)));
     }).then(function(imgs) {

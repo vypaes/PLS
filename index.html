@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v185 — 22/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v186 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -13179,10 +13179,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<div class="mn-novo-menu" id="mn-novo-menu">' +
                   '<button type="button" data-man="os-novo">🧾 Ordem de serviço<small>Manutenção / serviço em equipamento</small></button>' +
                   '<button type="button" data-man="ent-novo">📦 Entrega de material<small>Material entregue ou recolhido no cliente</small></button>' +
+                  '<button type="button" data-man="mv-novo" data-tipo="transporte">🚚 Transporte<small>Veículo ou equipamento transportado</small></button>' +
+                  '<button type="button" data-man="mv-novo" data-tipo="carga">🏗️ Carga, descarga e movimentação<small>Equipamento, gaiola, power pack, material…</small></button>' +
                   '<button type="button" data-man="ck-novo">✅ Checklist de entrada / saída<small>Vistoria do equipamento</small></button>' +
                 '</div></div>' +
               '<select id="mn-d-cli" class="form-control sx-w"><option value="">Todos os clientes</option></select>' +
-              '<select id="mn-d-tipo" class="form-control sx-w"><option value="">Todos os documentos</option><option value="os">Só ordens de serviço</option><option value="ent">Só entregas de material</option><option value="ck">Só checklists</option></select>' +
+              '<select id="mn-d-tipo" class="form-control sx-w"><option value="">Todos os documentos</option><option value="os">Só ordens de serviço</option><option value="ent">Só entregas de material</option><option value="tr">Só transportes</option><option value="cg">Só carga / descarga / movimentação</option><option value="ck">Só checklists</option></select>' +
               '<select id="mn-d-mes" class="form-control sx-w" title="Período"></select>' +
               '<label class="sx-muted" style="font-size:.75rem">De <input id="mn-d-de" type="date" class="form-control" style="display:inline-block;width:auto"></label><label class="sx-muted" style="font-size:.75rem">Até <input id="mn-d-ate" type="date" class="form-control" style="display:inline-block;width:auto"></label>' +
               '<input id="mn-d-busca" class="form-control sx-w2" placeholder="Buscar nº, cliente, equipamento, série, material, técnico…"></div>' +
@@ -15550,6 +15552,213 @@ var PLSENT = (function() {
   };
 })();
 
+/* ===== PLSMOV: Transporte e Carga/descarga — registro simples (cliente, veículo/equipamento, fotos e relato), sem condição do equipamento ===== */
+var PLSMOV = (function() {
+  var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
+  var C = { sb: null, chk: function(p) { return p.then(function(r) { if (r.error) throw r.error; return r; }); }, nome: function() { return ''; }, tecnicos: function() { return []; }, clientes: function() { return []; }, toast: function(m) { alert(m); }, onSaved: null, onClose: null, admin: function() { return false; } };
+  var TP = { transporte: { ic: '🚚', nome: 'Transporte', novo: 'Novo transporte', oque: 'Veículo / equipamento transportado *', oqueph: 'Ex.: Empilhadeira Hyster 2,5 t · Caminhão placa ABC1D23', de: 'Saiu de', para: 'Foi para', relph: 'O que aconteceu: carregamento, trajeto, ocorrências, quem recebeu…' },
+             carga: { ic: '🏗️', nome: 'Carga, descarga e movimentação', novo: 'Nova carga / descarga / movimentação', oque: 'O que foi carregado / descarregado / movimentado *', oqueph: 'Ex.: Gaiola, power pack, empilhadeira, material…', de: 'Local', para: '', relph: 'O que aconteceu: como foi feita a operação, ocorrências…' } };
+  var OPN = { carga: 'Carga', descarga: 'Descarga', movimentacao: 'Movimentação', ambos: 'Carga e descarga' }, OPI = { carga: '⬆ Carga', descarga: '⬇ Descarga', movimentacao: '↔ Movimentação', ambos: '⬆⬇ Carga e descarga' };
+  function opNome(o, ic) { var m = ic ? OPI : OPN; return m[o] || m.carga; }
+  var S = null, ROOT = null, REG = null, PODE_EXC = false, BUCKET = 'man-fotos', PDFB = null, PDFN = '';
+  var EMP = { cnpj: '27.133.431/0001-82', l1: 'Avenida Lacerda Agostinho, 110 (KM 03 Linha Azul)', l2: 'Macaé/RJ', tel: '(22) 99221-5454' };
+  function stor() { return C.sb.storage.from(BUCKET); }
+  function novoId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'f' + Date.now() + Math.random().toString(16).slice(2); }
+  function subirDataUrl(d) { var p = 'mov/' + novoId() + '.jpg'; return fetch(d).then(function(r) { return r.blob(); }).then(function(b) { return stor().upload(p, b, { contentType: 'image/jpeg', upsert: false }); }).then(function(r) { if (r.error) throw r.error; return p; }); }
+  function resolverFotos(fotos) {
+    var ps = (fotos || []).filter(function(f) { return f.path && !f.src; }).map(function(f) { return f.path; });
+    if (!ps.length) return Promise.resolve();
+    return stor().createSignedUrls(ps, 3600).then(function(r) { (r.data || []).forEach(function(x) { (fotos || []).forEach(function(f) { if (f.path === x.path && x.signedUrl) f.src = x.signedUrl; }); }); }).catch(function() {});
+  }
+  function pathsDe(fotos) { return (fotos || []).filter(function(f) { return f.path; }).map(function(f) { return f.path; }); }
+  function nomesCli() { return C.clientes().map(function(c) { return typeof c === 'string' ? c : c.nome; }).filter(Boolean).sort(function(a, b) { return a.localeCompare(b, 'pt-BR'); }); }
+  function abrirRoot() { U.css(); if (!ROOT) { ROOT = document.createElement('div'); ROOT.id = 'pos'; ROOT.className = 'pos-ent'; document.body.appendChild(ROOT); } ROOT.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+  function fechar() { if (ROOT) { ROOT.style.display = 'none'; ROOT.innerHTML = ''; } document.body.style.overflow = ''; REG = null; if (C.onClose) C.onClose(); }
+  function shell(titulo, corpo, rodape, fechaTxt, fechaFn) {
+    ROOT.innerHTML = '<div class="pk-top"><b>' + esc(titulo) + '</b><button type="button" id="pk-x">' + (fechaTxt || 'Fechar') + '</button></div><div class="pk-main" id="pk-main"><div class="pk-c">' + corpo + '</div></div>' + (rodape ? '<div class="pk-foot">' + rodape + '</div>' : '');
+    $('pk-x').onclick = fechaFn || fechar;
+  }
+  function novoEstado(tipo, cli) { return { tipo: tipo, cliente: cli || '', data: U.hojeISO(), hora: U.agora(), veiculo: '', equip_id: null, operacao: 'carga', origem: '', destino: '', acomp: '', resp: (C.tecnicos().indexOf(C.nome()) >= 0 ? C.nome() : ''), relato: '', fotos: [] }; }
+  function colher() {
+    if (!$('m-cli')) return; var g = function(id) { var x = $(id); return x ? x.value.trim() : ''; };
+    S.data = g('m-d'); S.hora = g('m-h'); S.veiculo = g('m-vei'); S.origem = g('m-de'); S.destino = g('m-para'); S.resp = g('m-resp'); S.acomp = g('m-acomp'); S.relato = g('m-rel');
+    var on = ROOT.querySelector('#m-op button.on'); if (on) S.operacao = on.getAttribute('data-op');
+    [].forEach.call(ROOT.querySelectorAll('#m-fotos .th'), function(t, i) { if (S.fotos[i]) S.fotos[i].leg = t.querySelector('input').value.trim(); });
+  }
+  function selTec(v) {
+    var l = C.tecnicos().slice(); if (v && l.indexOf(v) < 0) l.unshift(v);
+    return '<select id="m-resp"><option value="">— Escolha o responsável —</option>' + l.map(function(n) { return '<option value="' + esc(n) + '"' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>';
+  }
+  function pintaFotos() {
+    $('m-fotos').innerHTML = S.fotos.length ? '<div class="thumbs">' + S.fotos.map(function(f, i) { return '<div class="th"><button type="button" class="x" data-a="fdel" data-i="' + i + '">✕</button><img loading="lazy" src="' + f.src + '" alt=""><input type="text" placeholder="Legenda (opcional)" value="' + esc(f.leg || '') + '"></div>'; }).join('') + '</div>' : '<div class="sub">Tire foto do equipamento carregado / da operação.</div>';
+  }
+  function eqSel() {
+    if (typeof PLSDOC === 'undefined' || !PLSDOC.seletorEquip) return;
+    PLSDOC.seletorEquip($('m-eqsel'), S.cliente, S.equip_id, function(e) {
+      S.equip_id = e ? e.id : null; var v = $('m-vei'); if (!v) return;
+      if (e) v.value = PLSEQ.nomeEquip(e) + (e.serie ? ' — série ' + e.serie : '');
+    }, 'Equipamento do cliente (toque para escolher — o registro vai para a pasta dele):', 'Este cliente ainda não tem equipamento cadastrado. Descreva abaixo o que foi ' + (S.tipo === 'carga' ? 'carregado / descarregado / movimentado.' : 'transportado.'));
+  }
+  function telaForm() {
+    abrirRoot(); var t = TP[S.tipo];
+    var f = function(id, rot, v, ph) { return '<div class="fld"><label>' + rot + '</label><input type="text" id="' + id + '" value="' + esc(v || '') + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; };
+    var corpo =
+      '<div class="hd">CLIENTE</div><div class="fld"><label>Cliente cadastrado *</label><input type="text" id="m-cli" value="' + esc(S.cliente) + '" placeholder="Digite para buscar o cliente" autocomplete="off"><div id="m-clilist"></div><div id="m-cliaviso"></div></div><div id="m-resto">' +
+      '<div class="hd">' + t.nome.toUpperCase() + '</div><div class="row2"><div class="fld"><label>Data *</label><input type="date" id="m-d" value="' + esc(S.data) + '"></div><div class="fld"><label>Horário *</label><input type="time" id="m-h" value="' + esc(S.hora) + '"></div></div>' +
+      (S.tipo === 'carga' ? '<div class="fld"><label>Operação *</label><div class="seg" id="m-op" style="grid-template-columns:1fr 1fr">' + ['carga', 'descarga', 'movimentacao', 'ambos'].map(function(o) { return '<button type="button" data-op="' + o + '" class="' + ((S.operacao || 'carga') === o ? 'on' : '') + '">' + opNome(o, true) + '</button>'; }).join('') + '</div></div>' : '') +
+      '<div id="m-eqsel"></div>' + f('m-vei', t.oque, S.veiculo, t.oqueph) + f('m-de', t.de, S.origem, S.tipo === 'carga' ? 'Onde foi feita a operação' : 'Endereço / local de saída') + (t.para ? f('m-para', t.para, S.destino, 'Endereço / local de destino') : '') +
+      f('m-acomp', 'Acompanhante do serviço', S.acomp, 'Quem acompanhou (nome do cliente / responsável no local)') + '<div class="fld"><label>Responsável (PLS) *</label>' + selTec(S.resp) + '</div>' + (C.tecnicos().length ? '' : '<div class="avcli">⚠ Nenhum técnico cadastrado. Cadastre em <b>Gerencial → Cadastro de Técnicos</b>.</div>') +
+      '<div class="hd">FOTOS</div><div id="m-fotos"></div><label class="btn2" style="display:block;text-align:center">📷 Adicionar fotos<input type="file" accept="image/*" multiple id="m-fi" style="display:none"></label>' +
+      '<div class="hd">RELATO</div><div class="fld"><textarea id="m-rel" rows="5" placeholder="' + esc(t.relph) + '">' + esc(S.relato) + '</textarea></div></div>';
+    shell(S.id ? 'Editar ' + t.nome.toLowerCase() + ' nº ' + S.numero : t.novo, corpo, '<button type="button" class="pk-btn v" id="m-save">' + (S.id ? 'Salvar alterações' : 'Salvar') + '</button>', '✕ Cancelar', function() { if (confirm('Cancelar? O que foi preenchido será perdido.')) { if (S.id && REG) telaPronto(REG, false); else fechar(); } });
+    pintaFotos();
+    var ci = $('m-cli'), cl = $('m-clilist');
+    function aviso() { var ok = !!S.cliente && (nomesCli().indexOf(S.cliente) >= 0 || !!S.id), av = $('m-cliaviso'), rs = $('m-resto'); if (rs) rs.style.display = ok ? '' : 'none'; if (av) av.innerHTML = ok ? '' : (ci.value.trim() ? '<div class="avcli">⚠ <b>Cliente não cadastrado.</b> Escolha um da lista.</div>' : '<div class="sub" style="margin-top:6px">Digite parte do nome e toque no cliente para continuar.</div>'); }
+    function mostrar() {
+      var q = U.norm(ci.value), ls = nomesCli().filter(function(n) { return !q || q.split(' ').every(function(p) { return U.norm(n + ' ' + ((window.PLS_RAZAO || {})[n] || '')).indexOf(p) >= 0; }); });
+      cl.innerHTML = ls.length ? '<div class="clscroll">' + ls.map(function(n) { return '<div class="opt" data-n="' + esc(n) + '">' + esc(n) + '</div>'; }).join('') + '</div>' : '<div class="opt vazio">Nenhum cliente encontrado.</div>';
+      [].forEach.call(cl.querySelectorAll('.opt[data-n]'), function(o) { o.onmousedown = function(ev) { ev.preventDefault(); }; o.onclick = function() { colher(); ci.value = o.getAttribute('data-n'); S.cliente = ci.value; cl.innerHTML = ''; ci.classList.add('sel'); S.equip_id = null; aviso(); eqSel(); }; });
+    }
+    if (S.cliente) ci.classList.add('sel');
+    ci.oninput = function() { S.cliente = ''; ci.classList.remove('sel'); mostrar(); aviso(); }; ci.onfocus = function() { if (!S.cliente) mostrar(); }; ci.onblur = function() { setTimeout(function() { cl.innerHTML = ''; aviso(); }, 250); };
+    aviso(); if (S.cliente) eqSel();
+    var op = $('m-op'); if (op) op.onclick = function(ev) { var b = ev.target.closest('button'); if (!b) return; [].forEach.call(op.children, function(x) { x.classList.toggle('on', x === b); }); };
+    $('m-fotos').onclick = function(ev) { var b = ev.target.closest('[data-a="fdel"]'); if (!b) return; colher(); S.fotos.splice(+b.getAttribute('data-i'), 1); pintaFotos(); };
+    $('m-fi').onchange = function() {
+      C.toast('Enviando fotos…'); var fs = [].slice.call(this.files), inp = this; colher();
+      fs.reduce(function(p, f) { return p.then(function() { if (S.fotos.length >= 14) return; return U.comprimir(f, 1280, 0.6).then(function(d) { return subirDataUrl(d).then(function(p) { S.fotos.push({ src: d, path: p, leg: '' }); }); }).catch(function() { C.toast('Uma foto não pôde ser enviada. Confira a internet e tente de novo.'); }); }); }, Promise.resolve()).then(function() { pintaFotos(); inp.value = ''; });
+    };
+    $('m-save').onclick = salvar;
+  }
+  function linha() {
+    return { tipo: S.tipo, cliente: S.cliente, data: S.data || U.hojeISO(), hora: S.hora || null, veiculo: S.veiculo || null, equip_id: S.equip_id || null, operacao: S.tipo === 'carga' ? (S.operacao || 'carga') : null,
+      origem: S.origem || null, destino: S.tipo === 'transporte' ? (S.destino || null) : null, responsavel: S.resp || null, acompanhante: S.acomp || null, relato: S.relato || null, fotos: S.fotos.map(function(f) { return { path: f.path, leg: f.leg || '' }; }), updated_at: new Date().toISOString() };
+  }
+  function salvar() {
+    colher(); var t = TP[S.tipo];
+    if (!S.cliente || (nomesCli().indexOf(S.cliente) < 0 && !S.id)) { C.toast('Escolha o cliente na lista.'); return; }
+    if (!S.data || !S.hora) { C.toast('Informe a data e o horário.'); return; }
+    if (!S.veiculo) { C.toast('Informe ' + (S.tipo === 'carga' ? 'o que foi carregado / descarregado / movimentado.' : 'o veículo/equipamento transportado.')); return; }
+    if (!S.resp) { C.toast('Escolha o responsável.'); return; }
+    var eraNovo = !S.id, b = $('m-save'); b.disabled = true; b.textContent = 'Salvando…';
+    Promise.all(S.fotos.map(function(f) { if (f.path || !f.src) return 0; return U.recomprimir(f.src, 1280, 0.6).then(subirDataUrl).then(function(p) { f.path = p; }); })).then(function() {
+      return C.chk(S.id ? C.sb.from('man_movimentos').update(linha()).eq('id', S.id).select('*') : C.sb.from('man_movimentos').insert(linha()).select('*'));
+    }).then(function(r) {
+      if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.');
+      var reg = r.data[0], atuais = pathsDe(S.fotos), sobra = (S.origPaths || []).filter(function(p) { return atuais.indexOf(p) < 0; }); if (sobra.length) stor().remove(sobra).then(function() {}, function() {});
+      reg.fotos = S.fotos.map(function(f) { return { path: f.path, src: f.src, leg: f.leg || '' }; });
+      if (C.onSaved) C.onSaved(reg); REG = reg; telaPronto(reg, eraNovo);
+    }).catch(function(e) { b.disabled = false; b.textContent = S.id ? 'Salvar alterações' : 'Salvar'; C.toast('Erro ao salvar: ' + (e.message || e)); });
+  }
+  function resumoTxt(r) {
+    var t = TP[r.tipo] || TP.transporte;
+    return 'PLS Empilhadeiras — ' + t.nome + ' nº ' + r.numero + '\nCliente: ' + r.cliente + '\nData: ' + br(r.data) + (r.hora ? ' às ' + r.hora : '') + (r.tipo === 'carga' ? '\nOperação: ' + opNome(r.operacao) : '') + '\n' + (r.tipo === 'carga' ? 'Item' : 'Veículo/equipamento') + ': ' + (r.veiculo || '—') +
+      (r.origem ? '\n' + (r.tipo === 'carga' ? 'Local' : 'Saiu de') + ': ' + r.origem : '') + (r.destino ? '\nFoi para: ' + r.destino : '') + (r.acompanhante ? '\nAcompanhante do serviço: ' + r.acompanhante : '') + '\nResponsável: ' + (r.responsavel || '—') + (r.relato ? '\n\n' + r.relato : '');
+  }
+  function nomeArq(r) { var t = TP[r.tipo] || TP.transporte; return (t.nome + ' ' + r.numero + ' - ' + r.cliente + ' - ' + String(r.data || '').slice(0, 10)).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf'; }
+  function fotoBlobUrl(f) {
+    if (f.path) return stor().download(f.path).then(function(x) { return x.data ? URL.createObjectURL(x.data) : f.src; }).catch(function() { return f.src; });
+    return Promise.resolve(f.src);
+  }
+  // PDF no mesmo padrão visual da OS / Entrega (laranja, preto e logo PLS)
+  function gerarPdf(r) {
+    var fotos = r.fotos || [], t = TP[r.tipo] || TP.transporte, titulo = (r.tipo === 'carga' ? 'CARGA, DESCARGA E MOVIMENTAÇÃO' : 'TRANSPORTE');
+    return Promise.all(fotos.map(fotoBlobUrl)).then(function(urls) {
+      return Promise.all([U.carregarImg(C.logo)].concat(urls.map(U.carregarImg)));
+    }).then(function(imgs) {
+      var logo = imgs[0], fim = imgs.slice(1);
+      var W = 1240, H = 1754, M = 56, IW = W - 2 * M, pages = [], cv, g, y, F = 'Arial, Helvetica, sans-serif', OR = '#ea580c', DK = '#111827', GR = '#cbd5e1', TX = '#111';
+      var cliTxt = String(r.cliente || '').toUpperCase();
+      function rr(x, yy, w, h, rad) { g.beginPath(); g.moveTo(x + rad, yy); g.arcTo(x + w, yy, x + w, yy + h, rad); g.arcTo(x + w, yy + h, x, yy + h, rad); g.arcTo(x, yy + h, x, yy, rad); g.arcTo(x, yy, x + w, yy, rad); g.closePath(); g.fill(); }
+      function pill(txt, xr, yy, sz) { g.font = 'italic 800 ' + sz + 'px ' + F; var w = Math.min(g.measureText(txt).width + sz * 1.6, IW * 0.62), h = sz * 1.9; g.fillStyle = DK; rr(xr - w, yy, w, h, 8); g.fillStyle = '#fff'; g.textAlign = 'center'; var tt = txt; while (g.measureText(tt).width > w - sz && tt.length > 4) tt = tt.slice(0, -2); g.fillText(tt === txt ? tt : tt + '…', xr - w / 2, yy + h * 0.68); g.textAlign = 'left'; return h; }
+      function nova(cont) {
+        cv = document.createElement('canvas'); cv.width = W; cv.height = H; g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); pages.push(cv); g.textBaseline = 'alphabetic'; y = 44;
+        var lh = cont ? 62 : 108;
+        if (logo) g.drawImage(logo, M, y, logo.width * lh / logo.height, lh);
+        g.textAlign = 'right'; g.fillStyle = TX;
+        if (!cont) {
+          g.font = '900 50px ' + F; g.fillText(titulo, W - M, y + 44);
+          g.fillStyle = OR; g.font = '800 29px ' + F; g.fillText('Nº ' + r.numero + '  ·  ' + br(r.data), W - M, y + 82);
+          g.textAlign = 'left'; pill(cliTxt, W - M, y + 96, 22); y += 150;
+        } else {
+          g.font = '900 30px ' + F; g.fillText(titulo + ' Nº ' + r.numero + ' (cont.)', W - M, y + 30);
+          g.fillStyle = OR; g.font = '800 20px ' + F; g.fillText(cliTxt.slice(0, 50), W - M, y + 56); g.textAlign = 'left'; y += 80;
+        }
+        g.fillStyle = OR; g.fillRect(M, y, IW, 3); y += 22;
+      }
+      function wrap(txt, maxw, font) { g.font = font; var out = []; String(txt || '').split('\n').forEach(function(par) { var lin = ''; par.split(' ').forEach(function(w) { var tt = lin ? lin + ' ' + w : w; if (g.measureText(tt).width > maxw && lin) { out.push(lin); lin = w; } else lin = tt; }); out.push(lin); }); return out; }
+      function need(h) { if (y + h > H - 80) nova(true); }
+      function sec(n, txt) { need(80); g.fillStyle = DK; g.fillRect(M, y, IW, 42); g.fillStyle = '#fff'; g.font = '800 22px ' + F; g.fillText(n + '. ' + txt, M + 16, y + 29); y += 42; }
+      var x0 = M, colW = IW;
+      function bl(tit, linhas) {
+        g.fillStyle = OR; g.fillRect(x0, y + 4, 16, 16); g.fillStyle = TX; g.font = '800 23px ' + F; g.fillText(tit, x0 + 28, y + 21); var yy = y + 36;
+        linhas.forEach(function(l) { if (!l) return; g.fillStyle = TX; g.font = (l.b ? '800 ' : '') + '19px ' + F; wrap(l.t || l, colW - 28, g.font).forEach(function(tx) { g.fillText(tx, x0 + 28, yy + 14); yy += 25; }); });
+        return yy + 12;
+      }
+      nova(false);
+      y = bl('CLIENTE', [{ t: r.cliente, b: 1 }]);
+      var yI = y; colW = IW / 2 - 12;
+      var y1 = bl(r.tipo === 'carga' ? 'OPERAÇÃO' : 'TRANSPORTE', ['Data: ' + br(r.data) + (r.hora ? ' às ' + r.hora : ''), r.tipo === 'carga' ? 'Operação: ' + opNome(r.operacao) : '', (r.tipo === 'carga' ? 'Item: ' : 'Veículo/equipamento: ') + (r.veiculo || '—')]);
+      y = yI; x0 = M + IW / 2 + 12;
+      var y2 = bl(r.tipo === 'carga' ? 'LOCAL E EQUIPE' : 'TRAJETO E EQUIPE', [r.origem ? (r.tipo === 'carga' ? 'Local: ' : 'Saiu de: ') + r.origem : '', r.destino ? 'Foi para: ' + r.destino : '', r.acompanhante ? 'Acompanhante do serviço: ' + r.acompanhante : '', 'Responsável: ' + (r.responsavel || '—')]);
+      x0 = M; colW = IW; y = Math.max(y1, y2) + 4;
+      var n = 1;
+      sec(n++, 'RELATO'); var ol = wrap(r.relato || '', IW - 36, '19px ' + F), oh = Math.max(64, ol.length * 26 + 26); need(oh); g.strokeStyle = GR; g.strokeRect(M, y, IW, oh); g.fillStyle = TX; g.font = '19px ' + F; ol.forEach(function(l, k) { g.fillText(l, M + 16, y + 34 + k * 26); }); y += oh + 24;
+      var com = []; fotos.forEach(function(f, i) { if (fim[i]) com.push({ f: f, im: fim[i] }); });
+      if (com.length) {
+        var cw = (IW - 24) / 2, chh = 360; need(80 + chh + 60); sec(n++, 'FOTOS'); y += 16;
+        for (var k = 0; k < com.length; k += 2) {
+          need(chh + 60); [0, 1].forEach(function(col) {
+            var c2 = com[k + col]; if (!c2) return; var x = M + col * (cw + 24), k2 = Math.min(cw / c2.im.width, chh / c2.im.height), dw = c2.im.width * k2, dh = c2.im.height * k2;
+            g.strokeStyle = GR; g.lineWidth = 1; g.strokeRect(x, y, cw, chh + 38); g.drawImage(c2.im, x + (cw - dw) / 2, y + (chh - dh) / 2 + 4, dw, dh); g.fillStyle = TX; g.font = '17px ' + F; g.textAlign = 'center'; g.fillText(String(c2.f.leg || ('Foto ' + (k + col + 1))).slice(0, 60), x + cw / 2, y + chh + 27); g.textAlign = 'left';
+          }); y += chh + 54;
+        }
+      }
+      pages.forEach(function(pg, i) { var q = pg.getContext('2d'); q.fillStyle = OR; q.fillRect(M, H - 62, IW, 2); q.fillStyle = '#6b7280'; q.font = '15px ' + F; q.textAlign = 'center'; q.fillText('PLS EMPILHADEIRAS · CNPJ ' + EMP.cnpj + ' · ' + EMP.l1 + ' · ' + EMP.l2 + ' · ' + EMP.tel, W / 2, H - 36); q.fillText(t.nome + ' nº ' + r.numero + ' · página ' + (i + 1) + ' de ' + pages.length, W / 2, H - 16); });
+      return U.montarPdf(pages);
+    });
+  }
+  function telaPronto(r, novo) {
+    REG = r; var t = TP[r.tipo] || TP.transporte, fotos = r.fotos || [];
+    var kv = function(a, b) { return b ? '<div class="kv"><span>' + a + '</span><span>' + esc(b) + '</span></div>' : ''; };
+    var acoes = '<div style="margin:0 0 14px;display:grid;gap:8px"><button type="button" class="pk-btn w" id="pk-wpdf" disabled>Gerando PDF…</button><button type="button" class="pk-btn g" id="pk-ver" disabled>👁 Ver PDF</button><button type="button" class="pk-btn g" id="pk-dl" disabled>⬇ Baixar PDF</button>' + (PODE_EXC ? '<button type="button" class="pk-btn r" id="m-del">🗑 Excluir</button>' : '') + '</div>';
+    var corpo = (novo ? '<div class="ok">✔ ' + t.nome + ' nº ' + r.numero + ' salvo em nome de ' + esc(r.cliente) + '!</div>' : '') + acoes +
+      kv('Nº', String(r.numero)) + kv('Cliente', r.cliente) + kv('Data / horário', br(r.data) + ' ' + (r.hora || '')) + (r.tipo === 'carga' ? kv('Operação', opNome(r.operacao, true)) : '') +
+      kv(r.tipo === 'carga' ? 'Item' : 'Veículo / equipamento', r.veiculo) + kv(r.tipo === 'carga' ? 'Local' : 'Saiu de', r.origem) + kv('Foi para', r.destino) + kv('Acompanhante do serviço', r.acompanhante) + kv('Responsável', r.responsavel) + kv('Relato', r.relato) +
+      (fotos.length ? '<div class="gh">FOTOS</div><div class="thumbs" style="margin-top:6px">' + fotos.map(function(f) { return '<div class="th"><img loading="lazy" src="' + (f.src || '') + '" alt="">' + (f.leg ? '<div style="font-size:12px;margin-top:4px">' + esc(f.leg) + '</div>' : '') + '</div>'; }).join('') + '</div>' : '');
+    shell(t.nome + ' nº ' + r.numero + ' · ' + r.cliente, corpo, '<button type="button" class="pk-btn" id="m-ok2">' + (novo ? 'Concluído' : 'Fechar') + '</button><button type="button" class="pk-btn g" id="m-edt">✏ Editar</button>');
+    $('m-ok2').onclick = fechar; $('m-edt').onclick = function() { editar(r); };
+    PDFB = null;
+    gerarPdf(r).then(function(blob) {
+      PDFB = blob; PDFN = nomeArq(r); var w = $('pk-wpdf'); if (!w) return; w.disabled = false; w.textContent = '📲 Enviar PDF no WhatsApp'; $('pk-ver').disabled = false; $('pk-dl').disabled = false;
+      var url = URL.createObjectURL(blob);
+      w.onclick = function() {
+        var fl = new File([blob], PDFN, { type: 'application/pdf' });
+        if (navigator.canShare && navigator.canShare({ files: [fl] })) navigator.share({ files: [fl], title: PDFN, text: resumoTxt(r) }).catch(function() {});
+        else { U.baixar(url, PDFN); window.open('https://wa.me/?text=' + encodeURIComponent(resumoTxt(r) + '\n\n(PDF baixado no aparelho: anexe aqui)'), '_blank'); }
+      };
+      $('pk-ver').onclick = function() { window.open(url, '_blank'); }; $('pk-dl').onclick = function() { U.baixar(url, PDFN); };
+    }).catch(function(e) { var w = $('pk-wpdf'); if (w) w.textContent = 'Erro ao gerar PDF'; console.error(e); });
+    var del = $('m-del'); if (del) del.onclick = function() { if (!confirm('Excluir ' + t.nome.toLowerCase() + ' nº ' + r.numero + ' de ' + r.cliente + '?')) return; C.chk(C.sb.from('man_movimentos').delete().eq('id', r.id).select('id')).then(function(x) { if (!x.data || !x.data.length) throw new Error('Sem permissão para excluir.'); var ps = pathsDe(r.fotos); if (ps.length) stor().remove(ps).then(function() {}, function() {}); if (C.onSaved) C.onSaved(null); fechar(); }).catch(function(e) { C.toast('Erro: ' + (e.message || e)); }); };
+  }
+  function editar(r) {
+    S = novoEstado(r.tipo); S.id = r.id; S.numero = r.numero; S.cliente = r.cliente; S.data = String(r.data || '').slice(0, 10); S.hora = r.hora || ''; S.veiculo = r.veiculo || ''; S.equip_id = r.equip_id || null;
+    S.operacao = r.operacao || 'carga'; S.origem = r.origem || ''; S.destino = r.destino || ''; S.resp = r.responsavel || ''; S.acomp = r.acompanhante || ''; S.relato = r.relato || '';
+    S.fotos = (r.fotos || []).map(function(f) { return { src: f.src, path: f.path, leg: f.leg || '' }; }); S.origPaths = pathsDe(r.fotos);
+    resolverFotos(S.fotos).then(telaForm);
+  }
+  return {
+    init: function(o) { for (var k in o) C[k] = o[k]; },
+    tipos: TP, opNome: opNome,
+    novo: function(tipo, cli) { PODE_EXC = !!C.admin(); S = novoEstado(tipo, cli); abrirRoot(); telaForm(); },
+    listar: function() { return C.chk(C.sb.from('man_movimentos').select('*').order('data', { ascending: false }).order('created_at', { ascending: false }).limit(1500)).then(function(r) { return r.data || []; }); },
+    abrir: function(id, podeExcluir) {
+      PODE_EXC = !!podeExcluir; abrirRoot(); shell('Carregando…', '<div class="ok" style="background:#fff;border-color:#e2e8f0;color:#64748b">Carregando…</div>');
+      C.chk(C.sb.from('man_movimentos').select('*').eq('id', id).single()).then(function(r) { var reg = r.data; reg.fotos = reg.fotos || []; return resolverFotos(reg.fotos).then(function() { telaPronto(reg, false); }); }).catch(function(e) { C.toast('Erro: ' + (e.message || e)); fechar(); });
+    }
+  };
+})();
+
 /* ===== PLSDOC: pasta do equipamento (foto, documentos como teste de opacidade/carga, fotos das peças) + visualizador de fotos — compartilhado desktop/app ===== */
 var PLSDOC = (function() {
   var U = PLSU, esc = U.esc, br = U.br, $ = function(id) { return document.getElementById(id); };
@@ -15749,17 +15958,19 @@ var PLSDOC = (function() {
         PLSOS.init({ sb: sb, chk: chk, nome: nomeUsuario, tecnicos: function() { return (appData.tecnicos || []).slice(); }, clientes: function() { return (appData && appData.clientes) || []; }, logo: COM_IMG.logo, toast: function(m) { showToast(m, 5000); }, onSaved: function() { if (M.sub === 'docs') carregarDocs(); }, onClose: function() { if (M.sub === 'docs') carregarDocs(); }, admin: ehAdmin });
         PLSDOC.init({ sb: sb, chk: chk, nome: nomeUsuario, admin: ehAdmin, toast: function(m) { showToast(m, 5000); }, onEditar: function(id) { abrirEquip(id); }, onClose: function() { M.docsCnt = null; if (M.sub === 'equip') renderMan(); } });
         PLSENT.init({ sb: sb, chk: chk, nome: nomeUsuario, tecnicos: function() { return (appData.tecnicos || []).slice(); }, clientes: function() { return (appData && appData.clientes) || []; }, logo: COM_IMG.logo, toast: function(m) { showToast(m, 5000); }, onSaved: function() { if (M.sub === 'docs') carregarDocs(); }, onClose: function() { if (M.sub === 'docs') carregarDocs(); }, admin: ehAdmin });
+        PLSMOV.init({ sb: sb, chk: chk, nome: nomeUsuario, tecnicos: function() { return (appData.tecnicos || []).slice(); }, clientes: function() { return (appData && appData.clientes) || []; }, logo: COM_IMG.logo, toast: function(m) { showToast(m, 5000); }, onSaved: function() { if (M.sub === 'docs') carregarDocs(); }, onClose: function() { if (M.sub === 'docs') carregarDocs(); }, admin: ehAdmin });
         // ---------- Histórico dos clientes: OS + entregas + checklists juntos ----------
         var docsCarregando = false;
         function carregarDocs() {
           renderDocs(); if (docsCarregando) return; docsCarregando = true;
           var pega = function(p) { return p.catch(function(e) { showToast('Erro ao carregar: ' + (e.message || e), 5000); return []; }); };
-          Promise.all([pega(PLSOS.listar()), pega(PLSENT.listar()), pega(PLSCK.listar())]).then(function(r) {
+          Promise.all([pega(PLSOS.listar()), pega(PLSENT.listar()), pega(PLSCK.listar()), pega(PLSMOV.listar())]).then(function(r) {
             docsCarregando = false;
             var l = [];
             r[0].forEach(function(o) { l.push({ t: 'os', id: o.id, n: o.numero, d: String(o.entrada_data || o.created_at || '').slice(0, 10), h: o.entrada_hora || '', cli: o.cliente, desc: [o.equipamento, o.marca, o.modelo].filter(Boolean).join(' · ') + (o.serie ? ' — série ' + o.serie : ''), resp: o.tecnico || '', sit: o.condicao || '', ca: o.created_at }); });
             r[1].forEach(function(o) { var x = PLSENT.resumoItens(o); l.push({ t: 'ent', id: o.id, n: o.numero, d: String(o.data || '').slice(0, 10), h: o.hora || '', cli: o.cliente, desc: (x.ent ? '📦 ' + x.ent : '') + (x.rec ? (x.ent ? '  ·  ' : '') + '↩ Recolhido: ' + x.rec : ''), resp: o.entregue_por || '', rec: o.recebido_por || '', doc: o.documento || '', ca: o.created_at }); });
             r[2].forEach(function(c) { l.push({ t: 'ck', id: c.id, n: null, d: String(c.data || '').slice(0, 10), h: c.hora || '', cli: c.cliente, desc: [c.equipamento, c.fabricante_modelo].filter(Boolean).join(' · '), tipo: c.tipo, resp: c.inspecionado_por || '', sit: c.condicao || '', nr: c.n_ruim || 0, ca: c.created_at }); });
+            (r[3] || []).forEach(function(o) { l.push({ t: o.tipo === 'carga' ? 'cg' : 'tr', id: o.id, n: o.numero, d: String(o.data || '').slice(0, 10), h: o.hora || '', cli: o.cliente, desc: (o.veiculo || '') + (o.tipo === 'transporte' && (o.origem || o.destino) ? '  ·  ' + (o.origem || '?') + ' → ' + (o.destino || '?') : o.origem ? '  ·  ' + o.origem : ''), resp: o.responsavel || '', op: o.tipo === 'carga' ? PLSMOV.opNome(o.operacao) : '', ca: o.created_at }); });
             l.sort(function(a, b) { return (b.d + (b.h || '') + (b.ca || '')).localeCompare(a.d + (a.h || '') + (a.ca || '')); });
             M.docs = l; renderDocs();
           });
@@ -15773,22 +15984,23 @@ var PLSDOC = (function() {
           if (M.docs === null || M.docs === undefined) { el.innerHTML = '<div class="sx-vazio">Carregando…</div>'; $('mn-d-resumo').innerHTML = ''; return; }
           var q = norm(M.dBusca);
           var base = M.docs.filter(function(o) { return PLSU.noMes(o.d, mesD) && (!M.dCli || o.cli === M.dCli) && (!M.dDe || o.d >= M.dDe) && (!M.dAte || o.d <= M.dAte) && (!q || norm([o.n, o.cli, o.desc, o.resp, o.rec, o.doc].join(' ')).indexOf(q) >= 0); });
-          var cnt = { os: 0, ent: 0, ck: 0 }; base.forEach(function(o) { cnt[o.t]++; });
+          var cnt = { os: 0, ent: 0, ck: 0, tr: 0, cg: 0 }; base.forEach(function(o) { cnt[o.t]++; });
           var rc = function(k, ic, sg, pl) { return '<span class="mn-rc' + (M.dTipo === k ? ' on' : '') + '" data-man="d-tipo" data-v="' + k + '">' + ic + ' <b>' + cnt[k] + '</b>' + (cnt[k] === 1 ? sg : pl) + '</span>'; };
-          $('mn-d-resumo').innerHTML = (M.dCli ? '<span class="mn-rc" style="cursor:default;border-color:#0f172a"><b>' + esc(M.dCli) + '</b></span>' : '') + rc('os', '🧾', 'ordem de serviço', 'ordens de serviço') + rc('ent', '📦', 'entrega de material', 'entregas de material') + rc('ck', '✅', 'checklist', 'checklists') + (M.dTipo ? '<span class="mn-rc" data-man="d-tipo" data-v="">✕ mostrar todos</span>' : '');
+          $('mn-d-resumo').innerHTML = (M.dCli ? '<span class="mn-rc" style="cursor:default;border-color:#0f172a"><b>' + esc(M.dCli) + '</b></span>' : '') + rc('os', '🧾', 'ordem de serviço', 'ordens de serviço') + rc('ent', '📦', 'entrega de material', 'entregas de material') + rc('tr', '🚚', 'transporte', 'transportes') + rc('cg', '🏗️', 'carga/descarga/mov.', 'cargas/descargas/mov.') + rc('ck', '✅', 'checklist', 'checklists') + (M.dTipo ? '<span class="mn-rc" data-man="d-tipo" data-v="">✕ mostrar todos</span>' : '');
           var lista = base.filter(function(o) { return !M.dTipo || o.t === M.dTipo; });
-          var TP = { os: '<span class="sx-pill" style="background:#ffedd5;color:#9a3412">🧾 OS</span>', ent: '<span class="sx-pill" style="background:#dbeafe;color:#1e40af">📦 Entrega</span>', ck: '<span class="sx-pill" style="background:#dcfce7;color:#166534">✅ Checklist</span>' };
+          var TP = { os: '<span class="sx-pill" style="background:#ffedd5;color:#9a3412">🧾 OS</span>', ent: '<span class="sx-pill" style="background:#dbeafe;color:#1e40af">📦 Entrega</span>', ck: '<span class="sx-pill" style="background:#dcfce7;color:#166534">✅ Checklist</span>', tr: '<span class="sx-pill" style="background:#ede9fe;color:#5b21b6">🚚 Transporte</span>', cg: '<span class="sx-pill" style="background:#fef3c7;color:#92400e">🏗️ Carga/desc./mov.</span>' };
           el.innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Data</th><th>Documento</th><th>Nº</th><th>Cliente</th><th>Equipamento / material</th><th>Responsável</th><th>Situação</th><th></th></tr></thead><tbody>' +
             lista.map(function(o) {
               var sit = '—';
               if (o.t === 'os') { var c = o.sit, cl = /pend/i.test(c) ? 'sx-hoje' : /fora/i.test(c) ? 'sx-atraso' : 'sx-ok'; sit = c ? '<span class="sx-pill ' + cl + '">' + esc(c.replace(/\.$/, '')) + '</span>' : '—'; }
+              else if (o.t === 'tr' || o.t === 'cg') sit = o.op ? '<span class="sx-pill sx-ok">' + esc(o.op) + '</span>' : '—';
               else if (o.t === 'ent') sit = o.rec ? '<span class="sx-muted">Recebido por</span><br><b>' + esc(o.rec) + '</b>' : '—';
               else sit = (o.sit === 'apto' ? '<span class="sx-pill sx-ok">Pode operar</span>' : o.sit === 'inapto' ? '<span class="sx-pill sx-atraso">Não pode operar</span>' : '') + (o.nr ? ' <span class="sx-pill sx-atraso">' + o.nr + ' problema(s)</span>' : '') || '—';
               var desc = o.t === 'ck' ? '<span class="sx-pill ' + (o.tipo === 'saida' ? 'sx-ok' : 'sx-hoje') + '">' + (o.tipo === 'saida' ? 'Saída' : 'Entrada') + '</span> ' + esc(o.desc || '—') : esc(o.desc || '—') + (o.doc ? '<br><span class="sx-muted">' + esc(o.doc) + '</span>' : '');
-              var ac = o.t === 'os' ? 'os-abrir' : o.t === 'ent' ? 'ent-abrir' : 'ck-abrir';
+              var ac = o.t === 'os' ? 'os-abrir' : o.t === 'ent' ? 'ent-abrir' : (o.t === 'tr' || o.t === 'cg') ? 'mv-abrir' : 'ck-abrir';
               return '<tr><td>' + fd(o.d) + (o.h ? '<br><span class="sx-muted">' + esc(o.h) + '</span>' : '') + '</td><td>' + TP[o.t] + '</td><td><b>' + (o.n || '—') + '</b></td><td><b>' + esc(o.cli) + '</b></td><td>' + desc + '</td><td>' + esc(o.resp) + '</td><td>' + sit + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-primary" data-man="' + ac + '" data-id="' + o.id + '">Abrir / PDF</button></td></tr>';
-            }).join('') + '</tbody></table>' : '<div class="sx-vazio">' + (M.docs.length ? 'Nenhum documento com esse filtro.' + (mesD !== 'todos' ? ' Dica: em “Período”, escolha <b>Todos os meses</b> para ver o histórico completo.' : '') : 'Nenhum documento ainda. Use <b>➕ Novo</b> para criar uma OS, uma entrega de material ou um checklist.') + '</div>';
+            }).join('') + '</tbody></table>' : '<div class="sx-vazio">' + (M.docs.length ? 'Nenhum documento com esse filtro.' + (mesD !== 'todos' ? ' Dica: em “Período”, escolha <b>Todos os meses</b> para ver o histórico completo.' : '') : 'Nenhum documento ainda. Use <b>➕ Novo</b> para criar uma OS, uma entrega, um transporte, uma carga/descarga ou um checklist.') + '</div>';
         }
         // ---------- Entregas de material ----------
         function carregarEnt() {
@@ -16336,6 +16548,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'os-abrir': PLSOS.abrir(id, ehAdmin()); break;
             case 'ent-novo': PLSENT.novo(M.dCli || ''); break;
             case 'ent-abrir': PLSENT.abrir(id, ehAdmin()); break;
+            case 'mv-novo': PLSMOV.novo(a.getAttribute('data-tipo'), M.dCli || ''); break;
+            case 'mv-abrir': PLSMOV.abrir(id, ehAdmin()); break;
             case 'eq-novo': abrirEquip(null); break;
             case 'eq-ed': abrirEquip(id); break;
             case 'eq-clone': abrirEquip(null, '', id); break;
