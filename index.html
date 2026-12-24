@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v189 — 24/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v190 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -9911,7 +9911,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('rh-l-kpis').innerHTML = kpi('Lançamentos no mês', lista.length, '', '#334155') + kpi('Total de descontos', brl(d), '', 'var(--pls-red)') + kpi('Total de adicionais', brl(p), '', '#16a34a');
           $('rh-l-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Colaborador / prestador</th><th>Tipo</th><th>Descrição</th><th>Data</th><th style="text-align:right">Valor</th><th>Obs.</th><th></th></tr></thead><tbody>' +
             lista.sort(function(a, b) { return lancNome(a).localeCompare(lancNome(b)); }).map(function(l) {
-              return '<tr><td><b>' + esc(lancNome(l)) + '</b>' + (l.prestador_id ? ' <span class="sx-pill sx-espera">PJ</span>' : '') + '</td><td><span class="sx-pill ' + (l.natureza === 'desconto' ? 'sx-atraso' : 'sx-ok') + '">' + (l.natureza === 'desconto' ? 'Desconto' : 'Adicional') + '</span></td><td>' + esc(l.descricao) + (l.desc_destino ? '<br><span class="sx-muted">→ descontado no ' + (String(l.desc_destino).indexOf('13-') === 0 ? '13º ' + String(l.desc_destino).split('-')[1] : 'recibo de rescisão') + ' <button type="button" class="btn-pls-secondary" data-sx="rh-lanc-volta" data-id="' + l.id + '" style="padding:0 6px">↩ voltar p/ o mês</button></span>' : '') + '</td><td>' + fd(l.data) + '</td>' +
+              return '<tr><td><b>' + esc(lancNome(l)) + '</b>' + (l.prestador_id ? ' <span class="sx-pill sx-espera">PJ</span>' : '') + '</td><td><span class="sx-pill ' + (l.natureza === 'desconto' ? 'sx-atraso' : 'sx-ok') + '">' + (l.natureza === 'desconto' ? 'Desconto' : 'Adicional') + '</span></td><td>' + esc(l.descricao) + (l.desc_destino ? '<br><span class="sx-muted">✔ já descontado no ' + (String(l.desc_destino).indexOf('13-') === 0 ? '13º ' + String(l.desc_destino).split('-')[1] : String(l.desc_destino).indexOf('dia-') === 0 ? 'recibo do diarista' + (function() { var gp = R.diapag.filter(function(x) { return 'dia-' + x.id === l.desc_destino; })[0]; return gp ? ' (' + fd(gp.ini) + ' a ' + fd(gp.fim) + (gp.pago ? ', pago ' + fd(gp.data_pagamento) : '') + ')' : ''; })() : 'recibo de rescisão') + ' <button type="button" class="btn-pls-secondary" data-sx="rh-lanc-volta" data-id="' + l.id + '" style="padding:0 6px">↩ voltar p/ o mês</button></span>' : '') + '</td><td>' + fd(l.data) + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + brl(l.valor) + '</td><td>' + esc(l.obs || '') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-sx="rh-lanc-editar" data-id="' + l.id + '">Editar</button> <button type="button" class="btn-pls-secondary sx-del" data-sx="rh-lanc-excluir" data-id="' + l.id + '">Excluir</button></td></tr>';
             }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum lançamento neste mês.</div>';
@@ -10981,21 +10981,43 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('dia-kpis').innerHTML = kpi('Diaristas', lista.length, '', '#16a34a') + kpi('Diárias no período', nDias, 'pelo ponto', '#334155') + kpi('A pagar', brl(aPagar), 'fechando em ' + fd(DIA.fim), 'var(--accent)') + kpi('Já pago', brl(pagos), '', '#16a34a');
           $('dia-tabela').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Diarista</th><th>Dias com ponto</th><th style="text-align:center">Diárias</th><th style="text-align:right">Valor da diária</th><th style="text-align:right">Total</th><th>Situação</th><th></th></tr></thead><tbody>' + linhas.join('') + '</tbody></table>' + (semG ? '<div class="sx-dica" style="margin-top:.5rem">Há diarista sem valor da diária: abra <b>Cadastro</b> e informe.</div>' : '') : '<div class="sx-vazio">Nenhum diarista. Clique em “Novo diarista”.</div>';
         }
+        function diaValesAchar(g, atrasados) {
+          var tag = 'dia-' + g.id;
+          return R.lanc.filter(function(l) {
+            if (l.prestador_id !== g.prestador_id || !ehVale(l) || !l.data) return false;
+            if (l.desc_destino && l.desc_destino !== tag) return false;
+            return atrasados ? (l.data < g.ini && !l.desc_destino) : (l.data >= g.ini && l.data <= g.fim);
+          });
+        }
+        function diaValeAj(l) { return { desc: 'Vale – ' + l.descricao + ' (venc. ' + fd(l.data) + ')', valor: Number(l.valor), d: 1, lid: l.id }; }
+        function diaSyncVales(gid, ajustes) {
+          var tag = 'dia-' + gid, usar = (ajustes || []).filter(function(a) { return a.lid; }).map(function(a) { return a.lid; });
+          var soltar = R.lanc.filter(function(l) { return l.desc_destino === tag && usar.indexOf(l.id) < 0; }).map(function(l) { return l.id; });
+          var p = Promise.resolve();
+          if (usar.length) p = p.then(function() { return chk(sb.from('rh_lancamentos').update({ desc_destino: tag }).in('id', usar).select('id')); });
+          if (soltar.length) p = p.then(function() { return chk(sb.from('rh_lancamentos').update({ desc_destino: null }).in('id', soltar).select('id')); });
+          return p;
+        }
         function diaGerar(pid) {
           var alvo = diaLista().filter(function(p) { return (!pid || p.id === pid) && !diaPag(p.id, DIA.fim) && diaIni(p) <= DIA.fim; });
           alvo = alvo.filter(function(p) { return !(ehSemanal(p) && semCinco(DIA.fim)); });
           var semV = alvo.filter(function(p) { return !(valDia(p) > 0); });
           if (semV.length) { showToast('Informe o valor da diária de: ' + semV.map(function(p) { return p.nome.split(' ')[0]; }).join(', ') + ' (botão Cadastro).', 5000); alvo = alvo.filter(function(p) { return valDia(p) > 0; }); }
           if (!alvo.length) { if (!semV.length) showToast('Nada a gerar nesta semana.'); return; }
-          var rows = alvo.map(function(p) { var ini = diaIni(p), sm = ehSemanal(p), n = sm ? 1 : diaDias(p.id, ini, DIA.fim).length, v = valDia(p); return { prestador_id: p.id, ini: ini, fim: DIA.fim, dias_ponto: sm ? 0 : n, dias: n, valor_diaria: v, ajustes: [], total: r2(n * v) }; });
-          chk(sb.from('rh_diarista_pag').insert(rows).select()).then(carregarRh).then(function() { renderRh(); showToast(rows.length + ' pagamento(s) gerado(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
+          var rows = alvo.map(function(p) { var ini = diaIni(p), sm = ehSemanal(p), n = sm ? 1 : diaDias(p.id, ini, DIA.fim).length, v = valDia(p); var aj = diaValesAchar({ id: '_', prestador_id: p.id, ini: ini, fim: DIA.fim }).map(diaValeAj); return { prestador_id: p.id, ini: ini, fim: DIA.fim, dias_ponto: sm ? 0 : n, dias: n, valor_diaria: v, ajustes: aj, total: diaTotal(n, v, aj) }; });
+          chk(sb.from('rh_diarista_pag').insert(rows).select()).then(function(r) { return Promise.all((r.data || []).map(function(x) { return diaSyncVales(x.id, x.ajustes); })); }).then(carregarRh).then(function() { renderRh(); showToast(rows.length + ' pagamento(s) gerado(s) ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
         }
         function diaAtualizar(id, campos) {
           return chk(sb.from('rh_diarista_pag').update(campos).eq('id', id).select()).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); return carregarRh(); }).then(function() { renderRh(); });
         }
         function diaAjLinha(a) {
           a = a || { desc: '', valor: 0, d: 0 };
-          return '<div class="rh-sv"><input class="form-control dj-desc" placeholder="Descrição (ex.: vale, transporte, hora extra)" value="' + esc(a.desc) + '"><input class="form-control dj-val" inputmode="decimal" placeholder="Valor R$" value="' + numStr(a.valor) + '"><select class="form-control dj-tp"><option value="0"' + (a.d ? '' : ' selected') + '>Acréscimo (+)</option><option value="1"' + (a.d ? ' selected' : '') + '>Desconto (−)</option></select><button type="button" class="btn-pls-secondary sx-del" data-sx="dia-aj-del">✕</button></div>';
+          return '<div class="rh-sv"' + (a.lid ? ' data-lid="' + a.lid + '"' : '') + '><input class="form-control dj-desc" placeholder="Descrição (ex.: vale, transporte, hora extra)" value="' + esc(a.desc) + '"><input class="form-control dj-val" inputmode="decimal" placeholder="Valor R$" value="' + numStr(a.valor) + '"><select class="form-control dj-tp"><option value="0"' + (a.d ? '' : ' selected') + '>Acréscimo (+)</option><option value="1"' + (a.d ? ' selected' : '') + '>Desconto (−)</option></select><button type="button" class="btn-pls-secondary sx-del" data-sx="dia-aj-del">✕</button></div>';
+        }
+        function diaValesAviso(g) {
+          var pend = diaValesAchar(g, false).filter(function(l) { return !(g.ajustes || []).some(function(a) { return a.lid === l.id; }); }), atr = diaValesAchar(g, true);
+          return '<div style="margin:.3rem 0"><button type="button" class="btn-pls-secondary" data-sx="dia-aj-vales" data-id="' + g.id + '">↻ Puxar vales do período (vencimento de ' + fd(g.ini) + ' a ' + fd(g.fim) + ')</button>' + (pend.length ? ' <b style="color:#b45309">' + pend.length + ' vale(s) a incluir</b>' : '') + '</div>' +
+            (atr.length ? '<div class="sx-dica" style="background:#fef3c7;border-color:#f59e0b">⚠ Há ' + atr.length + ' vale(s) de vencimento <b>anterior</b> a este período que ainda não foram descontados (' + brl(atr.reduce(function(t, l) { return t + Number(l.valor); }, 0)) + '). <button type="button" class="btn-pls-secondary" data-sx="dia-aj-vales-atr" data-id="' + g.id + '">Incluir também</button></div>' : '');
         }
         function diaAjustar(gid) {
           var g = R.diapag.filter(function(x) { return x.id === gid; })[0]; if (!g) return; var p = prestPorId(g.prestador_id);
@@ -11004,16 +11026,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="form-group"><label class="form-label">Diárias pagas <span class="sx-muted">(0,5 = meia diária)</span></label><input id="dj-dias" class="form-control" inputmode="decimal" value="' + String(g.dias).replace('.', ',') + '"></div>' +
             '<div class="form-group"><label class="form-label">Valor da diária (R$)</label><input id="dj-valor" class="form-control" inputmode="decimal" value="' + numStr(g.valor_diaria) + '"></div></div>' +
             '<button type="button" class="btn-pls-secondary" data-sx="dia-aj-ponto" data-id="' + g.id + '" style="margin:.4rem 0">↻ Puxar os dias do ponto (conta as batidas entre as datas acima)</button>' +
-            '<div class="sx-sec">Acréscimos e descontos</div><div id="dj-aj">' + (g.ajustes || []).map(diaAjLinha).join('') + '</div><button type="button" class="btn-pls-secondary" data-sx="dia-aj-add">+ Linha</button>' +
+            '<div class="sx-sec">Acréscimos e descontos</div>' + diaValesAviso(g) + '<div id="dj-aj">' + (g.ajustes || []).map(diaAjLinha).join('') + '</div><button type="button" class="btn-pls-secondary" data-sx="dia-aj-add">+ Linha</button>' +
             '<div class="form-group full-width" style="margin-top:.7rem"><label class="form-label">Observação</label><input id="dj-obs" class="form-control" value="' + esc(g.obs || '') + '"></div>',
             'Salvar', function() {
               var aj = [];
-              document.querySelectorAll('#dj-aj .rh-sv').forEach(function(r) { var d = r.querySelector('.dj-desc').value.trim(), v = r2(parseValor(r.querySelector('.dj-val').value)); if (d && v) aj.push({ desc: d, valor: v, d: r.querySelector('.dj-tp').value === '1' ? 1 : 0 }); });
+              document.querySelectorAll('#dj-aj .rh-sv').forEach(function(r) { var d = r.querySelector('.dj-desc').value.trim(), v = r2(parseValor(r.querySelector('.dj-val').value)); if (d && v) { var o = { desc: d, valor: v, d: r.querySelector('.dj-tp').value === '1' ? 1 : 0 }; if (r.getAttribute('data-lid')) o.lid = r.getAttribute('data-lid'); aj.push(o); } });
               var dias = parseValor($('dj-dias').value), vl = r2(parseValor($('dj-valor').value));
               if (!(dias >= 0)) throw new Error('Informe as diárias.');
               var di = $('dj-ini').value, df = $('dj-fim').value;
               if (!di || !df || df < di) throw new Error('Confira as datas do período.');
-              return diaAtualizar(gid, { ini: di, fim: df, dias: dias, valor_diaria: vl, ajustes: aj, total: diaTotal(dias, vl, aj), obs: $('dj-obs').value.trim() || null, dias_ponto: diaDias(p.id, di, df).length }).then(function() { return true; });
+              return diaAtualizar(gid, { ini: di, fim: df, dias: dias, valor_diaria: vl, ajustes: aj, total: diaTotal(dias, vl, aj), obs: $('dj-obs').value.trim() || null, dias_ponto: diaDias(p.id, di, df).length }).then(function() { return diaSyncVales(gid, aj).then(carregarRh); }).then(function() { return true; });
             });
         }
         function abrirDiarista(id, nomePre) {
@@ -16915,7 +16937,8 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'dia-ajustar': diaAjustar(id); break;
             case 'dia-imprimir': imprimirDia(id || null); break;
             case 'dia-pago': diaAtualizar(id, { pago: a.getAttribute('data-v') === '1', data_pagamento: a.getAttribute('data-v') === '1' ? hoje() : null }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
-            case 'dia-desfazer': if (confirm('Apagar este pagamento? O ponto não é apagado; dá para gerar de novo.')) chk(sb.from('rh_diarista_pag').delete().eq('id', id).select()).then(carregarRh).then(function() { renderRh(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
+            case 'dia-desfazer': if (confirm('Apagar este pagamento? O ponto não é apagado; dá para gerar de novo. Os vales descontados nele voltam a ficar em aberto.')) chk(sb.from('rh_lancamentos').update({ desc_destino: null }).eq('desc_destino', 'dia-' + id).select('id')).then(function() { return chk(sb.from('rh_diarista_pag').delete().eq('id', id).select()); }).then(carregarRh).then(function() { renderRh(); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break;
+            case 'dia-aj-vales': case 'dia-aj-vales-atr': { var gv = R.diapag.filter(function(x) { return x.id === id; })[0]; if (!gv) break; var tem = {}; document.querySelectorAll('#dj-aj [data-lid]').forEach(function(r) { tem[r.getAttribute('data-lid')] = 1; }); var nv = 0; diaValesAchar(gv, a.getAttribute('data-sx') === 'dia-aj-vales-atr').forEach(function(l) { if (!tem[l.id]) { $('dj-aj').insertAdjacentHTML('beforeend', diaAjLinha(diaValeAj(l))); nv++; } }); showToast(nv ? nv + ' vale(s) incluído(s). Clique em Salvar.' : 'Nenhum vale novo para incluir.'); break; }
             case 'dia-aj-add': $('dj-aj').insertAdjacentHTML('beforeend', diaAjLinha()); break;
             case 'dia-aj-del': a.closest('.rh-sv').remove(); break;
             case 'dia-aj-ponto': { var gg2 = R.diapag.filter(function(x) { return x.id === id; })[0]; if (gg2) chk(sb.from('rh_ponto').select('dia').eq('prestador_id', gg2.prestador_id).gte('dia', $('dj-ini').value).lte('dia', $('dj-fim').value)).then(function(r) { var u = {}; (r.data || []).forEach(function(b) { u[b.dia] = 1; }); $('dj-dias').value = String(Object.keys(u).length); showToast(Object.keys(u).length + ' dia(s) com batida no período.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); break; }
@@ -16937,6 +16960,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'rh-lanc-excluir': excluirLanc(id); break;
             case 'rh-lanc-volta': (function() {
               var l = R.lanc.filter(function(x) { return x.id === id; })[0]; if (!l) return;
+              if (String(l.desc_destino).indexOf('dia-') === 0) { showToast('Esse vale está no recibo de um diarista: abra o pagamento (Ajustar) e remova a linha, ou apague o pagamento.', 6000); return; }
               if (String(l.desc_destino).indexOf('13-') === 0 && R.dec.some(function(r) { return r.colaborador_id === l.colaborador_id && ('13-' + r.ano + '-' + r.parcela) === l.desc_destino; }) && !confirm('Esse vale já saiu em um recibo de 13º gerado. Se voltar para o mês, o recibo do 13º será recalculado sem ele ao reimprimir. Continuar?')) return;
               chk(sb.from('rh_lancamentos').update({ desc_destino: null }).eq('id', id).select()).then(function() { return carregarRh(); }).then(function() { renderRh(); showToast('Vale voltou para o mês ✔'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); });
             })(); break;
