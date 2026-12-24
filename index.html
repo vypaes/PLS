@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v187 — 24/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v188 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8187,7 +8187,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
 
         // ===== VEÍCULOS: controle de saída e retorno (portaria) =====
-        var VC = { ok: false, v: [], m: [], sub: 'mov', f: { ve: '', mo: '', st: '', de: '', ate: '', q: '' }, k: { de: '', ate: '' }, carregou: false };
+        var VC = { ok: false, v: [], m: [], mo: [], mu: [], mf: { st: '', mo: '' }, sub: 'mov', f: { ve: '', mo: '', st: '', de: '', ate: '', q: '' }, k: { de: '', ate: '' }, carregou: false };
         function vcDh(t) { return t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; }
         function vcDia(t) { return t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : ''; }
         function vcPl(p) { return String(p || '').replace(/^(.{3})(.+)$/, '$1-$2'); }
@@ -8203,16 +8203,19 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             '<div class="sx-subnav no-print">' +
               '<button type="button" class="sx-subbtn" data-vc="sub" data-v="mov">🚗 Saídas e retornos</button>' +
               '<button type="button" class="sx-subbtn" data-vc="sub" data-v="km">📊 Quilometragem</button>' +
-              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="multa">⚖ Multas: quem estava?</button>' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="multa">⚖ Multas</button>' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="mot">🧑 Motoristas</button>' +
               '<button type="button" class="sx-subbtn" data-vc="sub" data-v="cad">📋 Veículos</button>' +
             '</div>' +
             '<div id="vc-p-mov" class="sx-pane"><div class="sx-dica">Os registros são feitos no <b>aplicativo do celular</b> (aba Veículos): na saída entram motorista, destino, KM, foto e assinatura; na volta, KM, foto e assinatura.</div><div class="sx-toolbar" id="vc-tb"></div><div id="vc-kpis" class="kpi-grid"></div><div class="table-container" id="vc-tab"></div></div>' +
             '<div id="vc-p-km" class="sx-pane"><div class="sx-toolbar"><label class="sx-muted">De <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="kde"></label><label class="sx-muted">Até <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="kate"></label></div><div id="vc-km"></div></div>' +
-            '<div id="vc-p-multa" class="sx-pane"><div class="sx-dica">Recebeu uma multa? Escolha o veículo e informe a <b>data e hora da infração</b>: o sistema mostra quem estava com ele (inclusive quando estava atrelado a um cavalo), com destino e assinatura.</div><div class="sx-toolbar"><select id="vc-mu-v" class="form-control sx-w"></select><input type="datetime-local" id="vc-mu-t" class="form-control sx-w"><button type="button" class="btn-pls-primary" data-vc="multa">🔎 Consultar</button></div><div id="vc-mu-res"></div></div>' +
+            '<div id="vc-p-multa" class="sx-pane"><div class="sx-toolbar"><button type="button" class="btn-pls-primary" data-vc="mu-novo">➕ Lançar multa</button><select class="form-control sx-w" data-vcf="mfst"><option value="">Todas as situações</option><option value="pendente">Pendentes</option><option value="indicada">Condutor indicado</option><option value="recorrida">Em recurso</option><option value="paga">Pagas</option><option value="cancelada">Canceladas</option></select><select class="form-control sx-w" data-vcf="mfmo"></select></div><div id="vc-mu-kpis" class="kpi-grid"></div><div class="table-container" id="vc-mu-tab"></div>' +
+              '<div class="sx-dica" style="margin-top:14px">⚖ <b>Quem estava com o veículo?</b> Escolha o veículo e a <b>data e hora da infração</b>: o sistema mostra o motorista (inclusive quando estava atrelado a um cavalo), com destino e assinatura — e você já lança a multa com esses dados.</div><div class="sx-toolbar"><select id="vc-mu-v" class="form-control sx-w"></select><input type="datetime-local" id="vc-mu-t" class="form-control sx-w"><button type="button" class="btn-pls-primary" data-vc="multa">🔎 Consultar</button></div><div id="vc-mu-res"></div></div>' +
+            '<div id="vc-p-mot" class="sx-pane"><div class="sx-toolbar"><span id="vc-mot-novo"></span></div><div class="table-container" id="vc-mot"></div></div>' +
             '<div id="vc-p-cad" class="sx-pane"><div class="sx-toolbar"><span id="vc-novo"></span></div><div class="table-container" id="vc-cad"></div></div>';
         }
         function carregarVeic() {
-          return Promise.all([chk(sb.from('veic_veiculos').select('*').order('apelido')), chk(sb.from('veic_movs').select('*').order('saida_em', { ascending: false }).limit(4000))]).then(function(r) { VC.v = r[0].data || []; VC.m = r[1].data || []; VC.carregou = true; });
+          return Promise.all([chk(sb.from('veic_veiculos').select('*').order('apelido')), chk(sb.from('veic_movs').select('*').order('saida_em', { ascending: false }).limit(4000)), chk(sb.from('veic_motoristas').select('*').order('nome')), chk(sb.from('veic_multas').select('*').order('data_infracao', { ascending: false }).limit(2000))]).then(function(r) { VC.v = r[0].data || []; VC.m = r[1].data || []; VC.mo = r[2].data || []; VC.mu = r[3].data || []; VC.carregou = true; });
         }
         function entrarVeic() {
           montarVeic(); renderVeic();
@@ -8220,9 +8223,9 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         }
         function renderVeic() {
           montarVeic();
-          ['mov', 'km', 'multa', 'cad'].forEach(function(v) { var p = $('vc-p-' + v); if (p) p.style.display = v === VC.sub ? 'block' : 'none'; });
+          ['mov', 'km', 'multa', 'mot', 'cad'].forEach(function(v) { var p = $('vc-p-' + v); if (p) p.style.display = v === VC.sub ? 'block' : 'none'; });
           document.querySelectorAll('#setor-veiculos .sx-subbtn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-v') === VC.sub); });
-          if (VC.sub === 'mov') vcMov(); else if (VC.sub === 'km') vcKmTela(); else if (VC.sub === 'multa') vcMultaForm(); else vcCad();
+          if (VC.sub === 'mov') vcMov(); else if (VC.sub === 'km') vcKmTela(); else if (VC.sub === 'multa') { vcMultaForm(); vcMultas(); } else if (VC.sub === 'mot') vcMots(); else vcCad();
         }
         function vcFiltradas() {
           var f = VC.f, q = norm(f.q);
@@ -8290,7 +8293,68 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           var id = $('vc-mu-v').value, t = $('vc-mu-t').value; if (!id || !t) { showToast('Escolha o veículo e a data/hora da infração.'); return; }
           var ms = new Date(t).getTime();
           var ach = VC.m.filter(function(m) { return (m.veiculo_id === id || m.reboque_id === id) && new Date(m.saida_em).getTime() <= ms && (!m.retorno_em || new Date(m.retorno_em).getTime() >= ms); });
-          $('vc-mu-res').innerHTML = ach.length ? ach.map(function(m) { return '<div class="kpi-card" style="border-left-color:#dc2626;margin:8px 0;display:block"><b>' + esc(vcNome(id)) + '</b> estava na rua em ' + vcDh(new Date(t)) + '<br>🧑 Motorista: <b>' + esc(m.motorista) + '</b>' + (m.reboque_id === id ? ' (veículo atrelado ao ' + esc(vcNome(m.veiculo_id)) + ')' : m.reboque_id ? ' (com ' + esc(vcNome(m.reboque_id)) + ' atrelado)' : '') + '<br>📍 Destino: ' + esc(m.destino) + '<br>Saída ' + vcDh(m.saida_em) + ' · Retorno ' + (m.retorno_em ? vcDh(m.retorno_em) : 'ainda fora') + '<br><button type="button" class="btn-pls-primary" style="margin-top:6px" data-vc="abrir" data-id="' + m.id + '">Ver registro, foto e assinatura</button></div>'; }).join('') : '<div class="sx-vazio">Nenhum registro de saída cobre esse horário: pelos registros, o veículo estava na base. Se ele realmente saiu, a saída não foi lançada.</div>';
+          $('vc-mu-res').innerHTML = ach.length ? ach.map(function(m) { return '<div class="kpi-card" style="border-left-color:#dc2626;margin:8px 0;display:block"><b>' + esc(vcNome(id)) + '</b> estava na rua em ' + vcDh(new Date(t)) + '<br>🧑 Motorista: <b>' + esc(m.motorista) + '</b>' + (m.reboque_id === id ? ' (veículo atrelado ao ' + esc(vcNome(m.veiculo_id)) + ')' : m.reboque_id ? ' (com ' + esc(vcNome(m.reboque_id)) + ' atrelado)' : '') + '<br>📍 Destino: ' + esc(m.destino) + '<br>Saída ' + vcDh(m.saida_em) + ' · Retorno ' + (m.retorno_em ? vcDh(m.retorno_em) : 'ainda fora') + '<br><button type="button" class="btn-pls-primary" style="margin-top:6px" data-vc="abrir" data-id="' + m.id + '">Ver registro, foto e assinatura</button> <button type="button" class="btn-pls-primary" style="margin-top:6px;background:#dc2626" data-vc="mu-novo" data-id="' + m.id + '" data-v="' + id + '" data-t="' + t + '">⚖ Lançar multa com esses dados</button></div>'; }).join('') : '<div class="sx-vazio">Nenhum registro de saída cobre esse horário: pelos registros, o veículo estava na base. Se ele realmente saiu, a saída não foi lançada.</div>';
+        }
+
+        function vcMotId(nome, id) { if (id) return id; var n = norm(nome || ''); var a = VC.mo.filter(function(x) { return norm(x.nome) === n; })[0]; return a ? a.id : ''; }
+        function vcMotNome(id, nome) { var a = VC.mo.filter(function(x) { return x.id === id; })[0]; return a ? a.nome : (nome || '—'); }
+        function vcMoney(v) { return v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        var MU_ST = { pendente: 'Pendente', indicada: 'Condutor indicado', recorrida: 'Em recurso', paga: 'Paga', cancelada: 'Cancelada' };
+        function vcMultas() {
+          var sm = document.querySelector('#vc-p-multa [data-vcf="mfmo"]');
+          if (sm) { sm.innerHTML = '<option value="">Todos os motoristas</option>' + VC.mo.map(function(x) { return '<option value="' + x.id + '"' + (VC.mf.mo === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join(''); }
+          var ss = document.querySelector('#vc-p-multa [data-vcf="mfst"]'); if (ss) ss.value = VC.mf.st;
+          var l = VC.mu.filter(function(x) { return (!VC.mf.st || x.status === VC.mf.st) && (!VC.mf.mo || x.motorista_id === VC.mf.mo); });
+          var abertas = VC.mu.filter(function(x) { return x.status === 'pendente' || x.status === 'indicada' || x.status === 'recorrida'; });
+          var soma = function(a) { return a.reduce(function(t, x) { return t + (Number(x.valor) || 0); }, 0); };
+          var pts = VC.mu.filter(function(x) { return x.status !== 'cancelada'; }).reduce(function(t, x) { return t + (x.pontos || 0); }, 0);
+          $('vc-mu-kpis').innerHTML = kpi('Em aberto', abertas.length, vcMoney(soma(abertas)), '#dc2626') + kpi('Pagas', VC.mu.filter(function(x) { return x.status === 'paga'; }).length, vcMoney(soma(VC.mu.filter(function(x) { return x.status === 'paga'; }))), '#16a34a') + kpi('Pontos (total)', pts, 'multas não canceladas', '#d97706');
+          var hj = hoje();
+          $('vc-mu-tab').innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Infração em</th><th>Veículo</th><th>Motorista</th><th>Infração / auto</th><th>Valor</th><th>Pts</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead><tbody>' + l.map(function(x) {
+            var venc = x.vencimento && x.vencimento < hj && (x.status === 'pendente' || x.status === 'indicada');
+            return '<tr><td>' + (x.data_infracao ? vcDh(x.data_infracao) : '—') + '</td><td>' + esc(x.veiculo_id ? vcNome(x.veiculo_id) : '—') + '</td><td>' + esc(vcMotNome(x.motorista_id, x.motorista_nome)) + '</td><td>' + esc(x.infracao || '') + (x.auto_numero ? '<br><span class="sx-muted">Auto ' + esc(x.auto_numero) + '</span>' : '') + (x.local ? '<br><span class="sx-muted">📍 ' + esc(x.local) + '</span>' : '') + '</td><td>' + vcMoney(x.valor) + '</td><td>' + (x.pontos || 0) + '</td><td' + (venc ? ' style="color:#dc2626;font-weight:700"' : '') + '>' + (x.vencimento ? x.vencimento.split('-').reverse().join('/') : '—') + (venc ? ' ⚠' : '') + '</td><td>' + MU_ST[x.status] + '</td><td><button type="button" class="btn-pls-sec" data-vc="mu-ed" data-id="' + x.id + '">Editar</button></td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhuma multa lançada.</div>';
+        }
+        function vcMultaModal(id, pre) {
+          pre = pre || {};
+          var x = id ? VC.mu.filter(function(y) { return y.id === id; })[0] : { status: 'pendente' };
+          var dt = x.data_infracao || pre.t || ''; if (dt && dt.length > 16) { var d = new Date(dt); dt = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + 'T' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+          var vid = x.veiculo_id || pre.v || '', mid = x.motorista_id || pre.mid || '';
+          var f = function(k, rot, tp, val) { return '<div class="form-group"><label class="form-label">' + rot + '</label><input id="mf-' + k + '" class="form-control" ' + (tp ? 'type="' + tp + '" ' : '') + 'value="' + esc(val == null ? '' : val) + '"></div>'; };
+          abrirModal(id ? 'Editar multa' : 'Lançar multa', '<div class="form-grid">' +
+            '<div class="form-group"><label class="form-label">Veículo</label><select id="mf-veiculo" class="form-control"><option value="">—</option>' + VC.v.map(function(v) { return '<option value="' + v.id + '"' + (v.id === vid ? ' selected' : '') + '>' + esc((v.apelido || v.placa) + ' · ' + vcPl(v.placa)) + '</option>'; }).join('') + '</select></div>' +
+            f('data', 'Data e hora da infração', 'datetime-local', dt) +
+            '<div class="form-group"><label class="form-label">Motorista responsável</label><select id="mf-mot" class="form-control"><option value="">— a definir —</option>' + VC.mo.map(function(m) { return '<option value="' + m.id + '"' + (m.id === mid ? ' selected' : '') + '>' + esc(m.nome) + '</option>'; }).join('') + '</select></div>' +
+            f('infracao', 'Infração (descrição)', '', x.infracao) + f('auto', 'Nº do auto de infração', '', x.auto_numero) + f('local', 'Local', '', x.local) + f('valor', 'Valor (R$)', 'number', x.valor) + f('pontos', 'Pontos', 'number', x.pontos) + f('venc', 'Vencimento', 'date', x.vencimento) +
+            '<div class="form-group"><label class="form-label">Situação</label><select id="mf-st" class="form-control">' + Object.keys(MU_ST).map(function(k) { return '<option value="' + k + '"' + (x.status === k ? ' selected' : '') + '>' + MU_ST[k] + '</option>'; }).join('') + '</select></div>' + f('pago', 'Data do pagamento', 'date', x.pago_em) + f('obs', 'Observação', '', x.obs) +
+            '</div>' + (id && ehAdmin() ? '<button type="button" class="btn-pls-sec" style="color:#dc2626;margin-top:8px" data-vc="mu-del" data-id="' + id + '">🗑 Excluir multa</button>' : ''), 'Salvar', function() {
+              var g = function(k) { var v = $('mf-' + k).value.trim(); return v === '' ? null : v; };
+              var mot = $('mf-mot').value || null, o = { veiculo_id: $('mf-veiculo').value || null, data_infracao: g('data') ? new Date(g('data')).toISOString() : null, motorista_id: mot, motorista_nome: mot ? vcMotNome(mot) : (x.motorista_nome || pre.mnome || null), infracao: g('infracao'), auto_numero: g('auto'), local: g('local'), valor: g('valor') == null ? null : parseFloat(g('valor')), pontos: g('pontos') == null ? null : parseInt(g('pontos'), 10), vencimento: g('venc'), status: $('mf-st').value, pago_em: g('pago'), obs: g('obs') };
+              if (!o.veiculo_id) throw new Error('Escolha o veículo.');
+              if (id) { o.mov_id = x.mov_id; } else { o.mov_id = pre.mov || null; o.criado_por = (typeof perfilAtual !== 'undefined' && perfilAtual) ? perfilAtual.nome : null; }
+              return chk(id ? sb.from('veic_multas').update(o).eq('id', id).select('id') : sb.from('veic_multas').insert(o).select('id')).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.'); return carregarVeic(); }).then(function() { renderVeic(); showToast('Multa salva.'); });
+            });
+        }
+        function vcMots() {
+          var hj = hoje(), ate = new Date(); ate.setDate(ate.getDate() + 60); var lim = ate.toISOString().slice(0, 10);
+          $('vc-mot-novo').innerHTML = ehAdmin() ? '<button type="button" class="btn-pls-primary" data-vc="mo-novo">➕ Novo motorista</button>' : '';
+          var dd = function(d) { return d ? d.split('-').reverse().join('/') : '—'; };
+          $('vc-mot').innerHTML = VC.mo.length ? '<table class="table-pls"><thead><tr><th>Motorista</th><th>CPF</th><th>CNH nº</th><th>Cat.</th><th>Validade CNH</th><th>1ª habilitação</th><th>Saídas</th><th>Multas</th><th></th></tr></thead><tbody>' + VC.mo.map(function(m) {
+            var venc = m.cnh_validade && m.cnh_validade < hj, prox = m.cnh_validade && !venc && m.cnh_validade <= lim;
+            var sd = VC.m.filter(function(x) { return x.motorista_id === m.id || (!x.motorista_id && norm(x.motorista) === norm(m.nome)); }).length, mu = VC.mu.filter(function(x) { return x.motorista_id === m.id; }).length;
+            return '<tr' + (m.ativo === false ? ' style="opacity:.5"' : '') + '><td><b>' + esc(m.nome) + '</b></td><td>' + esc(m.cpf || '—') + '</td><td>' + esc(m.cnh_numero || '—') + '</td><td><b>' + esc(m.cnh_cat || '—') + '</b></td><td' + (venc || prox ? ' style="color:#dc2626;font-weight:700"' : '') + '>' + dd(m.cnh_validade) + (venc ? ' ⚠ vencida' : prox ? ' ⚠ vence em breve' : '') + '</td><td>' + dd(m.cnh_primeira) + '</td><td>' + sd + '</td><td>' + mu + '</td><td><button type="button" class="btn-pls-sec" data-vc="mo-ed" data-id="' + m.id + '">Editar</button></td></tr>';
+          }).join('') + '</tbody></table><div class="sx-dica" style="margin-top:8px">A categoria da CNH é conferida no app na hora da saída (ex.: categoria B não dirige caminhão nem cavalo mecânico; cavalo com prancha/carreta pede E).</div>' : '<div class="sx-vazio">Nenhum motorista cadastrado.</div>';
+        }
+        function vcMotForm(id) {
+          var m = id ? VC.mo.filter(function(x) { return x.id === id; })[0] : { ativo: true };
+          var f = function(k, rot, tp) { return '<div class="form-group"><label class="form-label">' + rot + '</label><input id="mo-' + k + '" class="form-control" ' + (tp ? 'type="' + tp + '" ' : '') + 'value="' + esc(m[k] == null ? '' : m[k]) + '"></div>'; };
+          abrirModal(id ? 'Editar motorista' : 'Novo motorista', '<div class="form-grid">' + f('nome', 'Nome completo') + f('cpf', 'CPF') + f('rg', 'Identidade / órgão') + f('nascimento', 'Nascimento', 'date') + f('cnh_numero', 'Nº de registro da CNH') + f('cnh_cat', 'Categoria (ex.: B, D, E)') + f('cnh_validade', 'Validade da CNH', 'date') + f('cnh_primeira', '1ª habilitação', 'date') +
+            '<div class="form-group"><label class="form-label">Situação</label><select id="mo-ativo" class="form-control"><option value="1"' + (m.ativo !== false ? ' selected' : '') + '>Ativo</option><option value="0"' + (m.ativo === false ? ' selected' : '') + '>Inativo</option></select></div>' + f('obs', 'Observação') + '</div>', 'Salvar', function() {
+              var g = function(k) { var v = $('mo-' + k).value.trim(); return v === '' ? null : v; };
+              var o = { nome: g('nome'), cpf: g('cpf'), rg: g('rg'), nascimento: g('nascimento'), cnh_numero: g('cnh_numero'), cnh_cat: g('cnh_cat') ? g('cnh_cat').toUpperCase() : null, cnh_validade: g('cnh_validade'), cnh_primeira: g('cnh_primeira'), ativo: $('mo-ativo').value === '1', obs: g('obs') };
+              if (!o.nome) throw new Error('Informe o nome.');
+              return chk(id ? sb.from('veic_motoristas').update(o).eq('id', id).select('id') : sb.from('veic_motoristas').insert(o).select('id')).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.'); return carregarVeic(); }).then(function() { renderVeic(); showToast('Motorista salvo.'); });
+            });
         }
         function vcCad() {
           var ano = new Date().getFullYear(), TP = { cavalo: 'Cavalo mecânico', caminhao: 'Caminhão', carro: 'Carro / picape', reboque: 'Reboque / prancha / carreta' };
@@ -8318,12 +8382,17 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           else if (k === 'abrir') vcAbrir(id);
           else if (k === 'multa') vcMulta();
           else if (k === 'novo-v') vcForm(null);
+          else if (k === 'mu-novo') { var mm = id ? VC.m.filter(function(x) { return x.id === id; })[0] : null; vcMultaModal(null, mm ? { v: a.getAttribute('data-v'), t: a.getAttribute('data-t'), mov: mm.id, mid: vcMotId(mm.motorista, mm.motorista_id), mnome: mm.motorista } : {}); }
+          else if (k === 'mu-ed') vcMultaModal(id);
+          else if (k === 'mu-del') { if (confirm('Excluir esta multa?')) chk(sb.from('veic_multas').delete().eq('id', id).select('id')).then(function() { fecharModal(); return carregarVeic(); }).then(renderVeic).catch(function(e) { showToast(e.message || e, 4000); }); }
+          else if (k === 'mo-novo') vcMotForm(null);
+          else if (k === 'mo-ed') vcMotForm(id);
           else if (k === 'ed-v') vcForm(id);
           else if (k === 'del') { if (confirm('Excluir este registro de saída? Não dá para desfazer.')) chk(sb.from('veic_movs').delete().eq('id', id).select('id')).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); fecharModal(); return carregarVeic(); }).then(function() { renderVeic(); showToast('Registro excluído.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
         });
         function vcFiltro(ev) {
           var t = ev.target, k = t.getAttribute && t.getAttribute('data-vcf'); if (!k) return;
-          if (k === 'kde') VC.k.de = t.value; else if (k === 'kate') VC.k.ate = t.value; else VC.f[k] = t.value;
+          if (k === 'mfst') { VC.mf.st = t.value; vcMultas(); return; } else if (k === 'mfmo') { VC.mf.mo = t.value; vcMultas(); return; } if (k === 'kde') VC.k.de = t.value; else if (k === 'kate') VC.k.ate = t.value; else VC.f[k] = t.value;
           if (k === 'q' && ev.type === 'change') return;
           if (k === 'kde' || k === 'kate') vcKmTela(); else vcMov();
         }

@@ -1033,7 +1033,7 @@ function telaCal(){
 
 var TITULOS={parceiros:'Parceiros',painel:'Painel',demandas:'Demandas',lancar:'Lançar demanda',calendario:'Calendário',rh:'RH',checklist:'Manutenção',comercial:'Comercial',ponto:'Ponto',veic:'Veículos'};
 /* ===== VEÍCULOS: controle de saída e retorno (portaria) — registro no celular ===== */
-var VE={ok:false,v:[],m:[],carr:false,ctx:null};
+var VE={ok:false,v:[],m:[],mo:[],carr:false,ctx:null};
 function veDh(t){return t?new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
 function vePl(p){return String(p||'').replace(/^(.{3})(.+)$/,'$1-$2');}
 function veV(id){return VE.v.filter(function(x){return x.id===id;})[0];}
@@ -1043,7 +1043,7 @@ function veAbertas(){return VE.m.filter(function(m){return !m.retorno_em;});}
 function veEmUso(id){return veAbertas().some(function(m){return m.veiculo_id===id||m.reboque_id===id;});}
 function carregarVeic(){
   VE.carr=true;
-  return Promise.all([chk(sb.from('veic_veiculos').select('*').eq('ativo',true).order('apelido')),chk(sb.from('veic_movs').select('*').order('saida_em',{ascending:false}).limit(300))]).then(function(r){VE.v=r[0].data||[];VE.m=r[1].data||[];VE.ok=true;VE.carr=false;}).catch(function(e){VE.carr=false;throw e;});
+  return Promise.all([chk(sb.from('veic_veiculos').select('*').eq('ativo',true).order('apelido')),chk(sb.from('veic_movs').select('*').order('saida_em',{ascending:false}).limit(300)),chk(sb.from('veic_motoristas').select('id,nome,cnh_cat,cnh_validade').eq('ativo',true).order('nome'))]).then(function(r){VE.v=r[0].data||[];VE.m=r[1].data||[];VE.mo=r[2].data||[];VE.ok=true;VE.carr=false;}).catch(function(e){VE.carr=false;throw e;});
 }
 function telaVeic(){
   if(!VE.ok){if(!VE.carr)carregarVeic().then(function(){if(tab==='veic'&&!document.querySelector('#sheet-bg.on'))render();}).catch(function(e){toast('⚠ '+erro(e),4000);});return '<div class="hint">Carregando veículos…</div>';}
@@ -1068,28 +1068,33 @@ function veUp(dataUrl,ext){var p='veic/'+uuid()+'.'+ext;return fetch(dataUrl).th
 function veSheet(h){var sh=$('sheet');sh.innerHTML=h;sh.setAttribute('data-id','');sh.setAttribute('data-cur','veic');$('sheet-bg').classList.add('on');}
 function veFotoHtml(){return '<div class="fld"><label>Foto do veículo * (uma foto)</label><div id="ve-prev" class="sub">Nenhuma foto ainda.</div><label class="btn" style="display:block;text-align:center;margin-top:6px;background:#475569">📷 Tirar foto<input type="file" accept="image/*" capture="environment" id="ve-fi" style="display:none"></label></div>';}
 function veFotoInit(S){$('ve-fi').onchange=function(){var f=this.files&&this.files[0],inp=this;if(!f)return;PLSU.comprimir(f,1280,0.6).then(function(d){S.foto=d;$('ve-prev').innerHTML='<img src="'+d+'" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px">';inp.value='';}).catch(function(){toast('Não consegui ler a foto. Tente de novo.');});};}
+function veCnh(m){if(!m||!m.cnh_validade)return {st:'ok'};var hj=new Date().toISOString().slice(0,10),l=new Date();l.setDate(l.getDate()+60);return m.cnh_validade<hj?{st:'venc'}:m.cnh_validade<=l.toISOString().slice(0,10)?{st:'prox'}:{st:'ok'};}
 function veSaida(){
   var S={foto:''},vs=VE.v.filter(function(v){return v.tipo!=='reboque'&&!veEmUso(v.id);});
   if(!vs.length){toast('Todos os veículos já estão na rua.');return;}
   var mots={};(D.tecnicos||[]).forEach(function(n){mots[n]=1;});VE.m.forEach(function(m){mots[m.motorista]=1;});
   veSheet('<h2>🚗 Registrar saída</h2><div class="fld"><label>Veículo *</label><select id="ve-v">'+vs.map(function(v){return '<option value="'+v.id+'">'+esc((v.apelido||v.placa)+' · '+vePl(v.placa))+'</option>';}).join('')+'</select></div>'+
     '<div class="fld" id="ve-rbw"><label>Atrelado a</label><select id="ve-rb"></select></div>'+
-    '<div class="fld"><label>Motorista *</label><input id="ve-mot" list="ve-mots" placeholder="Nome do motorista" autocomplete="off"><datalist id="ve-mots">'+Object.keys(mots).sort().map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist></div>'+
+    '<div class="fld"><label>Motorista *</label><select id="ve-mid"><option value="">— escolha —</option>'+VE.mo.map(function(x){var c=veCnh(x).st;return '<option value="'+x.id+'">'+(c==='venc'?'🚫 ':c==='prox'?'⚠ ':'')+esc(x.nome)+(x.cnh_cat?' (CNH '+esc(x.cnh_cat)+')':'')+(c==='venc'?' — CNH VENCIDA':'')+'</option>';}).join('')+'<option value="_o">Outro (digitar o nome)</option></select><div id="ve-mav" style="display:none;margin-top:6px;padding:10px;border-radius:10px;font-size:14px;font-weight:600"></div><input id="ve-mot" list="ve-mots" placeholder="Nome do motorista" autocomplete="off" style="display:none;margin-top:6px"><datalist id="ve-mots">'+Object.keys(mots).sort().map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist></div>'+
     '<div class="fld"><label>Destino *</label><input id="ve-dest" placeholder="Para onde vai (cliente, cidade, endereço)"></div><div class="fld"><label>Motivo (opcional)</label><input id="ve-mot2" placeholder="Ex.: entrega de empilhadeira"></div>'+
     '<div class="fld"><label>KM na saída *</label><input id="ve-km" type="number" inputmode="numeric" min="0"></div>'+veFotoHtml()+
     '<div class="fld"><label>Assinatura do motorista *</label><canvas class="sig" id="ve-sig" style="width:100%;height:150px;border:1px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none;display:block"></canvas><button type="button" class="btn" id="ve-sigx" style="margin-top:6px;padding:8px;background:#64748b">Limpar assinatura</button></div>'+
     '<div class="fld"><label>Observação (opcional)</label><textarea id="ve-obs" rows="2" placeholder="Avarias, combustível, carga…"></textarea></div><button type="button" class="btn grn" id="ve-ok">Registrar saída</button><button type="button" class="btn" style="margin-top:8px;background:#64748b" data-vc="fechar">Cancelar</button>');
   var pad=vePad('ve-sig');$('ve-sigx').onclick=pad.limpar;veFotoInit(S);
   function troca(){var v=veV($('ve-v').value);$('ve-km').value=v&&v.km_atual!=null?v.km_atual:'';var rb=VE.v.filter(function(x){return x.tipo==='reboque'&&!veEmUso(x.id);});$('ve-rbw').style.display=v&&(v.tipo==='cavalo'||v.tipo==='caminhao')&&rb.length?'':'none';$('ve-rb').innerHTML='<option value="">Sozinho (sem reboque)</option>'+rb.map(function(x){return '<option value="'+x.id+'">'+esc((x.apelido||x.placa)+' · '+vePl(x.placa))+'</option>';}).join('');}
-  $('ve-v').onchange=troca;troca();
+  $('ve-v').onchange=troca;troca();$('ve-mid').onchange=function(){$('ve-mot').style.display=$('ve-mid').value==='_o'?'':'none';var m=VE.mo.filter(function(x){return x.id===$('ve-mid').value;})[0],c=veCnh(m).st,e=$('ve-mav'),d=m&&m.cnh_validade?m.cnh_validade.split('-').reverse().join('/'):'';e.style.display=c==='ok'?'none':'block';if(c==='venc'){e.style.background='#fee2e2';e.style.color='#991b1b';e.innerHTML='🚫 Motorista com a carteira VENCIDA ('+d+'). Não pode conduzir o veículo — o registro não será feito. Procure a gestão / gerência.';}else if(c==='prox'){e.style.background='#fef3c7';e.style.color='#92400e';e.innerHTML='⚠ Habilitação próxima do vencimento ('+d+'). Avise a gestão para renovar.';}};
   $('ve-ok').onclick=function(){
-    var vid=$('ve-v').value,mot=$('ve-mot').value.trim(),dest=$('ve-dest').value.trim(),km=parseInt($('ve-km').value,10),v=veV(vid);
-    if(!mot){toast('Informe o motorista.');return;}if(!dest){toast('Informe o destino.');return;}if(isNaN(km)||km<0){toast('Informe o KM do painel.');return;}
+    var vid=$('ve-v').value,mid=$('ve-mid').value,mo=VE.mo.filter(function(x){return x.id===mid;})[0],mot=mo?mo.nome:(mid==='_o'?$('ve-mot').value.trim():''),dest=$('ve-dest').value.trim(),km=parseInt($('ve-km').value,10),v=veV(vid);
+    if(!mot){toast('Escolha o motorista.');return;}
+    if(mo){var rbSel=$('ve-rbw').style.display==='none'?'':$('ve-rb').value,ex=rbSel?'E':(v&&(v.tipo==='cavalo'||v.tipo==='caminhao')?'C':'B'),cat=String(mo.cnh_cat||'').toUpperCase(),okc=ex==='E'?cat.indexOf('E')>=0:ex==='C'?/[CDE]/.test(cat):/[A-E]/.test(cat);
+      if(!okc&&!confirm('⚠ A CNH de '+mo.nome+' é categoria '+(cat||'?')+'. Este veículo'+(rbSel?' com reboque':'')+' exige categoria '+ex+(ex==='C'?' (ou superior)':'')+'. Registrar mesmo assim?'))return;
+      if(veCnh(mo).st==='venc'){alert('🚫 '+mo.nome+': habilitação VENCIDA em '+mo.cnh_validade.split('-').reverse().join('/')+'.\n\nEste motorista NÃO pode conduzir o veículo e a saída não será registrada. Procure a gestão / gerência.');return;}}
+    if(!dest){toast('Informe o destino.');return;}if(isNaN(km)||km<0){toast('Informe o KM do painel.');return;}
     if(v&&v.km_atual!=null&&km<v.km_atual&&!confirm('O KM informado ('+veN(km)+') é MENOR que o último registrado ('+veN(v.km_atual)+'). Confirmar assim mesmo?'))return;
     if(!S.foto){toast('Tire a foto do veículo.');return;}if(!pad.tem()){toast('O motorista precisa assinar.');return;}
     var b=$('ve-ok');b.disabled=true;b.textContent='Salvando…';var rb=$('ve-rbw').style.display==='none'?'':$('ve-rb').value;
     Promise.all([veUp(S.foto,'jpg'),veUp(pad.png(),'png')]).then(function(p){
-      return chk(sb.from('veic_movs').insert({veiculo_id:vid,reboque_id:rb||null,motorista:mot,destino:dest,motivo:$('ve-mot2').value.trim()||null,saida_km:km,saida_foto:p[0],saida_assin:p[1],saida_obs:$('ve-obs').value.trim()||null,saida_por:perfil?perfil.nome:null}).select('*'));
+      return chk(sb.from('veic_movs').insert({veiculo_id:vid,reboque_id:rb||null,motorista:mot,motorista_id:mo?mo.id:null,destino:dest,motivo:$('ve-mot2').value.trim()||null,saida_km:km,saida_foto:p[0],saida_assin:p[1],saida_obs:$('ve-obs').value.trim()||null,saida_por:perfil?perfil.nome:null}).select('*'));
     }).then(function(r){fecharSheet();return carregarVeic().then(function(){toast('✔ Saída registrada — nº '+r.data[0].numero,4000);if(tab==='veic')render();});}).catch(function(e){b.disabled=false;b.textContent='Registrar saída';toast('⚠ '+(/duplicate|unique/i.test((e&&e.message)||'')?'Esse veículo (ou o reboque) já consta como fora. Atualize a tela.':erro(e)),5000);});
   };
 }
