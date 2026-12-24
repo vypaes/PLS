@@ -87,6 +87,19 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 .err{color:#fca5a5;min-height:1.2em}
 .li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #263449}
 .li .n{flex:1;font-size:18px}.li .st{font-size:14px;color:#94a3b8}.li .st.ok{color:#86efac}.li .st.no{color:#fbbf24}
+/*MURAL-CSS-INI*/
+#mural{position:fixed;top:10px;left:10px;z-index:30;width:min(14vw,26vh,160px);display:none;cursor:pointer;text-align:center;animation:murp 2.4s ease-in-out infinite}
+#mural.on{display:block}
+#mural img{width:100%;border-radius:10px;border:2px solid #f59e0b;box-shadow:0 6px 20px rgba(0,0,0,.5);display:block;background:#fff}
+#mural .ml{font-size:12px;font-weight:700;color:#fde68a;margin-top:4px;line-height:1.15;text-shadow:0 1px 4px #000}
+#mural .dots{display:flex;gap:4px;justify-content:center;margin-top:3px}
+#mural .dots i{width:6px;height:6px;border-radius:50%;background:#64748b}#mural .dots i.a{background:#f59e0b}
+@keyframes murp{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+#mural-ov{position:fixed;inset:0;z-index:80;background:rgba(2,6,23,.94);display:none;align-items:center;justify-content:center;padding:12px}
+#mural-ov.on{display:flex}
+#mural-ov img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;background:#fff}
+#mural-ov .x{position:absolute;top:12px;right:14px;background:#f59e0b;color:#111;border:0;border-radius:999px;font-size:22px;font-weight:800;padding:8px 18px}
+/*MURAL-CSS-FIM*/
 </style>
 </head>
 <body>
@@ -124,6 +137,8 @@ input{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;backgr
 </div>
 <button class="btn" id="adm">⚙</button>
 <div id="res"></div>
+<div id="mural"><img id="mural-img" alt=""><div class="ml">📣 Comunicado<br>toque para ler</div><div class="dots" id="mural-dots"></div></div>
+<div id="mural-ov"><button class="x" id="mural-x">Fechar ✕</button><img id="mural-big" alt=""></div>
 
 <div class="ov on" id="ov-start"><div class="box" style="text-align:center"><h2>Registro de ponto</h2>
   <p style="color:#94a3b8">Toque para ligar o som e preparar o reconhecimento. A câmera só abre quando alguém toca para bater o ponto.</p><div class="err" id="s-err"></div><button class="btn pri" id="s-ok" style="width:100%;font-size:24px;padding:20px">Iniciar</button></div></div>
@@ -271,7 +286,7 @@ $('s-ok').onclick=function(){
   if(!K){$('s-err').textContent='Link inválido. Abra o link do ponto que está no sistema (RH > Ponto).';return;}
   $('s-ok').disabled=true;
   carregar().then(function(){
-    $('ov-start').classList.remove('on');
+    $('ov-start').classList.remove('on');muCarregar();
     try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(function(){});}catch(e){}
     var pronto=function(){modeloOk=true;$('btn-bater').style.display='';$('idle-msg').textContent='';};
     var falhou=function(e){modoSimples=true;SEMCONF=true;pronto();$('idle-msg').textContent='Sem reconhecimento facial agora (sem internet). O ponto continua funcionando.';};
@@ -483,6 +498,33 @@ function cadastrar(p){
   }).catch(function(){msg('Câmera indisponível','','bad');return espera(2500);}).then(function(){ocupado=false;return carregar().catch(function(){});}).then(function(){irIdle('');});
 }
 
+/*MURAL-INI*/
+var MU=[],muI=0,muT=null,muC=null;
+function muLer(){try{return JSON.parse(localStorage.getItem('pls-ponto-mural')||'[]');}catch(e){return [];}}
+function muDesenhar(){
+  var h=new Date(Date.now()+OFF),hj=h.getFullYear()+'-'+pad(h.getMonth()+1)+'-'+pad(h.getDate());
+  var l=MU.filter(function(m){return m&&m.imagem&&(!m.ate||m.ate>=hj);});
+  if(!l.length){$('mural').classList.remove('on');return;}
+  if(muI>=l.length)muI=0;
+  $('mural-img').src=l[muI].imagem;
+  $('mural-dots').innerHTML=l.length>1?l.map(function(_,i){return '<i class="'+(i===muI?'a':'')+'"></i>';}).join(''):'';
+  $('mural').classList.add('on');
+  $('mural').dataset.n=l.length;
+}
+function muCarregar(){
+  if(!K)return;
+  rpc('ponto_k_mural',{p_k:K}).then(function(d){MU=d||[];try{localStorage.setItem('pls-ponto-mural',JSON.stringify(MU));}catch(e){}muDesenhar();}).catch(function(){MU=muLer();muDesenhar();});
+}
+function muFechar(){$('mural-ov').classList.remove('on');clearTimeout(muC);}
+$('mural').onclick=function(){
+  var src=$('mural-img').src;if(!src)return;$('mural-big').src=src;$('mural-ov').classList.add('on');
+  clearTimeout(muC);muC=setTimeout(muFechar,45000);
+};
+$('mural-ov').onclick=muFechar;$('mural-x').onclick=function(e){e.stopPropagation();muFechar();};
+MU=muLer();muDesenhar();muCarregar();
+setInterval(function(){var n=parseInt($('mural').dataset.n||'0',10);if(n>1){muI++;muDesenhar();}},8000);
+setInterval(muCarregar,600000);
+/*MURAL-FIM*/
 })();
 </script>
 </body>
