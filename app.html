@@ -151,6 +151,7 @@ input.q{margin-bottom:8px}
     <button data-t="checklist" id="nav-ck"><span class="i">🔧</span>Manutenção</button>
     <button data-t="parceiros" id="nav-parc" style="display:none"><span class="i">🤝</span>Parceiros</button>
     <button data-t="rh" id="nav-rh" style="display:none"><span class="i">👥</span>RH</button>
+    <button data-t="veic" id="nav-veic" style="display:none"><span class="i">🚗</span>Veículos</button>
     <button data-t="ponto" id="nav-ponto" style="display:none"><span class="i">🕘</span>Ponto</button>
   </nav>
 </div>
@@ -1030,18 +1031,102 @@ function telaCal(){
   return h;
 }
 
-var TITULOS={parceiros:'Parceiros',painel:'Painel',demandas:'Demandas',lancar:'Lançar demanda',calendario:'Calendário',rh:'RH',checklist:'Manutenção',comercial:'Comercial',ponto:'Ponto'};
+var TITULOS={parceiros:'Parceiros',painel:'Painel',demandas:'Demandas',lancar:'Lançar demanda',calendario:'Calendário',rh:'RH',checklist:'Manutenção',comercial:'Comercial',ponto:'Ponto',veic:'Veículos'};
+/* ===== VEÍCULOS: controle de saída e retorno (portaria) — registro no celular ===== */
+var VE={ok:false,v:[],m:[],carr:false,ctx:null};
+function veDh(t){return t?new Date(t).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
+function vePl(p){return String(p||'').replace(/^(.{3})(.+)$/,'$1-$2');}
+function veV(id){return VE.v.filter(function(x){return x.id===id;})[0];}
+function veNome(id){var v=veV(id);return v?(v.apelido||v.placa)+' · '+vePl(v.placa):'—';}
+function veN(n){return n==null?'—':Number(n).toLocaleString('pt-BR');}
+function veAbertas(){return VE.m.filter(function(m){return !m.retorno_em;});}
+function veEmUso(id){return veAbertas().some(function(m){return m.veiculo_id===id||m.reboque_id===id;});}
+function carregarVeic(){
+  VE.carr=true;
+  return Promise.all([chk(sb.from('veic_veiculos').select('*').eq('ativo',true).order('apelido')),chk(sb.from('veic_movs').select('*').order('saida_em',{ascending:false}).limit(300))]).then(function(r){VE.v=r[0].data||[];VE.m=r[1].data||[];VE.ok=true;VE.carr=false;}).catch(function(e){VE.carr=false;throw e;});
+}
+function telaVeic(){
+  if(!VE.ok){if(!VE.carr)carregarVeic().then(function(){if(tab==='veic'&&!document.querySelector('#sheet-bg.on'))render();}).catch(function(e){toast('⚠ '+erro(e),4000);});return '<div class="hint">Carregando veículos…</div>';}
+  var ab=veAbertas(),h='<button type="button" class="btn" data-vc="saida" style="margin-bottom:8px">🚗 Registrar SAÍDA</button><button type="button" class="btn grn" data-vc="retorno" style="margin-bottom:12px">↩ Registrar RETORNO</button>';
+  h+='<div class="sec">Na rua agora ('+ab.length+')</div>';
+  h+=ab.length?ab.map(function(m){return '<div class="card" style="border-left-color:#dc2626"><div class="t1"><div class="cli">'+esc(veNome(m.veiculo_id))+'</div><span class="badge red">Fora</span></div>'+(m.reboque_id?'<div class="sub">🔗 atrelado: '+esc(veNome(m.reboque_id))+'</div>':'')+'<div class="sub">🧑 '+esc(m.motorista)+' · 📍 '+esc(m.destino)+'</div><div class="sub">Saiu '+veDh(m.saida_em)+' · '+veN(m.saida_km)+' km</div><button type="button" class="btn grn" data-vc="retorno" data-id="'+m.id+'" style="margin-top:8px;padding:10px">↩ Registrar retorno</button></div>';}).join(''):'<div class="hint">Nenhum veículo fora. Todos na base. ✅</div>';
+  var base=VE.v.filter(function(v){return !veEmUso(v.id);});
+  h+='<div class="sec">Na base ('+base.length+')</div>'+(base.length?base.map(function(v){return '<div class="card" style="border-left-color:#16a34a"><div class="t1"><div class="cli">'+esc(v.apelido||v.placa)+' <span class="sub">'+esc(vePl(v.placa))+'</span></div><span class="badge grn">Na base</span></div><div class="sub">'+esc(v.marca_modelo||'')+' · '+(v.km_atual!=null?veN(v.km_atual)+' km':'km a informar na 1ª saída')+'</div>'+(v.exercicio&&v.exercicio<new Date().getFullYear()?'<div class="sub" style="color:#b91c1c">⚠ CRLV '+v.exercicio+' (conferir licenciamento)</div>':'')+'</div>';}).join(''):'<div class="hint">—</div>');
+  var fech=VE.m.filter(function(m){return m.retorno_em;}).slice(0,15);
+  h+='<div class="sec">Últimos registros</div>'+(fech.length?fech.map(function(m){return '<div class="card"><div class="t1"><div class="cli">'+esc(veNome(m.veiculo_id))+(m.reboque_id?' 🔗':'')+'</div><span class="badge blu">'+veN(m.retorno_km-m.saida_km)+' km</span></div><div class="sub">🧑 '+esc(m.motorista)+' · 📍 '+esc(m.destino)+'</div><div class="sub">'+veDh(m.saida_em)+' → '+veDh(m.retorno_em)+'</div></div>';}).join(''):'<div class="hint">Sem registros concluídos ainda.</div>');
+  return h;
+}
+function vePad(id){
+  var cv=$(id),r0=cv.getBoundingClientRect();cv.width=Math.round(r0.width*2);cv.height=300;var ctx=cv.getContext('2d');ctx.lineWidth=4;ctx.lineCap='round';ctx.strokeStyle='#111';var tem=false,des=false;
+  function pt(e){var r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];}
+  cv.addEventListener('pointerdown',function(e){des=true;var p=pt(e);ctx.beginPath();ctx.moveTo(p[0],p[1]);cv.setPointerCapture(e.pointerId);e.preventDefault();});
+  cv.addEventListener('pointermove',function(e){if(!des)return;var p=pt(e);ctx.lineTo(p[0],p[1]);ctx.stroke();tem=true;e.preventDefault();});
+  ['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(){des=false;});});
+  return {tem:function(){return tem;},png:function(){return cv.toDataURL('image/png');},limpar:function(){ctx.clearRect(0,0,cv.width,cv.height);tem=false;}};
+}
+function veUp(dataUrl,ext){var p='veic/'+uuid()+'.'+ext;return fetch(dataUrl).then(function(r){return r.blob();}).then(function(b){return sb.storage.from('man-fotos').upload(p,b,{contentType:ext==='png'?'image/png':'image/jpeg',upsert:false});}).then(function(r){if(r.error)throw r.error;return p;});}
+function veSheet(h){var sh=$('sheet');sh.innerHTML=h;sh.setAttribute('data-id','');sh.setAttribute('data-cur','veic');$('sheet-bg').classList.add('on');}
+function veFotoHtml(){return '<div class="fld"><label>Foto do veículo * (uma foto)</label><div id="ve-prev" class="sub">Nenhuma foto ainda.</div><label class="btn" style="display:block;text-align:center;margin-top:6px;background:#475569">📷 Tirar foto<input type="file" accept="image/*" capture="environment" id="ve-fi" style="display:none"></label></div>';}
+function veFotoInit(S){$('ve-fi').onchange=function(){var f=this.files&&this.files[0],inp=this;if(!f)return;PLSU.comprimir(f,1280,0.6).then(function(d){S.foto=d;$('ve-prev').innerHTML='<img src="'+d+'" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px">';inp.value='';}).catch(function(){toast('Não consegui ler a foto. Tente de novo.');});};}
+function veSaida(){
+  var S={foto:''},vs=VE.v.filter(function(v){return v.tipo!=='reboque'&&!veEmUso(v.id);});
+  if(!vs.length){toast('Todos os veículos já estão na rua.');return;}
+  var mots={};(D.tecnicos||[]).forEach(function(n){mots[n]=1;});VE.m.forEach(function(m){mots[m.motorista]=1;});
+  veSheet('<h2>🚗 Registrar saída</h2><div class="fld"><label>Veículo *</label><select id="ve-v">'+vs.map(function(v){return '<option value="'+v.id+'">'+esc((v.apelido||v.placa)+' · '+vePl(v.placa))+'</option>';}).join('')+'</select></div>'+
+    '<div class="fld" id="ve-rbw"><label>Atrelado a</label><select id="ve-rb"></select></div>'+
+    '<div class="fld"><label>Motorista *</label><input id="ve-mot" list="ve-mots" placeholder="Nome do motorista" autocomplete="off"><datalist id="ve-mots">'+Object.keys(mots).sort().map(function(n){return '<option value="'+esc(n)+'">';}).join('')+'</datalist></div>'+
+    '<div class="fld"><label>Destino *</label><input id="ve-dest" placeholder="Para onde vai (cliente, cidade, endereço)"></div><div class="fld"><label>Motivo (opcional)</label><input id="ve-mot2" placeholder="Ex.: entrega de empilhadeira"></div>'+
+    '<div class="fld"><label>KM na saída *</label><input id="ve-km" type="number" inputmode="numeric" min="0"></div>'+veFotoHtml()+
+    '<div class="fld"><label>Assinatura do motorista *</label><canvas class="sig" id="ve-sig" style="width:100%;height:150px;border:1px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none;display:block"></canvas><button type="button" class="btn" id="ve-sigx" style="margin-top:6px;padding:8px;background:#64748b">Limpar assinatura</button></div>'+
+    '<div class="fld"><label>Observação (opcional)</label><textarea id="ve-obs" rows="2" placeholder="Avarias, combustível, carga…"></textarea></div><button type="button" class="btn grn" id="ve-ok">Registrar saída</button><button type="button" class="btn" style="margin-top:8px;background:#64748b" data-vc="fechar">Cancelar</button>');
+  var pad=vePad('ve-sig');$('ve-sigx').onclick=pad.limpar;veFotoInit(S);
+  function troca(){var v=veV($('ve-v').value);$('ve-km').value=v&&v.km_atual!=null?v.km_atual:'';var rb=VE.v.filter(function(x){return x.tipo==='reboque'&&!veEmUso(x.id);});$('ve-rbw').style.display=v&&(v.tipo==='cavalo'||v.tipo==='caminhao')&&rb.length?'':'none';$('ve-rb').innerHTML='<option value="">Sozinho (sem reboque)</option>'+rb.map(function(x){return '<option value="'+x.id+'">'+esc((x.apelido||x.placa)+' · '+vePl(x.placa))+'</option>';}).join('');}
+  $('ve-v').onchange=troca;troca();
+  $('ve-ok').onclick=function(){
+    var vid=$('ve-v').value,mot=$('ve-mot').value.trim(),dest=$('ve-dest').value.trim(),km=parseInt($('ve-km').value,10),v=veV(vid);
+    if(!mot){toast('Informe o motorista.');return;}if(!dest){toast('Informe o destino.');return;}if(isNaN(km)||km<0){toast('Informe o KM do painel.');return;}
+    if(v&&v.km_atual!=null&&km<v.km_atual&&!confirm('O KM informado ('+veN(km)+') é MENOR que o último registrado ('+veN(v.km_atual)+'). Confirmar assim mesmo?'))return;
+    if(!S.foto){toast('Tire a foto do veículo.');return;}if(!pad.tem()){toast('O motorista precisa assinar.');return;}
+    var b=$('ve-ok');b.disabled=true;b.textContent='Salvando…';var rb=$('ve-rbw').style.display==='none'?'':$('ve-rb').value;
+    Promise.all([veUp(S.foto,'jpg'),veUp(pad.png(),'png')]).then(function(p){
+      return chk(sb.from('veic_movs').insert({veiculo_id:vid,reboque_id:rb||null,motorista:mot,destino:dest,motivo:$('ve-mot2').value.trim()||null,saida_km:km,saida_foto:p[0],saida_assin:p[1],saida_obs:$('ve-obs').value.trim()||null,saida_por:perfil?perfil.nome:null}).select('*'));
+    }).then(function(r){fecharSheet();return carregarVeic().then(function(){toast('✔ Saída registrada — nº '+r.data[0].numero,4000);if(tab==='veic')render();});}).catch(function(e){b.disabled=false;b.textContent='Registrar saída';toast('⚠ '+(/duplicate|unique/i.test((e&&e.message)||'')?'Esse veículo (ou o reboque) já consta como fora. Atualize a tela.':erro(e)),5000);});
+  };
+}
+function veRetorno(id){
+  var ab=veAbertas();if(!ab.length){toast('Nenhum veículo fora no momento.');return;}
+  var S={foto:''},m=id?ab.filter(function(x){return x.id===id;})[0]:null;
+  veSheet('<h2>↩ Registrar retorno</h2><div class="fld"><label>Veículo que voltou *</label><select id="ve-m">'+ab.map(function(x){return '<option value="'+x.id+'"'+(m&&m.id===x.id?' selected':'')+'>'+esc(veNome(x.veiculo_id)+' — '+x.motorista)+'</option>';}).join('')+'</select></div><div id="ve-res" class="hint"></div>'+
+    '<div class="fld"><label>KM na chegada *</label><input id="ve-km" type="number" inputmode="numeric" min="0"></div>'+veFotoHtml()+
+    '<div class="fld"><label>Assinatura do motorista *</label><canvas class="sig" id="ve-sig" style="width:100%;height:150px;border:1px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none;display:block"></canvas><button type="button" class="btn" id="ve-sigx" style="margin-top:6px;padding:8px;background:#64748b">Limpar assinatura</button></div>'+
+    '<div class="fld"><label>Observação (opcional)</label><textarea id="ve-obs" rows="2" placeholder="Avarias, ocorrências…"></textarea></div><button type="button" class="btn grn" id="ve-ok">Registrar retorno</button><button type="button" class="btn" style="margin-top:8px;background:#64748b" data-vc="fechar">Cancelar</button>');
+  var pad=vePad('ve-sig');$('ve-sigx').onclick=pad.limpar;veFotoInit(S);
+  function resumo(){var x=ab.filter(function(y){return y.id===$('ve-m').value;})[0];$('ve-res').innerHTML=x?'🧑 '+esc(x.motorista)+' · 📍 '+esc(x.destino)+(x.reboque_id?'<br>🔗 com '+esc(veNome(x.reboque_id)):'')+'<br>Saiu '+veDh(x.saida_em)+' com <b>'+veN(x.saida_km)+' km</b>':'';}
+  $('ve-m').onchange=resumo;resumo();
+  $('ve-ok').onclick=function(){
+    var x=ab.filter(function(y){return y.id===$('ve-m').value;})[0],km=parseInt($('ve-km').value,10);if(!x)return;
+    if(isNaN(km)){toast('Informe o KM do painel.');return;}if(km<x.saida_km){toast('O KM da chegada não pode ser menor que o da saída ('+veN(x.saida_km)+').',4500);return;}
+    if(km-x.saida_km>3000&&!confirm('Foram '+veN(km-x.saida_km)+' km rodados. Confirma o KM?'))return;
+    if(!S.foto){toast('Tire a foto do veículo.');return;}if(!pad.tem()){toast('O motorista precisa assinar.');return;}
+    var b=$('ve-ok');b.disabled=true;b.textContent='Salvando…';
+    Promise.all([veUp(S.foto,'jpg'),veUp(pad.png(),'png')]).then(function(p){
+      return chk(sb.from('veic_movs').update({retorno_em:new Date().toISOString(),retorno_km:km,retorno_foto:p[0],retorno_assin:p[1],retorno_obs:$('ve-obs').value.trim()||null,retorno_por:perfil?perfil.nome:null}).eq('id',x.id).is('retorno_em',null).select('id'));
+    }).then(function(r){if(!r.data||!r.data.length)throw new Error('Esse retorno já foi registrado.');fecharSheet();return carregarVeic().then(function(){toast('✔ Retorno registrado — '+veN(km-x.saida_km)+' km rodados',4500);if(tab==='veic')render();});}).catch(function(e){b.disabled=false;b.textContent='Registrar retorno';toast('⚠ '+erro(e),5000);});
+  };
+}
+document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('[data-vc]');if(!t)return;var k=t.getAttribute('data-vc');if(k==='saida')veSaida();else if(k==='retorno')veRetorno(t.getAttribute('data-id')||'');else if(k==='fechar')fecharSheet();});
+
 function render(){
   var m=$('main'),sc=m.scrollTop,foco=document.activeElement&&document.activeElement.id;
   $('h-title').childNodes[0].nodeValue=TITULOS[tab];
   $('h-sub').textContent=perfil?perfil.nome:'';
-  var fn={painel:telaPainel,demandas:telaDemandas,lancar:telaLancar,calendario:telaCal,rh:telaRh,checklist:telaChecklist,parceiros:telaParc,comercial:PLSCOM.tela,ponto:telaPonto}[tab];
+  var fn={painel:telaPainel,demandas:telaDemandas,lancar:telaLancar,calendario:telaCal,rh:telaRh,checklist:telaChecklist,parceiros:telaParc,comercial:PLSCOM.tela,ponto:telaPonto,veic:telaVeic}[tab];
   if(tab==='lancar'&&document.getElementById('f-lanc'))return; /* não apaga o formulário em edição */
   m.innerHTML=(tab==='painel'&&pode('lancar')?'<button type="button" class="btn" data-golancar="1" style="margin-bottom:10px">＋ Lançar demanda</button>':'')+fn();if(tab==='checklist'){mnPintar();dcPintar();}m.scrollTop=sc;
   if(foco==='busca'){var b=$('busca');if(b){b.focus();var v=b.value;b.value='';b.value=v;}}
   [].forEach.call(document.querySelectorAll('#nav button'),function(b){b.classList.toggle('on',b.getAttribute('data-t')===(tab==='lancar'||tab==='demandas'?'painel':tab));});
 }
-function ir(t){pendDup=null;tab=t;if(t==='parceiros'&&temParc())carregarParc().then(function(){if(tab==='parceiros')render();}).catch(function(e){toast('⚠ '+erro(e),4000);});if(t==='rh'&&temRh())carregarRh().then(function(){if(tab==='rh'&&!document.querySelector('#sheet-bg.on'))render();}).catch(function(e){toast('⚠ '+erro(e),4000);});if(t==='lancar'){var f=$('f-lanc');if(f)f.remove();lancModo='simples';}$('main').scrollTop=0;render();}
+function ir(t){pendDup=null;tab=t;if(t==='veic'&&pode('setor_veiculos'))carregarVeic().then(function(){if(tab==='veic'&&!document.querySelector('#sheet-bg.on'))render();}).catch(function(e){toast('⚠ '+erro(e),4000);});if(t==='parceiros'&&temParc())carregarParc().then(function(){if(tab==='parceiros')render();}).catch(function(e){toast('⚠ '+erro(e),4000);});if(t==='rh'&&temRh())carregarRh().then(function(){if(tab==='rh'&&!document.querySelector('#sheet-bg.on'))render();}).catch(function(e){toast('⚠ '+erro(e),4000);});if(t==='lancar'){var f=$('f-lanc');if(f)f.remove();lancModo='simples';}$('main').scrollTop=0;render();}
 
 /* ---------- detalhe ---------- */
 function selOpts(lista,atual,ph){
@@ -1612,7 +1697,7 @@ function temDem(){return ehAdmin()||!(perfil&&perfil.permissoes&&perfil.permisso
 function aplicarSetores(){
   [].forEach.call(document.querySelectorAll('#nav button'),function(b){
     var t=b.getAttribute('data-t');if(ehParc()){b.style.display=t==='parceiros'?'':'none';return;}
-    b.style.display=(t==='parceiros'?temParc():t==='ponto'?PONTO.lib:t==='rh'?temRh():t==='comercial'?pode('setor_comercial'):t==='checklist'?(temDem()||pode('setor_manutencao')):temDem())?'':'none';
+    b.style.display=(t==='parceiros'?temParc():t==='ponto'?PONTO.lib:t==='rh'?temRh():t==='comercial'?pode('setor_comercial'):t==='veic'?pode('setor_veiculos'):t==='checklist'?(temDem()||pode('setor_manutencao')):temDem())?'':'none';
   });
   if(!temDem()&&temRh())tab='rh';
   if(ehParc()||(!temDem()&&!temRh()&&temParc()))tab='parceiros';

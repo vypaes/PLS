@@ -2236,7 +2236,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     }
 
     .setor-sec { display: none; }
-    body.setor-locacoes #setor-locacoes, body.setor-rh #setor-rh, body.setor-frota #setor-frota, body.setor-parceiros #setor-parceiros { display: block; }
+    body.setor-locacoes #setor-locacoes, body.setor-rh #setor-rh, body.setor-frota #setor-frota, body.setor-veiculos #setor-veiculos, body.setor-parceiros #setor-parceiros { display: block; }
     body.setor-fora .pls-tabs { display: none; }
     body.setor-fora .tab-content { display: none !important; }
     body.setor-gerencial #tab-config { display: block !important; }
@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v186 — 24/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v187 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -3573,6 +3573,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
     <!-- SETORES: LOCAÇÕES E RH -->
     <section id="setor-locacoes" class="setor-sec"></section>
     <section id="setor-frota" class="setor-sec"></section>
+    <section id="setor-veiculos" class="setor-sec"></section>
     <section id="setor-parceiros" class="setor-sec"></section>
     <section id="setor-rh" class="setor-sec"></section>
     <section id="setor-comercial" class="setor-sec"></section>
@@ -8054,6 +8055,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           { k: 'demandas', t: 'Demandas', ic: '📋' },
           { k: 'locacoes', t: 'Locações', ic: '🚜' },
           { k: 'frota', t: 'Frota', ic: '🚛' },
+          { k: 'veiculos', t: 'Veículos', ic: '🚗' },
           { k: 'parceiros', t: 'Parceiros', ic: '🤝' },
           { k: 'rh', t: 'RH', ic: '👥' },
           { k: 'comercial', t: 'Comercial', ic: '💼' },
@@ -8184,10 +8186,153 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           }).join('');
         }
 
+        // ===== VEÍCULOS: controle de saída e retorno (portaria) =====
+        var VC = { ok: false, v: [], m: [], sub: 'mov', f: { ve: '', mo: '', st: '', de: '', ate: '', q: '' }, k: { de: '', ate: '' }, carregou: false };
+        function vcDh(t) { return t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; }
+        function vcDia(t) { return t ? new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : ''; }
+        function vcPl(p) { return String(p || '').replace(/^(.{3})(.+)$/, '$1-$2'); }
+        function vcV(id) { return VC.v.filter(function(x) { return x.id === id; })[0]; }
+        function vcNome(id) { var v = vcV(id); return v ? (v.apelido || v.placa) + ' · ' + vcPl(v.placa) : '—'; }
+        function vcKm(m) { return m.retorno_km != null ? m.retorno_km - m.saida_km : null; }
+        function vcN(n) { return n == null ? '—' : Number(n).toLocaleString('pt-BR'); }
+        function vcMesIni() { return hoje().slice(0, 8) + '01'; }
+        function montarVeic() {
+          var el = $('setor-veiculos'); if (!el || el.getAttribute('data-ok')) return;
+          el.setAttribute('data-ok', '1'); VC.f.de = vcMesIni(); VC.f.ate = hoje(); VC.k.de = vcMesIni(); VC.k.ate = hoje();
+          el.innerHTML =
+            '<div class="sx-subnav no-print">' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="mov">🚗 Saídas e retornos</button>' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="km">📊 Quilometragem</button>' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="multa">⚖ Multas: quem estava?</button>' +
+              '<button type="button" class="sx-subbtn" data-vc="sub" data-v="cad">📋 Veículos</button>' +
+            '</div>' +
+            '<div id="vc-p-mov" class="sx-pane"><div class="sx-dica">Os registros são feitos no <b>aplicativo do celular</b> (aba Veículos): na saída entram motorista, destino, KM, foto e assinatura; na volta, KM, foto e assinatura.</div><div class="sx-toolbar" id="vc-tb"></div><div id="vc-kpis" class="kpi-grid"></div><div class="table-container" id="vc-tab"></div></div>' +
+            '<div id="vc-p-km" class="sx-pane"><div class="sx-toolbar"><label class="sx-muted">De <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="kde"></label><label class="sx-muted">Até <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="kate"></label></div><div id="vc-km"></div></div>' +
+            '<div id="vc-p-multa" class="sx-pane"><div class="sx-dica">Recebeu uma multa? Escolha o veículo e informe a <b>data e hora da infração</b>: o sistema mostra quem estava com ele (inclusive quando estava atrelado a um cavalo), com destino e assinatura.</div><div class="sx-toolbar"><select id="vc-mu-v" class="form-control sx-w"></select><input type="datetime-local" id="vc-mu-t" class="form-control sx-w"><button type="button" class="btn-pls-primary" data-vc="multa">🔎 Consultar</button></div><div id="vc-mu-res"></div></div>' +
+            '<div id="vc-p-cad" class="sx-pane"><div class="sx-toolbar"><span id="vc-novo"></span></div><div class="table-container" id="vc-cad"></div></div>';
+        }
+        function carregarVeic() {
+          return Promise.all([chk(sb.from('veic_veiculos').select('*').order('apelido')), chk(sb.from('veic_movs').select('*').order('saida_em', { ascending: false }).limit(4000))]).then(function(r) { VC.v = r[0].data || []; VC.m = r[1].data || []; VC.carregou = true; });
+        }
+        function entrarVeic() {
+          montarVeic(); renderVeic();
+          carregarVeic().then(renderVeic).catch(function(e) { console.error(e); showToast('Não foi possível carregar os veículos: ' + (e.message || e), 5000); });
+        }
+        function renderVeic() {
+          montarVeic();
+          ['mov', 'km', 'multa', 'cad'].forEach(function(v) { var p = $('vc-p-' + v); if (p) p.style.display = v === VC.sub ? 'block' : 'none'; });
+          document.querySelectorAll('#setor-veiculos .sx-subbtn').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-v') === VC.sub); });
+          if (VC.sub === 'mov') vcMov(); else if (VC.sub === 'km') vcKmTela(); else if (VC.sub === 'multa') vcMultaForm(); else vcCad();
+        }
+        function vcFiltradas() {
+          var f = VC.f, q = norm(f.q);
+          return VC.m.filter(function(m) {
+            var d = vcDia(m.saida_em);
+            return (!f.ve || m.veiculo_id === f.ve || m.reboque_id === f.ve) && (!f.mo || m.motorista === f.mo) && (!f.st || (f.st === 'fora' ? !m.retorno_em : !!m.retorno_em)) && (!f.de || d >= f.de) && (!f.ate || d <= f.ate) &&
+              (!q || norm([m.numero, m.motorista, m.destino, m.motivo, vcNome(m.veiculo_id), m.reboque_id ? vcNome(m.reboque_id) : ''].join(' ')).indexOf(q) >= 0);
+          });
+        }
+        function vcMov() {
+          var f = VC.f, mots = {}; VC.m.forEach(function(m) { mots[m.motorista] = 1; });
+          var ot = function(l, v) { return '<option value="' + esc(v) + '"' + (f[l] === v ? ' selected' : '') + '>'; };
+          var tb = $('vc-tb'); if (tb && !tb.getAttribute('data-ok')) {
+            tb.setAttribute('data-ok', '1');
+            tb.innerHTML = '<select class="form-control sx-w" data-vcf="ve"></select><select class="form-control sx-w" data-vcf="mo"></select><select class="form-control sx-w" data-vcf="st"><option value="">Todas</option><option value="fora">Só as que estão fora</option><option value="fech">Só as concluídas</option></select>' +
+              '<label class="sx-muted">De <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="de" value="' + f.de + '"></label><label class="sx-muted">Até <input type="date" class="form-control" style="display:inline-block;width:auto" data-vcf="ate" value="' + f.ate + '"></label><input class="form-control sx-w2" data-vcf="q" placeholder="Buscar motorista, destino, placa…">';
+          }
+          var sv = tb.querySelector('[data-vcf="ve"]'); sv.innerHTML = '<option value="">Todos os veículos</option>' + VC.v.map(function(v) { return '<option value="' + v.id + '"' + (f.ve === v.id ? ' selected' : '') + '>' + esc((v.apelido || v.placa) + ' · ' + vcPl(v.placa)) + '</option>'; }).join('');
+          var sm = tb.querySelector('[data-vcf="mo"]'); sm.innerHTML = '<option value="">Todos os motoristas</option>' + Object.keys(mots).sort().map(function(n) { return '<option value="' + esc(n) + '"' + (f.mo === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+          tb.querySelector('[data-vcf="st"]').value = f.st;
+          var fora = VC.m.filter(function(m) { return !m.retorno_em; }), l = vcFiltradas(), km = 0, fech = 0; l.forEach(function(m) { var k = vcKm(m); if (k != null) { km += k; fech++; } });
+          $('vc-kpis').innerHTML = kpi('Fora agora', fora.length, fora.length ? fora.map(function(m) { return esc(vcNome(m.veiculo_id).split(' · ')[0]) + ' (' + esc(m.motorista.split(' ')[0]) + ')'; }).join(', ') : 'todos na base', fora.length ? '#dc2626' : '#16a34a') + kpi('Saídas no período', l.length, fech + ' concluída(s)', '#2563eb') + kpi('Km rodados no período', vcN(km), 'só saídas concluídas', '#ea580c');
+          $('vc-tab').innerHTML = l.length ? '<table class="table-pls"><thead><tr><th>Nº</th><th>Veículo</th><th>Motorista</th><th>Destino</th><th>Saída</th><th>Retorno</th><th>Km</th><th></th></tr></thead><tbody>' + l.map(function(m) {
+            var k = vcKm(m);
+            return '<tr><td><b>' + m.numero + '</b></td><td><b>' + esc(vcNome(m.veiculo_id)) + '</b>' + (m.reboque_id ? '<br><span class="sx-muted">🔗 ' + esc(vcNome(m.reboque_id)) + '</span>' : '') + '</td><td>' + esc(m.motorista) + '</td><td>' + esc(m.destino) + (m.motivo ? '<br><span class="sx-muted">' + esc(m.motivo) + '</span>' : '') + '</td>' +
+              '<td>' + vcDh(m.saida_em) + '<br><span class="sx-muted">' + vcN(m.saida_km) + ' km</span></td><td>' + (m.retorno_em ? vcDh(m.retorno_em) + '<br><span class="sx-muted">' + vcN(m.retorno_km) + ' km</span>' : '<span class="sx-pill sx-atraso">Fora</span>') + '</td><td>' + (k != null ? '<b>' + vcN(k) + '</b>' : '—') + '</td>' +
+              '<td class="sx-acoes"><button type="button" class="btn-pls-primary" data-vc="abrir" data-id="' + m.id + '">Abrir</button></td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="sx-vazio">' + (VC.m.length ? 'Nenhum registro com esse filtro.' : 'Nenhuma saída registrada ainda. Os registros são feitos no aplicativo do celular.') + '</div>';
+        }
+        function vcAbrir(id) {
+          var m = VC.m.filter(function(x) { return x.id === id; })[0]; if (!m) return;
+          var ps = [m.saida_foto, m.saida_assin, m.retorno_foto, m.retorno_assin].filter(Boolean);
+          var mostra = function(u) {
+            var im = function(p, t) { return p && u[p] ? '<div style="text-align:center"><a href="' + u[p] + '" target="_blank"><img src="' + u[p] + '" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #e2e8f0;background:#fff"></a><div class="sx-muted" style="font-size:.75rem">' + t + '</div></div>' : ''; };
+            var k = vcKm(m);
+            var h = '<div class="form-grid"><div class="form-group"><label class="form-label">Veículo</label><div><b>' + esc(vcNome(m.veiculo_id)) + '</b>' + (m.reboque_id ? '<br>🔗 atrelado: ' + esc(vcNome(m.reboque_id)) : '') + '</div></div><div class="form-group"><label class="form-label">Motorista</label><div><b>' + esc(m.motorista) + '</b></div></div>' +
+              '<div class="form-group"><label class="form-label">Destino</label><div>' + esc(m.destino) + (m.motivo ? ' — ' + esc(m.motivo) : '') + '</div></div><div class="form-group"><label class="form-label">Km rodados</label><div><b>' + (k != null ? vcN(k) + ' km' : 'ainda fora') + '</b></div></div>' +
+              '<div class="form-group"><label class="form-label">Saída</label><div>' + vcDh(m.saida_em) + ' · ' + vcN(m.saida_km) + ' km<br><span class="sx-muted">registrada por ' + esc(m.saida_por || '—') + '</span>' + (m.saida_obs ? '<br>' + esc(m.saida_obs) : '') + '</div></div>' +
+              '<div class="form-group"><label class="form-label">Retorno</label><div>' + (m.retorno_em ? vcDh(m.retorno_em) + ' · ' + vcN(m.retorno_km) + ' km<br><span class="sx-muted">registrado por ' + esc(m.retorno_por || '—') + '</span>' + (m.retorno_obs ? '<br>' + esc(m.retorno_obs) : '') : 'Ainda não voltou') + '</div></div></div>' +
+              '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px">' + im(m.saida_foto, 'Foto na saída') + im(m.saida_assin, 'Assinatura na saída') + im(m.retorno_foto, 'Foto no retorno') + im(m.retorno_assin, 'Assinatura no retorno') + '</div>' +
+              (ehAdmin() ? '<div style="margin-top:12px"><button type="button" class="btn-pls-secondary sx-del" data-vc="del" data-id="' + m.id + '">🗑 Excluir este registro</button></div>' : '');
+            abrirModal('Saída nº ' + m.numero, h, 'Fechar', function() {});
+          };
+          if (!ps.length) { mostra({}); return; }
+          sb.storage.from('man-fotos').createSignedUrls(ps, 3600).then(function(r) { var u = {}; (r.data || []).forEach(function(x) { if (x.signedUrl) u[x.path] = x.signedUrl; }); mostra(u); }).catch(function() { mostra({}); });
+        }
+        function vcKmTela() {
+          var de = VC.k.de, ate = VC.k.ate, tb = document.querySelector('#vc-p-km [data-vcf="kde"]'); if (tb) { tb.value = de; document.querySelector('#vc-p-km [data-vcf="kate"]').value = ate; }
+          var l = VC.m.filter(function(m) { var d = vcDia(m.saida_em); return (!de || d >= de) && (!ate || d <= ate); });
+          function agrupa(chave) { var g = {}; l.forEach(function(m) { var k = chave(m); if (!k) return; var o = g[k] || (g[k] = { n: 0, km: 0, fech: 0, ult: '' }); o.n++; var q = vcKm(m); if (q != null) { o.km += q; o.fech++; } if (m.saida_em > o.ult) o.ult = m.saida_em; }); return g; }
+          var gv = agrupa(function(m) { return m.veiculo_id; }), gr = agrupa(function(m) { return m.reboque_id; }), gm = agrupa(function(m) { return m.motorista; });
+          var max = function(g) { var x = 0; Object.keys(g).forEach(function(k) { if (g[k].km > x) x = g[k].km; }); return x || 1; };
+          var barra = function(v, mx, cor) { return '<div style="background:#e2e8f0;border-radius:6px;height:10px;min-width:120px"><div style="background:' + cor + ';height:10px;border-radius:6px;width:' + Math.round(v / mx * 100) + '%"></div></div>'; };
+          var tab = function(tit, g, nome, cor, extra) {
+            var ks = Object.keys(g).sort(function(a, b) { return g[b].km - g[a].km; }), mx = max(g);
+            return '<h4 class="sx-h4">' + tit + '</h4>' + (ks.length ? '<div class="table-container"><table class="table-pls"><thead><tr><th>' + extra + '</th><th>Saídas</th><th>Km rodados</th><th>Média por saída</th><th>Última saída</th><th style="width:30%"></th></tr></thead><tbody>' + ks.map(function(k) { var o = g[k]; return '<tr><td><b>' + esc(nome(k)) + '</b></td><td>' + o.n + '</td><td><b>' + vcN(o.km) + '</b></td><td>' + (o.fech ? vcN(Math.round(o.km / o.fech)) : '—') + '</td><td>' + vcDh(o.ult) + '</td><td>' + barra(o.km, mx, cor) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="sx-vazio">Nenhuma saída no período.</div>');
+          };
+          var tot = 0; Object.keys(gv).forEach(function(k) { tot += gv[k].km; });
+          $('vc-km').innerHTML = '<div class="kpi-grid">' + kpi('Km rodados', vcN(tot), 'todos os veículos, só saídas concluídas', '#ea580c') + kpi('Saídas', l.length, 'no período', '#2563eb') + '</div>' + tab('Por veículo', gv, vcNome, '#ea580c', 'Veículo') + tab('Por motorista', gm, function(k) { return k; }, '#2563eb', 'Motorista') + tab('Reboques / prancha / carreta (quantas vezes foram atrelados)', gr, vcNome, '#7c3aed', 'Reboque');
+        }
+        function vcMultaForm() {
+          var s = $('vc-mu-v'); if (s && !s.options.length) s.innerHTML = VC.v.map(function(v) { return '<option value="' + v.id + '">' + esc((v.apelido || v.placa) + ' · ' + vcPl(v.placa)) + '</option>'; }).join('');
+        }
+        function vcMulta() {
+          var id = $('vc-mu-v').value, t = $('vc-mu-t').value; if (!id || !t) { showToast('Escolha o veículo e a data/hora da infração.'); return; }
+          var ms = new Date(t).getTime();
+          var ach = VC.m.filter(function(m) { return (m.veiculo_id === id || m.reboque_id === id) && new Date(m.saida_em).getTime() <= ms && (!m.retorno_em || new Date(m.retorno_em).getTime() >= ms); });
+          $('vc-mu-res').innerHTML = ach.length ? ach.map(function(m) { return '<div class="kpi-card" style="border-left-color:#dc2626;margin:8px 0;display:block"><b>' + esc(vcNome(id)) + '</b> estava na rua em ' + vcDh(new Date(t)) + '<br>🧑 Motorista: <b>' + esc(m.motorista) + '</b>' + (m.reboque_id === id ? ' (veículo atrelado ao ' + esc(vcNome(m.veiculo_id)) + ')' : m.reboque_id ? ' (com ' + esc(vcNome(m.reboque_id)) + ' atrelado)' : '') + '<br>📍 Destino: ' + esc(m.destino) + '<br>Saída ' + vcDh(m.saida_em) + ' · Retorno ' + (m.retorno_em ? vcDh(m.retorno_em) : 'ainda fora') + '<br><button type="button" class="btn-pls-primary" style="margin-top:6px" data-vc="abrir" data-id="' + m.id + '">Ver registro, foto e assinatura</button></div>'; }).join('') : '<div class="sx-vazio">Nenhum registro de saída cobre esse horário: pelos registros, o veículo estava na base. Se ele realmente saiu, a saída não foi lançada.</div>';
+        }
+        function vcCad() {
+          var ano = new Date().getFullYear(), TP = { cavalo: 'Cavalo mecânico', caminhao: 'Caminhão', carro: 'Carro / picape', reboque: 'Reboque / prancha / carreta' };
+          $('vc-novo').innerHTML = ehAdmin() ? '<button type="button" class="btn-pls-primary" data-vc="novo-v">➕ Novo veículo</button>' : '';
+          $('vc-cad').innerHTML = VC.v.length ? '<table class="table-pls"><thead><tr><th>Placa</th><th>Veículo</th><th>Tipo</th><th>Ano</th><th>Proprietário (CRLV)</th><th>Licenciamento</th><th>Km atual</th><th></th></tr></thead><tbody>' + VC.v.map(function(v) {
+            var venc = v.exercicio && v.exercicio < ano;
+            return '<tr' + (v.ativo === false ? ' style="opacity:.5"' : '') + '><td><b>' + esc(vcPl(v.placa)) + '</b></td><td><b>' + esc(v.apelido || '') + '</b><br><span class="sx-muted">' + esc(v.marca_modelo || '') + '</span></td><td>' + TP[v.tipo] + '</td><td>' + esc(v.ano || '') + '</td><td>' + esc(v.proprietario || '') + '</td><td>' + (venc ? '<span class="sx-pill sx-atraso">⚠ CRLV ' + v.exercicio + '</span>' : v.exercicio ? '<span class="sx-pill sx-ok">' + v.exercicio + '</span>' : '—') + '</td><td>' + vcN(v.km_atual) + '</td><td class="sx-acoes"><button type="button" class="btn-pls-secondary" data-vc="ed-v" data-id="' + v.id + '">Editar</button></td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="sx-vazio">Nenhum veículo cadastrado.</div>';
+        }
+        function vcForm(id) {
+          var v = id ? vcV(id) : { tipo: 'carro', ativo: true }, f = function(k, rot, tp) { return '<div class="form-group"><label class="form-label">' + rot + '</label><input id="vf-' + k + '" class="form-control" ' + (tp ? 'type="' + tp + '" ' : '') + 'value="' + esc(v[k] == null ? '' : v[k]) + '"></div>'; };
+          abrirModal(id ? 'Editar veículo' : 'Novo veículo', '<div class="form-grid">' + f('placa', 'Placa') + f('apelido', 'Apelido (como a equipe chama)') +
+            '<div class="form-group"><label class="form-label">Tipo</label><select id="vf-tipo" class="form-control">' + [['cavalo', 'Cavalo mecânico'], ['caminhao', 'Caminhão'], ['carro', 'Carro / picape'], ['reboque', 'Reboque / prancha / carreta (não dirige sozinho)']].map(function(o) { return '<option value="' + o[0] + '"' + (v.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+            f('marca_modelo', 'Marca / modelo') + f('ano', 'Ano') + f('cor', 'Cor') + f('proprietario', 'Proprietário (CRLV)') + f('renavam', 'Renavam') + f('chassi', 'Chassi') + f('exercicio', 'Exercício do CRLV (ano)', 'number') + f('km_atual', 'Km atual', 'number') +
+            '<div class="form-group"><label class="form-label">Situação</label><select id="vf-ativo" class="form-control"><option value="1"' + (v.ativo !== false ? ' selected' : '') + '>Ativo</option><option value="0"' + (v.ativo === false ? ' selected' : '') + '>Inativo (não aparece no app)</option></select></div></div>', 'Salvar', function() {
+              var g = function(k) { var x = $('vf-' + k).value.trim(); return x === '' ? null : x; }, n = function(k) { var x = g(k); return x == null ? null : parseInt(x, 10); };
+              var o = { placa: (g('placa') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), apelido: g('apelido'), tipo: $('vf-tipo').value, marca_modelo: g('marca_modelo'), ano: g('ano'), cor: g('cor'), proprietario: g('proprietario'), renavam: g('renavam'), chassi: g('chassi'), exercicio: n('exercicio'), km_atual: n('km_atual'), ativo: $('vf-ativo').value === '1' };
+              if (!o.placa) throw new Error('Informe a placa.');
+              return chk(id ? sb.from('veic_veiculos').update(o).eq('id', id).select('id') : sb.from('veic_veiculos').insert(o).select('id')).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão para gravar.'); return carregarVeic(); }).then(function() { renderVeic(); showToast('Veículo salvo ✔'); });
+            });
+        }
+        document.addEventListener('click', function(ev) {
+          var a = ev.target.closest && ev.target.closest('[data-vc]'); if (!a) return; var k = a.getAttribute('data-vc'), id = a.getAttribute('data-id');
+          if (k === 'sub') { VC.sub = a.getAttribute('data-v'); renderVeic(); }
+          else if (k === 'abrir') vcAbrir(id);
+          else if (k === 'multa') vcMulta();
+          else if (k === 'novo-v') vcForm(null);
+          else if (k === 'ed-v') vcForm(id);
+          else if (k === 'del') { if (confirm('Excluir este registro de saída? Não dá para desfazer.')) chk(sb.from('veic_movs').delete().eq('id', id).select('id')).then(function(r) { if (!r.data || !r.data.length) throw new Error('Sem permissão.'); fecharModal(); return carregarVeic(); }).then(function() { renderVeic(); showToast('Registro excluído.'); }).catch(function(e) { showToast('Erro: ' + (e.message || e), 5000); }); }
+        });
+        function vcFiltro(ev) {
+          var t = ev.target, k = t.getAttribute && t.getAttribute('data-vcf'); if (!k) return;
+          if (k === 'kde') VC.k.de = t.value; else if (k === 'kate') VC.k.ate = t.value; else VC.f[k] = t.value;
+          if (k === 'q' && ev.type === 'change') return;
+          if (k === 'kde' || k === 'kate') vcKmTela(); else vcMov();
+        }
+        document.addEventListener('input', vcFiltro); document.addEventListener('change', vcFiltro);
+
         function setSetor(k, sub) {
           if (!permitido(k)) { var l = setoresPermitidos(); k = l.length ? l[0].k : null; }
           var b = document.body;
-          b.classList.remove('setor-demandas', 'setor-frota', 'setor-parceiros', 'setor-locacoes', 'setor-rh', 'setor-comercial', 'setor-manutencao', 'setor-clientes', 'setor-relatorios', 'setor-gerencial', 'setor-fora', 'setor-nenhum');
+          b.classList.remove('setor-demandas', 'setor-frota', 'setor-veiculos', 'setor-parceiros', 'setor-locacoes', 'setor-rh', 'setor-comercial', 'setor-manutencao', 'setor-clientes', 'setor-relatorios', 'setor-gerencial', 'setor-fora', 'setor-nenhum');
           if (!k) { b.classList.add('setor-nenhum', 'setor-fora'); setorAtual = null; desenharRail(); return; }
           setorAtual = k;
           b.classList.add('setor-' + k);
@@ -8198,6 +8343,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           aplicarFuncoes(); guardaSubs(k, sub);
           if (k === 'locacoes') { entrarLoc(); }
           else if (k === 'frota') { entrarFrota(); }
+          else if (k === 'veiculos') { entrarVeic(); }
           else if (k === 'parceiros') { entrarParc(); }
           else if (k === 'rh') { entrarRh(); }
           else if (k === 'comercial') { entrarCom(); }
@@ -16832,6 +16978,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
         { k: 'setor_locacoes', g: 'setores', t: 'Locações' },
         { k: 'setor_parceiros', g: 'setores', t: 'Parceiros (ver equipamentos, orçamentos e comissões)' },
         { k: 'setor_frota', g: 'setores', t: 'Frota (cadastro de equipamentos, sem valores)' },
+        { k: 'setor_veiculos', g: 'setores', t: 'Veículos (controle de saída e retorno dos veículos da PLS)' },
         { k: 'setor_rh', g: 'setores', t: 'RH' },
         { k: 'rh_completo', g: 'acoes', t: 'RH: ver salários, benefícios e valores e poder alterar o cadastro dos colaboradores (sem isso, só consulta o cadastro)' },
         { k: 'setor_comercial', g: 'setores', t: 'Comercial' },
