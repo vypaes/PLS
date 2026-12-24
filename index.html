@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v190 — 24/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v191 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -15398,7 +15398,7 @@ var PLSOS = (function() {
           g.fillStyle = OR; g.font = '800 29px ' + F; g.fillText('Nº ' + r.numero + '  ·  ' + br(r.entrada_data), W - M, y + 82);
           g.textAlign = 'left'; pill(cliTxt, W - M, y + 96, 22); y += 150;
         } else {
-          g.font = '900 30px ' + F; g.fillText('ORDEM DE SERVIÇO Nº ' + r.numero + ' (cont.)', W - M, y + 30);
+          (function(t, mw) { var s = 30; g.font = '900 ' + s + 'px ' + F; while (s > 16 && g.measureText(t).width > mw) { s--; g.font = '900 ' + s + 'px ' + F; } g.fillText(t, W - M, y + 30); })('ORDEM DE SERVIÇO Nº ' + r.numero + ' (cont.)', W - 2 * M - (logo ? logo.width * 62 / logo.height : 0) - 24);
           g.fillStyle = OR; g.font = '800 20px ' + F; g.fillText(cliTxt.slice(0, 50), W - M, y + 56); g.textAlign = 'left'; y += 80;
         }
         g.fillStyle = OR; g.fillRect(M, y, IW, 3); y += 22;
@@ -15700,11 +15700,11 @@ var PLSENT = (function() {
         if (logo) g.drawImage(logo, M, y, logo.width * lh / logo.height, lh);
         g.textAlign = 'right'; g.fillStyle = TX;
         if (!cont) {
-          g.font = '900 50px ' + F; g.fillText('ENTREGA DE MATERIAL', W - M, y + 44);
+          (function(t, mw) { var s = 50; g.font = '900 ' + s + 'px ' + F; while (s > 24 && g.measureText(t).width > mw) { s--; g.font = '900 ' + s + 'px ' + F; } g.fillText(t, W - M, y + 44); })('ENTREGA DE MATERIAL', W - 2 * M - (logo ? logo.width * 108 / logo.height : 0) - 30);
           g.fillStyle = OR; g.font = '800 29px ' + F; g.fillText('Nº ' + r.numero + '  ·  ' + br(r.data), W - M, y + 82);
           g.textAlign = 'left'; pill(cliTxt, W - M, y + 96, 22); y += 150;
         } else {
-          g.font = '900 30px ' + F; g.fillText('ENTREGA DE MATERIAL Nº ' + r.numero + ' (cont.)', W - M, y + 30);
+          (function(t, mw) { var s = 30; g.font = '900 ' + s + 'px ' + F; while (s > 16 && g.measureText(t).width > mw) { s--; g.font = '900 ' + s + 'px ' + F; } g.fillText(t, W - M, y + 30); })('ENTREGA DE MATERIAL Nº ' + r.numero + ' (cont.)', W - 2 * M - (logo ? logo.width * 62 / logo.height : 0) - 24);
           g.fillStyle = OR; g.font = '800 20px ' + F; g.fillText(cliTxt.slice(0, 50), W - M, y + 56); g.textAlign = 'left'; y += 80;
         }
         g.fillStyle = OR; g.fillRect(M, y, IW, 3); y += 22;
@@ -15914,11 +15914,11 @@ var PLSMOV = (function() {
         if (logo) g.drawImage(logo, M, y, logo.width * lh / logo.height, lh);
         g.textAlign = 'right'; g.fillStyle = TX;
         if (!cont) {
-          g.font = '900 50px ' + F; g.fillText(titulo, W - M, y + 44);
+          (function(t, mw) { var s = 50; g.font = '900 ' + s + 'px ' + F; while (s > 24 && g.measureText(t).width > mw) { s--; g.font = '900 ' + s + 'px ' + F; } g.fillText(t, W - M, y + 44); })(titulo, W - 2 * M - (logo ? logo.width * 108 / logo.height : 0) - 30);
           g.fillStyle = OR; g.font = '800 29px ' + F; g.fillText('Nº ' + r.numero + '  ·  ' + br(r.data), W - M, y + 82);
           g.textAlign = 'left'; pill(cliTxt, W - M, y + 96, 22); y += 150;
         } else {
-          g.font = '900 30px ' + F; g.fillText(titulo + ' Nº ' + r.numero + ' (cont.)', W - M, y + 30);
+          (function(t, mw) { var s = 30; g.font = '900 ' + s + 'px ' + F; while (s > 16 && g.measureText(t).width > mw) { s--; g.font = '900 ' + s + 'px ' + F; } g.fillText(t, W - M, y + 30); })(titulo + ' Nº ' + r.numero + ' (cont.)', W - 2 * M - (logo ? logo.width * 62 / logo.height : 0) - 24);
           g.fillStyle = OR; g.font = '800 20px ' + F; g.fillText(cliTxt.slice(0, 50), W - M, y + 56); g.textAlign = 'left'; y += 80;
         }
         g.fillStyle = OR; g.fillRect(M, y, IW, 3); y += 22;
