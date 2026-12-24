@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v188 — 24/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v189 — 24/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8367,7 +8367,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         function vcForm(id) {
           var v = id ? vcV(id) : { tipo: 'carro', ativo: true }, f = function(k, rot, tp) { return '<div class="form-group"><label class="form-label">' + rot + '</label><input id="vf-' + k + '" class="form-control" ' + (tp ? 'type="' + tp + '" ' : '') + 'value="' + esc(v[k] == null ? '' : v[k]) + '"></div>'; };
           abrirModal(id ? 'Editar veículo' : 'Novo veículo', '<div class="form-grid">' + f('placa', 'Placa') + f('apelido', 'Apelido (como a equipe chama)') +
-            '<div class="form-group"><label class="form-label">Tipo</label><select id="vf-tipo" class="form-control">' + [['cavalo', 'Cavalo mecânico'], ['caminhao', 'Caminhão'], ['carro', 'Carro / picape'], ['reboque', 'Reboque / prancha / carreta (não dirige sozinho)']].map(function(o) { return '<option value="' + o[0] + '"' + (v.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+            '<div class="form-group"><label class="form-label">Tipo</label><select id="vf-tipo" class="form-control">' + [['cavalo', 'Cavalo mecânico (puxa prancha/carreta)'], ['caminhao', 'Caminhão (anda sempre sozinho)'], ['carro', 'Carro / picape'], ['reboque', 'Reboque / prancha / carreta (não dirige sozinho)']].map(function(o) { return '<option value="' + o[0] + '"' + (v.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
             f('marca_modelo', 'Marca / modelo') + f('ano', 'Ano') + f('cor', 'Cor') + f('proprietario', 'Proprietário (CRLV)') + f('renavam', 'Renavam') + f('chassi', 'Chassi') + f('exercicio', 'Exercício do CRLV (ano)', 'number') + f('km_atual', 'Km atual', 'number') +
             '<div class="form-group"><label class="form-label">Situação</label><select id="vf-ativo" class="form-control"><option value="1"' + (v.ativo !== false ? ' selected' : '') + '>Ativo</option><option value="0"' + (v.ativo === false ? ' selected' : '') + '>Inativo (não aparece no app)</option></select></div></div>', 'Salvar', function() {
               var g = function(k) { var x = $('vf-' + k).value.trim(); return x === '' ? null : x; }, n = function(k) { var x = g(k); return x == null ? null : parseInt(x, 10); };
