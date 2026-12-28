@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v194 — 28/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v195 — 28/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8542,6 +8542,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 if (o.S > it.data_fim) o.S = it.data_fim;
               }
             }
+            // última fatura do contrato (o ciclo chega ao fim do contrato), mesmo sendo mês cheio ou a 1ª
+            if (!o.final && ini < it.data_fim && o.V >= it.data_fim) o.ultima = true;
           }
           return o;
         }
@@ -8613,7 +8615,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             return '<ul class="sx-aviso-lista">' + arr.map(function(o) {
               var it = o.it;
               return '<li><b>' + esc(it.cliente) + '</b> — ' + esc(it.tipo === 'servico' ? 'Contrato de serviço' : it.equipamento) +
-                ' <span class="sx-muted">· ' + (o.final ? 'FATURA FINAL ' : '') + brl(vOcc(o)) + ' · vence ' + fd(o.V).slice(0, 5) + '</span></li>';
+                ' <span class="sx-muted">· ' + ((o.final || o.ultima) ? 'FATURA FINAL ' : '') + brl(vOcc(o)) + ' · vence ' + fd(o.V).slice(0, 5) + '</span></li>';
             }).join('') + '</ul>';
           }
           var h = '';
@@ -9042,7 +9044,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<td><span class="sx-pill sx-' + s.c + '">' + esc(s.t) + '</span></td>' +
                 '<td>' + (it.tipo === 'servico' ? 'Serviço' : 'Locação') + '</td>' +
                 '<td><b>' + esc(it.cliente) + '</b></td><td>' + esc(it.equipamento || '—') + '</td><td>' + esc(it.dono || '—') + '</td>' +
-                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br><span class="sx-muted">' + (o.final ? '🏁 fatura final' : txtEnvio(it)) + '</span></td><td>' + fd(o.V).slice(0, 5) + '</td>' +
+                '<td><b>' + fd(o.S).slice(0, 5) + '</b><br>' + ((o.final || o.ultima) ? '<span class="sx-pill sx-hoje" style="font-weight:800" title="Última fatura deste contrato (termina em ' + fd(it.data_fim) + ')">🏁 FATURA FINAL</span>' : '<span class="sx-muted">' + txtEnvio(it) + '</span>') + '</td><td>' + fd(o.V).slice(0, 5) + '</td>' +
                 '<td style="text-align:right;font-weight:700">' + brl(vOcc(o)) + (o.final ? '<br><span class="sx-muted" style="font-weight:400;font-size:0.72rem">' + (o.final.dias >= o.final.base ? 'mês cheio: ' : 'proporcional: ') + o.final.dias + '/' + o.final.base + ' dias (' + fd(o.final.ini).slice(0, 5) + ' a ' + fd(o.final.fim).slice(0, 5) + ')</span>' : '') + (freteOcc(o) ? '<br><span class="sx-muted" style="font-weight:400;font-size:0.72rem">inclui frete ' + brl(freteOcc(o)) + '</span>' : '') + '</td>' + (podeGC() ? '<td>' + celGC(o) + '</td>' : '') + '<td>' + esc(it.anotacoes || '') + '</td></tr>';
             }).join('') +
             '</tbody><tfoot><tr><td colspan="8" style="text-align:right;font-weight:700">Total listado</td><td style="text-align:right;font-weight:800">' + brl(soma) + '</td><td></td>' + (podeGC() ? '<td></td>' : '') + '</tr></tfoot></table>';
