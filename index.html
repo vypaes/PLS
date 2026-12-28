@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v195 — 28/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v196 — 28/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -8561,7 +8561,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           if (modeloFixo(it)) return o.X < String(it.primeiro_venc).slice(0, 7) || !!(it.data_fim && !it.prazo_indeterminado && mkOcc0(it, addMes(o.X, -1)).V > it.data_fim);
           return !!(it.data_inicio && o.V <= it.data_inicio);
         }
-        function txtEnvio(it) { return modeloFixo(it) ? 'todo dia ' + parseInt(String(it.primeiro_envio).slice(8, 10), 10) : it.dias_antes + ' dias antes'; }
+        function txtEnvio(it) { return it.ativo === false ? 'contrato encerrado (diária)' : modeloFixo(it) ? 'todo dia ' + parseInt(String(it.primeiro_envio).slice(8, 10), 10) : it.dias_antes + ' dias antes'; }
         function enviadaOcc(o) { var f = L.fat[o.it.id + '|' + o.X]; return !!(f && f.enviada); }
         function situacao(o) {
           var f = L.fat[o.it.id + '|' + o.X];
@@ -8581,6 +8581,12 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
               var o = mkOcc(it, addMes(M, k));
               if (o.S.slice(0, 7) === M && o.S >= PRIMEIRO_ENVIO && !antesDoInicio(o)) out.push(o);
             }
+          });
+          // faturas de contratos já encerrados (ex.: diária) que ficaram no histórico: continuam aparecendo no mês em que foram enviadas
+          Object.keys(L.fat).forEach(function(k) {
+            var f = L.fat[k]; if (!f.hist_id || !f.s_envio || String(f.s_envio).slice(0, 7) !== M) return;
+            var h = (L.hist || []).filter(function(x) { return x.id === f.hist_id; })[0]; if (!h) return;
+            out.push({ ghost: true, X: f.competencia, V: f.venc || f.s_envio, S: f.s_envio, it: { id: f.item_id, tipo: h.tipo || 'locacao', cliente: h.cliente, equipamento: h.equipamento, dono: h.dono, valor: Number(f.gc_valor || h.valor || 0), proposta_id: null, data_fim: h.data_fim, contrato_modelo: 'PLS', ativo: false } });
           });
           return out;
         }
