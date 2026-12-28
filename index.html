@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v192 — 28/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v193 — 28/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -12522,10 +12522,10 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             chk(sb.from('com_propostas').select('*').order('created_at', { ascending: false })),
             chk(sb.from('com_config').select('chave,valor')),
             chk(sb.from('com_proposta_arquivos').select('*').order('created_at')).catch(function() { return { data: [] }; }),
-            chk(sb.from('loc_itens').select('proposta_id,status').not('proposta_id', 'is', null)).catch(function() { return { data: [] }; }),
+            chk(sb.from('loc_itens').select('proposta_id,status,data_fim,prazo_indeterminado').not('proposta_id', 'is', null)).catch(function() { return { data: [] }; }),
             chk(sb.from('loc_historico').select('proposta_id').not('proposta_id', 'is', null)).catch(function() { return { data: [] }; })
           ]).then(function(res) {
-            C.vig = {}; (res[3].data || []).forEach(function(i) { var v = C.vig[i.proposta_id] = C.vig[i.proposta_id] || { ativos: 0, itens: 0, hist: 0 }; v.itens++; if (['ENCERRADO', 'DISPONÍVEL', 'BAIXADO'].indexOf(i.status) < 0) v.ativos++; });
+            C.vig = {}; (res[3].data || []).forEach(function(i) { var v = C.vig[i.proposta_id] = C.vig[i.proposta_id] || { ativos: 0, itens: 0, hist: 0 }; v.itens++; if (['ENCERRADO', 'DISPONÍVEL', 'BAIXADO'].indexOf(i.status) < 0) { v.ativos++; if (i.prazo_indeterminado || !i.data_fim) v.semFim = true; else if (!v.fim || i.data_fim > v.fim) v.fim = i.data_fim; } });
             (res[4].data || []).forEach(function(h) { var v = C.vig[h.proposta_id] = C.vig[h.proposta_id] || { ativos: 0, itens: 0, hist: 0 }; v.hist++; });
             C.pf = {}; (res[2].data || []).forEach(function(a) { (C.pf[a.proposta_id] = C.pf[a.proposta_id] || []).push(a); });
             C.props = res[0].data || [];
@@ -12644,6 +12644,16 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var PD_TIPOS = ['Proposta assinada', 'Contrato assinado', 'Ordem de compra', 'Aditivo', 'Termo de responsabilidade', 'Outro'];
         // contrato finalizado = já foi lançado em Locações e não resta nenhum equipamento locado (todos devolvidos/encerrados)
         function contratoFinal(p) { var v = (C.vig || {})[p.id]; return !!v && v.ativos === 0 && (v.hist > 0 || v.itens > 0); }
+        function contratoSit(p) {
+          if (contratoFinal(p)) return '<span class="sx-pill sx-st-enc" style="display:block;margin-top:3px">FINALIZADO</span>';
+          var v = (C.vig || {})[p.id];
+          if (v && v.ativos && !v.semFim && v.fim) {
+            var dias = Math.round((new Date(v.fim + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 86400000);
+            if (dias < 0) return '<span class="sx-pill sx-atraso" style="display:block;margin-top:3px">PRAZO VENCIDO há ' + (-dias) + ' dia(s) — aguardando devolução</span>';
+            if (dias <= 60) return '<span class="sx-pill sx-hoje" style="display:block;margin-top:3px">⏳ ENCERRANDO — termina ' + fd(v.fim) + (dias === 0 ? ' (hoje)' : ' (em ' + dias + ' dia' + (dias === 1 ? '' : 's') + ')') + '</span>';
+          }
+          return '<span class="sx-pill sx-st-ok" style="display:block;margin-top:3px">● ATIVO</span>';
+        }
         function renderContratosCom() {
           var sv = C.cVer || 'ativos', todosAp = C.props.filter(function(p) { return p.status === 'APROVADA'; });
           var nFin = todosAp.filter(contratoFinal).length, nAt = todosAp.length - nFin;
@@ -12656,8 +12666,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
             lista.map(function(p) {
               var fs = C.pf[p.id] || [];
               var ass = fs.length ? fs.slice(0, 3).map(function(a) { return '<a href="#" class="sx-pill sx-st-ok" style="display:block;margin-bottom:3px;text-decoration:none" data-cm="pd-open" data-id="' + a.id + '" title="' + esc(a.nome) + '">📎 ' + esc(a.tipo) + '</a>'; }).join('') + (fs.length > 3 ? '<span class="sx-muted">+ ' + (fs.length - 3) + ' documento(s)</span>' : '') : '<span class="sx-pill sx-hoje">Falta anexar</span>';
-              return '<tr><td><b>' + esc(p.codigo) + '</b></td><td>' + (p.tipo === 'locacao' ? 'Locação' : 'Manutenção') + '</td><td><b>' + esc(p.cliente_nome) + '</b></td><td>' + esc(resumoProp(p)) + '</td><td>' + fd(p.aprovada_em) + '</td>' +
-                '<td style="text-align:right;font-weight:700">' + (ehDiaria(p) ? brl(totaisDe(p).total) : brl(p.valor_mensal)) + (ehDiaria(p) ? '<br><span class="sx-muted">total (diária' + (totaisDe(p).frete > 0 ? ' + frete ' + brl(totaisDe(p).frete) : '') + ')</span>' : '') + '</td><td>' + ass + (contratoFinal(p) ? '<span class="sx-pill sx-st-enc" style="display:block;margin-top:3px">FINALIZADO</span>' : '') + '</td><td class="sx-acoes" style="white-space:normal">' +
+              return '<tr' + (contratoFinal(p) ? ' style="opacity:.5"' : '') + '><td><b>' + esc(p.codigo) + '</b></td><td>' + (p.tipo === 'locacao' ? 'Locação' : 'Manutenção') + '</td><td><b>' + esc(p.cliente_nome) + '</b></td><td>' + esc(resumoProp(p)) + '</td><td>' + fd(p.aprovada_em) + '</td>' +
+                '<td style="text-align:right;font-weight:700">' + (ehDiaria(p) ? brl(totaisDe(p).total) : brl(p.valor_mensal)) + (ehDiaria(p) ? '<br><span class="sx-muted">total (diária' + (totaisDe(p).frete > 0 ? ' + frete ' + brl(totaisDe(p).frete) : '') + ')</span>' : '') + '</td><td>' + ass + contratoSit(p) + '</td><td class="sx-acoes" style="white-space:normal">' +
                 (p.tipo === 'locacao' && !ehDiaria(p) ? '<button type="button" class="btn-pls-primary" data-cm="contrato" data-id="' + p.id + '" title="Imprime o contrato com todas as cláusulas, para o cliente assinar">📜 Contrato (imprimir p/ assinar)</button> ' : '<button type="button" class="btn-pls-secondary" data-cm="pdf" data-id="' + p.id + '">🖨 PDF</button> ') +
                 '<button type="button" class="btn-pls-primary" data-cm="docs" data-id="' + p.id + '" title="Anexar, abrir, trocar ou excluir os documentos assinados">📎 Documentos' + (fs.length ? ' (' + fs.length + ')' : '') + '</button> ' +
                 '<button type="button" class="btn-pls-secondary" data-cm="ver-loc" data-id="' + p.id + '">Ver em Locações</button> ' +
