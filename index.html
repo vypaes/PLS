@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v193 — 28/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v194 — 28/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -17668,7 +17668,16 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
 
         // Sessão salva neste navegador? Entra direto. Senão, mostra o login.
         sb.auth.getSession().then(function(r) {
-          if (r.data && r.data.session) return iniciarSessao(r.data.session).catch(falhaSessao);
+          if (r.data && r.data.session) {
+            // confere no servidor: o token salvo pode ainda não ter vencido, mas a sessão ter sido encerrada (aí as funções do servidor, como o GestãoClick, recusam)
+            return sb.auth.getUser().then(function(u) {
+              var e = u && u.error;
+              if (e && (e.status === 403 || e.status === 401 || /session|jwt|user.*not.*found/i.test(String(e.code || e.message || '')))) {
+                return sb.auth.signOut({ scope: 'local' }).catch(function() {}).then(function() { try { localStorage.removeItem('pls-auth'); } catch (x) {} mostrarLogin('Sua sessão expirou. Entre novamente.'); });
+              }
+              return iniciarSessao(r.data.session).catch(falhaSessao);
+            }, function() { return iniciarSessao(r.data.session).catch(falhaSessao); });
+          }
           mostrarLogin();
         }).catch(function() { mostrarLogin('Sem conexão com o servidor. Verifique a internet.'); });
 
