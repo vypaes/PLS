@@ -2635,7 +2635,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
       </div>
 
       <div class="pls-top-actions">
-        <span class="pls-version-badge" title="Versão atual do sistema">v196 — 28/12/2026</span>
+        <span class="pls-version-badge" title="Versão atual do sistema">v197 — 31/12/2026</span>
         <span class="pls-sync" id="pls-sync" title="Situação da gravação no banco"></span>
         <span class="pls-user-chip" id="pls-user-chip"></span>
         <button type="button" class="btn-top" data-action="trocar-senha" title="Trocar a minha senha"><span>🔑 Senha</span></button>
@@ -4258,7 +4258,8 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         sb.channel('pls-dados')
           .on('postgres_changes', { event: '*', schema: 'public' }, function(p) {
             var t = (p && p.table) || '';
-            if (/^(loc|rh|com|man)_/.test(t)) SETORES.aoMudarBanco(t); else recarregar(700);
+            // várias mudanças seguidas na mesma área viram uma recarga só (economia de tráfego)
+            if (/^(loc|rh|com|man)_/.test(t)) { var ar = t.slice(0, 3); clearTimeout(ligarTempoReal.tm && ligarTempoReal.tm[ar]); (ligarTempoReal.tm = ligarTempoReal.tm || {})[ar] = setTimeout(function() { SETORES.aoMudarBanco(t); }, 1500); } else recarregar(700);
           })
           .subscribe();
       }
@@ -13287,17 +13288,18 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
         var M = { os: null, ent: null, ck: null, kBusca: '', kTipo: '', planos: [], equip: [], rev: [], sub: 'docs', eqModo: 'equip', docs: null, fBusca: '', fSit: '', eBusca: '', pBusca: '', cBusca: '' };
         var SEED_PLANO_OK = false;
 
+        var EQ_COLS_MAN = 'id,cliente,plano_id,marca,modelo,serie,tag,horimetro,horimetro_em,obs,ativo,created_at,updated_at,pecas,motor,transmissao,loc_item_id,energia,operacao,motor_id,foto_mini,tem_foto';
         function carregarMan() {
           return Promise.all([
             chk(sb.from('man_planos').select('*').order('nome')),
-            chk(sb.from('man_equip').select('*').order('cliente').order('created_at')),
+            chk(sb.from('man_equip').select(EQ_COLS_MAN).order('cliente').order('created_at')),
             chk(sb.from('man_revisoes').select('*').order('data', { ascending: false })),
             chk(sb.from('man_ciclos').select('*').order('ordem')).catch(function() { return { data: [] }; }),
-            chk(sb.from('man_motores').select('*').order('nome')).catch(function() { return { data: [] }; }),
+            chk(sb.from('man_motores').select('id,nome,obs,pecas,created_at,updated_at').order('nome')).catch(function() { return { data: [] }; }),
             chk(sb.from('man_pendencias').select('id,status,cliente,checklist_id').in('status', ['aberta', 'orcamento'])).catch(function() { return { data: [] }; })
           ]).then(function(r) {
             M.pendRes = (r[5] && r[5].data) || [];
-            M.planos = r[0].data || []; M.equip = r[1].data || []; M.rev = r[2].data || []; M.ciclos = (r[3] && r[3].data) || []; M.motores = (r[4] && r[4].data) || []; try { PLSEQ.setLista(M.equip, M.planos, M.motores); } catch (x) {}
+            M.planos = r[0].data || []; M.equip = r[1].data || []; M.equip.forEach(function(x) { x._lista = true; }); M.rev = r[2].data || []; M.ciclos = (r[3] && r[3].data) || []; M.motores = (r[4] && r[4].data) || []; try { PLSEQ.setLista(M.equip, M.planos, M.motores); } catch (x) {}
             carregado.manutencao = true;
             if (ehAdmin()) sincronizarClientes(M.equip.map(function(e) { return e.cliente; }));
             return semearPlano();
@@ -13324,6 +13326,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           }).catch(function(e) { console.error(e); });
         }
         function eqPorId(id) { return M.equip.filter(function(e) { return e.id === id; })[0]; }
+        // economia de tráfego: a lista não traz a foto grande do equipamento; ela é buscada só quando precisa (ver, editar, clonar, imprimir)
+        function fotoEq(e) {
+          if (!e || e.foto !== undefined || !e.tem_foto || !e.id) return Promise.resolve(e);
+          return chk(sb.from('man_equip').select('foto').eq('id', e.id).maybeSingle()).then(function(r) { e.foto = (r.data && r.data.foto) || null; return e; }).catch(function() { return e; });
+        }
         function planoPorId(id) { return M.planos.filter(function(p) { return p.id === id; })[0]; }
         function revPorId(id) { return M.rev.filter(function(r) { return r.id === id; })[0]; }
         function cliPorNome(n) { return ((appData && appData.clientes) || []).filter(function(c) { return norm(c.nome) === norm(n); })[0]; }
@@ -13532,7 +13539,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           $('mn-equip').innerHTML = lista.length ? '<table class="table-pls"><thead><tr><th>Cliente</th><th>Equipamento</th><th>Série</th><th>Horímetro</th><th>Plano</th><th>Última revisão</th><th></th></tr></thead><tbody>' +
             lista.map(function(e) {
               var pl = planoPorId(e.plano_id), u = ult[e.id];
-              return '<tr><td><b>' + esc(e.cliente) + '</b>' + (e.loc_item_id ? '<br><span class="sx-pill" style="background:#ffedd5;color:#9a3412" title="Máquina da frota PLS. O cliente muda sozinho conforme a locação.">🏷 Frota PLS' + (e.cliente === 'PLS EMPILHADEIRAS' ? ' · na base' : ' · locada') + '</span>' : '') + '</td><td>' + (e.foto ? '<img src="' + e.foto + '" alt="" data-man="eq-foto" data-id="' + e.id + '" title="Ver foto" style="float:left;width:46px;height:46px;object-fit:cover;border-radius:6px;margin-right:8px;cursor:zoom-in;border:1px solid #e2e8f0">' : '') + esc(nomeEq(e)) + (e.tag ? '<br><span class="sx-muted">' + esc(e.tag) + '</span>' : '') + '</td><td>' + esc(e.serie || '—') + '</td>' +
+              return '<tr><td><b>' + esc(e.cliente) + '</b>' + (e.loc_item_id ? '<br><span class="sx-pill" style="background:#ffedd5;color:#9a3412" title="Máquina da frota PLS. O cliente muda sozinho conforme a locação.">🏷 Frota PLS' + (e.cliente === 'PLS EMPILHADEIRAS' ? ' · na base' : ' · locada') + '</span>' : '') + '</td><td>' + ((e.foto_mini || e.foto) ? '<img src="' + (e.foto_mini || e.foto) + '" alt="" data-man="eq-foto" data-id="' + e.id + '" title="Ver foto" style="float:left;width:46px;height:46px;object-fit:cover;border-radius:6px;margin-right:8px;cursor:zoom-in;border:1px solid #e2e8f0">' : '') + esc(nomeEq(e)) + (e.tag ? '<br><span class="sx-muted">' + esc(e.tag) + '</span>' : '') + '</td><td>' + esc(e.serie || '—') + '</td>' +
                 '<td>' + (e.horimetro != null ? fmtH(e.horimetro) + ' h<br><span class="sx-muted">em ' + fd(e.horimetro_em) + '</span>' : '—') + '</td>' +
                 '<td>' + (pl ? esc(pl.modelos || pl.nome) : '<span class="sx-muted">sem plano</span>') + (e.operacao ? '<br><span class="sx-pill ' + (e.operacao === 'severa' ? 'sx-atraso' : 'sx-st-ok') + '" title="Define o ciclo da preventiva">Operação ' + e.operacao + '</span>' : '<br><span class="sx-pill sx-hoje" title="Informe no cadastro para poder lançar manutenção">⚠ definir operação</span>') + '</td><td>' + (u ? esc(u.servico) + '<br><span class="sx-muted">' + fd(u.data) + '</span>' : '—') + '</td>' +
                 '<td class="sx-acoes"><button type="button" class="btn-pls-primary" data-man="rev-nova" data-eq="' + e.id + '">🔧 Revisão</button> ' +
@@ -13895,6 +13902,11 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
           } else box.innerHTML = '';
         }
         function abrirEquip(id, cliente, cloneDe) {
+          var alvo = eqPorId(cloneDe || id);
+          if (alvo && alvo.foto === undefined && alvo.tem_foto) { fotoEq(alvo).then(function() { abrirEquip0(id, cliente, cloneDe); }); return; }
+          abrirEquip0(id, cliente, cloneDe);
+        }
+        function abrirEquip0(id, cliente, cloneDe) {
           var e = id ? eqPorId(id) : { cliente: cliente || '', ativo: true }; PCO = [];
           if (cloneDe) {
             var o = eqPorId(cloneDe); if (!o) return;
@@ -14197,7 +14209,7 @@ table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 
                 '<label class="sx-chkl"><input type="radio" name="mn-i-mod" value="B"> <b>Modelo B</b> — infográfico de uma página (matriz Inspecionar / Trocar)</label></div>' +
             '</div>', 'Imprimir', function() {
               var mod = (document.querySelector('input[name="mn-i-mod"]:checked') || {}).value || 'A', eid = $('mn-i-eq').value, e = eid ? eqPorId(eid) : null;
-              imprimirPlano(p, mod, e);
+              return fotoEq(e).then(function() { imprimirPlano(p, mod, e); });
             });
         }
         function fotoOuNada(p, e) { var f = (e && e.foto) || p.foto; return f ? '<img class="mpb-foto" src="' + f + '" alt="">' : ''; }
@@ -16825,7 +16837,7 @@ function temPend(pd) { return !!(pd.dia.length || pd.ant.length || pd.mes); }
             case 'mot-ed': fecharModal(); PLSEQ.abrirMotor(id); break;
             case 'mot-novo': PLSEQ.novoMotor(); break;
             case 'mot-novo-txt': { var tx = ($('mn-e-motor').value || '').trim().toUpperCase(); if (!tx) break; chk(sb.from('man_motores').insert({ nome: tx }).select('*')).then(function(r) { M.motores = (M.motores || []).concat(r.data).sort(function(a, b) { return a.nome.localeCompare(b.nome); }); PLSEQ.setMotores(M.motores); $('mn-e-motor').value = r.data[0].nome; var dl = $('mn-dl-mot'); if (dl) dl.innerHTML = M.motores.map(function(m) { return '<option value="' + esc(m.nome) + '">'; }).join(''); pintaMotorDesk(); showToast('Motor ' + r.data[0].nome + ' cadastrado. Salve o equipamento para ligar.'); }).catch(function(er) { showToast('Erro: ' + (er.message || er), 5000); }); break; }
-            case 'eq-foto': { var ef = eqPorId(id); if (ef && ef.foto) PLSDOC.foto(ef.foto, 0, nomeEq(ef) + ' — ' + ef.cliente); break; }
+            case 'eq-foto': { var ef = eqPorId(id); if (ef) fotoEq(ef).then(function() { if (ef.foto) PLSDOC.foto(ef.foto, 0, nomeEq(ef) + ' — ' + ef.cliente); }); break; }
             case 'pc-foto': PLSDOC.foto(a.getAttribute('src'), 0, ''); break;
             case 'eq-hor': abrirHorimetro(id); break;
             case 'eq-hist': abrirHistorico(id); break;
